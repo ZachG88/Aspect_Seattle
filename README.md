@@ -1,4 +1,4 @@
-# Aspect_Seattle
+# Aspect Seattle
 See what is actually happening around any Seattle address, with a source for every number.
 
 > Status: planning. Nothing below is built yet.
