@@ -1,2 +1,96 @@
 # Aspect_Seattle
-See what's changing around you.
+See what is actually happening around any Seattle address, with a source for every number.
+
+> Status: planning. Nothing below is built yet.
+
+## Why
+
+Neighborhood sites tend to boil a place down to a score. This project shows the evidence instead: what is being built, what neighbors are reporting, how often emergency crews respond, and how good transit really is.
+
+## Who it is for
+
+1. **Residents (version 1).** "What is changing near me, and is it unusual?"
+2. **Journalists, statisticians and developers (later).** The same data through a documented API, bulk downloads and published methods.
+
+Both use the same API, so the site never shows a number that a researcher cannot reproduce.
+
+## Principles
+
+- **Every number has a source.** Show the dataset, time window and last update.
+- **Always give a comparison.** Show the citywide figure and the same area's past.
+- **Say what the data misses.** More service requests may mean more engaged neighbors, not worse streets.
+- **No overall neighborhood score.** Users choose the layers they care about.
+- **No individual-level views.** Do not show names or build profiles of people or households.
+- **Money never changes the data.** Any future sponsorship is labeled and kept separate from the findings.
+
+## Version 1
+
+A resident enters an address and gets:
+
+- A map of activity within a chosen distance (default: half a mile)
+- Four cards: change, street conditions, fire and medical activity, transit
+- A "what changed" view covering the last 30 days, 90 days and year
+- A short plain-English summary built only from the computed numbers
+
+**Not in version 1:** user accounts, email alerts, crime data, forecasts, home prices, advertising, other cities.
+
+## Data sources
+
+| Layer | Dataset | ID |
+|---|---|---|
+| Change | Seattle Building Permits | `76t5-zqzr` |
+| Street conditions | Seattle Customer Service Requests | `5ngg-rpne` |
+| Fire and medical activity | Seattle Real Time Fire 911 Calls | `kzjm-xkqj` |
+| Transit | Puget Sound Consolidated GTFS Schedule (Sound Transit) | n/a |
+
+IDs refer to Seattle's open data portal. Before building each layer, confirm its columns, location accuracy, refresh schedule, and terms for commercial use and attribution. Record the answers in `docs/data-sources.md`.
+
+## Proposed architecture
+
+```
+Public datasets -> Python ingestion -> Postgres + PostGIS -> API -> Website
+                                                               \-> Researchers (later)
+```
+
+- **Ingestion:** Python, one module per dataset, scheduled nightly
+- **Storage:** Postgres with PostGIS
+- **API:** FastAPI, versioned from the start (`/v1/...`)
+- **Website:** Next.js, TypeScript and MapLibre
+
+```
+ingest/    one module per dataset
+api/       metrics and endpoints
+web/       resident site
+docs/      data sources and methods
+tests/     fixtures and shared tests
+```
+
+## Definition of done for version 1
+
+- [ ] Any valid Seattle address returns all four cards or a clear "no data" message
+- [ ] Every number shows its source, time window and last update
+- [ ] Metric calculations are tested against small, hand-checked fixtures
+- [ ] Re-running ingestion does not create duplicates
+- [ ] A failed refresh keeps the old data and shows its age
+- [ ] The summary contains no number that is missing from the API response
+- [ ] The site works on a phone and with a keyboard
+
+## Build order
+
+1. Repo setup, database schema and automated tests
+2. Building permits from start to finish: ingestion, API, card and map
+3. Remaining three layers, in parallel
+4. "What changed" view and citywide comparisons
+5. Plain-English summary
+6. Public launch and resident feedback
+
+## Later
+
+- Saved places and a neighborhood email digest
+- Public API, bulk downloads, versioned snapshots and a methods page
+- Labeled local business sponsorships
+- More layers, including crime if location quality and context can be handled well
+
+## Secrets
+
+Keep API keys in the host's settings. Never commit them.
