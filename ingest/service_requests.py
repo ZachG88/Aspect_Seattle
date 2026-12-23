@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 from db import connect
 from ingest.change_ranges import save_change_ranges
+from ingest.neighborhoods import save_counts
 from ingest.refresh import Record, refresh
 from ingest.source import Fetch, fetch_json
 
@@ -217,6 +218,7 @@ def run(fetch: Fetch = fetch_json) -> int:
                 f"no recent requests, so check if the city stopped: {names}"
             )
         save_change_ranges(r)
+        save_counts(r.conn, KEY, r.covers_from, r.covers_to)
     return stored
 
 

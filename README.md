@@ -5,9 +5,9 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 8:14 PM Pacific, in [PR 36](https://github.com/ZachG88/Aspect_Seattle/pull/36)
+**Last updated:** December 22, 2026, 8:45 PM Pacific, in [PR 39](https://github.com/ZachG88/Aspect_Seattle/pull/39)
 
-**Now:** all four layers work from start to finish: building permits, street conditions, fire and medical activity, and transit. All four are on `main` ([PR 31](https://github.com/ZachG88/Aspect_Seattle/pull/31)). Run the site locally and search a Seattle address. It shows permits, street requests and transit stops on a map, and a card for each layer. Fire and medical calls appear only as area totals: exact on their card, and as ranges for quarter-mile squares on the map. The first three cards compare with past years and the whole city, and chart each past year and the last 60 months. The transit card compares with the middle Seattle address and charts trips by hour, because schedules have no past data. On `dev`, a "What changed" view above the map also shows how each of the first three layers changed over 30, 60 and 90 days and a year, and whether that is unusual for Seattle. It is not online yet.
+**Now:** all four layers work from start to finish: building permits, street conditions, fire and medical activity, and transit. All four are on `main` ([PR 31](https://github.com/ZachG88/Aspect_Seattle/pull/31)). Run the site locally and search a Seattle address. It shows permits, street requests and transit stops on a map, and a card for each layer. Fire and medical calls appear only as area totals: exact on their card, and as ranges for quarter-mile squares on the map. The first three cards compare with past years and the whole city, and chart each past year and the last 60 months. The transit card compares with the middle Seattle address and charts trips by hour, because schedules have no past data. On `dev`, a "What changed" view above the map also shows how each of the first three layers changed over 30, 60 and 90 days and a year, and whether that is unusual for Seattle. Counts for each of the city's 94 neighborhoods are also stored, ready for the new main map, but nothing shows them yet. It is not online yet.
 
 This section describes the `dev` branch and changes when a pull request merges. For anything newer, see the [open pull requests](https://github.com/ZachG88/Aspect_Seattle/pulls) and [recent merges](https://github.com/ZachG88/Aspect_Seattle/pulls?q=is%3Apr+is%3Amerged+sort%3Aupdated-desc).
 
@@ -42,10 +42,13 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 
 ### Up next
 
-1. Build step 5, the plain-English summary.
+1. Finish the data for the new main map: an API for the neighborhood counts and block squares.
+2. Build the main map page, a map of Seattle to explore by neighborhood and then by block, once Zach picks a design.
+3. Build step 5, the plain-English summary.
 
 ### Known gaps
 
+- The [neighborhood outlines](docs/data-sources.md#neighborhoods) are the city's, but not official, and their areas include lakes such as Green Lake.
 - Before launch, keep search locations out of the server logs and limit how often one visitor can search. See [what we keep about searches](docs/data-sources.md#address-search).
 - The map's squares cannot be reached by keyboard. The street conditions and fire and medical cards give the totals, but not each square's.
 - Over half of the fire and medical squares near a typical address are blank, because their calls could point to one place. See [the rules](docs/data-sources.md#real-time-fire-911-calls).
@@ -174,6 +177,7 @@ cp .env.example .env
 docker compose up -d --wait
 uv run --env-file .env python -m db.migrate
 uv run --env-file .env python -m ingest.addresses          # about two minutes, before the others
+uv run --env-file .env python -m ingest.neighborhoods      # about a minute if the data below is loaded
 uv run --env-file .env python -m ingest.building_permits   # about a minute
 uv run --env-file .env python -m ingest.service_requests   # about two minutes
 uv run --env-file .env python -m ingest.fire_calls         # about two minutes
