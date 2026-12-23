@@ -4423,3 +4423,39 @@ test("says when a zip code has no count of homes for sale", async ({ page }) => 
     await expect(forSaleCard(page).getByRole("group")).toHaveCount(1);
   }
 });
+
+const inShort = (within: Locator) => within.getByRole("region", { name: "In short" });
+
+test("sums up an address in plain English for the chosen period", async ({ page }) => {
+  await open(page);
+  await search(page);
+  const summary = inShort(whatChanged(page));
+  await expect(summary.getByRole("paragraph")).toHaveText([
+    "Building permits are unusually low for Seattle, 53% below their 2024–2025 average. Over 1 year, they are unusually high.",
+    "Street requests and fire and medical calls are not unusual over 90 days.",
+  ]);
+  await page.getByLabel("30 days").check();
+  await expect(summary.getByRole("paragraph")).toHaveText([
+    "Street requests and fire and medical calls are not unusual over 30 days. Building permits are too few to judge over 30 days.",
+    "Over 1 year, building permits are unusually high.",
+    "Over 90 days, building permits are unusually low.",
+  ]);
+});
+
+test("sums up a neighborhood in plain English, without its hidden totals", async ({ page }) => {
+  await open(page, { path: "/#ballard" });
+  const summary = inShort(panel(page));
+  const note = "The last 90 days, compared with the same dates in the years named.";
+  await expect(summary.getByRole("paragraph")).toHaveText([
+    "Street requests are 25% above their 2024–2025 average. Across Seattle, they are 20% above it. Requests about dumping rose the most. More requests can also mean more people reporting.",
+    "Fire and medical calls are within 10% of their 2024–2025 average.",
+    note,
+  ]);
+  await page.goto("/#madison-park");
+  await expect(summary.getByRole("paragraph")).toHaveText([
+    "Street requests are too few to judge. Fire and medical calls are left out, because some of their totals are hidden.",
+    note,
+  ]);
+  await panel(page).getByRole("button", { name: "All of Seattle" }).click();
+  await expect(summary).toHaveCount(0);
+});
