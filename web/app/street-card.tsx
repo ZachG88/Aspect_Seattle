@@ -1,0 +1,63 @@
+import { type StreetConditions, type Topic, TOPICS } from "./api";
+import { Comparison, formatPeriod, SourceNote } from "./card-parts";
+
+export default function StreetCard({
+  data,
+  radiusMiles,
+}: {
+  data: StreetConditions;
+  radiusMiles: number;
+}) {
+  const { nearby, citywide, period, source } = data;
+  const years = nearby.past.length;
+  const topics = (Object.keys(TOPICS) as Topic[]).sort(
+    (a, b) => nearby.by_topic[b].requests - nearby.by_topic[a].requests,
+  );
+  return (
+    <section className="card" aria-labelledby="street-title">
+      <h2 id="street-title">Street conditions</h2>
+      <p className="headline">
+        <strong>{nearby.requests.toLocaleString("en-US")}</strong>{" "}
+        {nearby.requests === 1 ? "request" : "requests"} to the city about
+        streets within {radiusMiles} miles
+      </p>
+      <p>{formatPeriod(period)}</p>
+      <p>
+        More requests can mean more neighbors reporting, not worse streets.
+      </p>
+
+      <Comparison
+        caption="Is that unusual?"
+        heading="Area"
+        years={years}
+        rows={[
+          ["Nearby", { ...nearby, now: nearby.requests }],
+          ["Citywide", { ...citywide, now: citywide.requests }],
+        ]}
+      />
+      <Comparison
+        caption="Nearby requests by topic"
+        heading="Topic"
+        years={years}
+        rows={topics.map((topic) => [
+          TOPICS[topic],
+          { ...nearby.by_topic[topic], now: nearby.by_topic[topic].requests },
+        ])}
+      />
+
+      <footer>
+        <p>
+          These are requests, not problems: one problem can be reported many
+          times, and some are never reported. The count covers only the topics
+          above. It leaves out requests entered by city staff, and reports about
+          encampments. Citywide figures may include a few requests from just
+          outside Seattle. Overgrown plants may look lower since August 2026, when
+          the city added a separate type for plants near power lines.{" "}
+          {data.citywide_without_location > 0 &&
+            `Nearby counts leave out requests with no location: ${data.citywide_without_location} citywide in this period.`}
+        </p>
+        <SourceNote source={source} />
+      </footer>
+    </section>
+  );
+}

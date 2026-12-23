@@ -50,10 +50,45 @@ const REPORT = {
   permits: Array.from({ length: 12 }, (_, i) => permit(`P${i}`, "alteration")),
 };
 
+const topic = (requests: number, past_average: number | null) => ({
+  requests,
+  past_average,
+});
+
+const STREETS = {
+  source: { ...REPORT.source, name: "Customer Service Requests" },
+  period: { first_day: "2026-09-23", last_day: "2026-12-21" },
+  radius_miles: 0.5,
+  nearby: {
+    requests: 2080,
+    past: [
+      { first_day: "2025-09-23", last_day: "2025-12-21", requests: 1500 },
+      { first_day: "2024-09-23", last_day: "2024-12-21", requests: 1601 },
+    ],
+    past_average: 1550.5,
+    by_topic: {
+      dumping: topic(500, 410.5),
+      graffiti: topic(1200, 900),
+      abandoned_vehicles: topic(200, 150),
+      potholes: topic(80, 40),
+      sidewalks: topic(10, 5),
+      storm_drains: topic(40, 20),
+      signs_and_signals: topic(30, 15),
+      streetlights: topic(20, 10),
+      overgrown_plants: topic(0, 0),
+    },
+  },
+  citywide: { requests: 33998, past: [], past_average: 31886.3 },
+  citywide_without_location: 4,
+  squares: [] as object[],
+};
+
 type Options = {
   address?: (route: Route) => Promise<void>;
   report?: object;
   permits?: (route: Route) => Promise<void> | undefined;
+  streets?: object;
+  streetsRoute?: (route: Route) => Promise<void>;
   map?: (route: Route) => Promise<void>;
 };
 
@@ -78,6 +113,11 @@ async function open(page: Page, options: Options = {}) {
       route.fulfill({ json: { ...REPORT, ...options.report } })
     );
   });
+  await page.route(
+    "**/v1/street-conditions?*",
+    options.streetsRoute ??
+      ((route) => route.fulfill({ json: { ...STREETS, ...options.streets } })),
+  );
   await page.goto("/");
   return asked;
 }
@@ -114,6 +154,8 @@ async function clickNorth(page: Page) {
 }
 
 const card = (page: Page) => page.getByRole("region", { name: "Change" });
+const streetCard = (page: Page) =>
+  page.getByRole("region", { name: "Street conditions", exact: true });
 
 test("shows each number with its comparison, dates and source", async ({
   page,
@@ -126,8 +168,8 @@ test("shows each number with its comparison, dates and source", async ({
   ]);
   await expect(card(page)).toContainText("12 building permits issued within 0.5 miles");
   await expect(card(page)).toContainText("Sep 22, 2026 to Dec 20, 2026");
-  await expect(page.getByRole("row", { name: /Nearby/ })).toHaveText("Nearby127.5");
-  await expect(page.getByRole("row", { name: /Citywide/ })).toHaveText(
+  await expect(card(page).getByRole("row", { name: /Nearby/ })).toHaveText("Nearby127.5");
+  await expect(card(page).getByRole("row", { name: /Citywide/ })).toHaveText(
     "Citywide1,2341,300.4",
   );
   await expect(card(page)).toContainText("average of past 2 years");
@@ -202,6 +244,8 @@ test("changing the period asks for new figures", async ({ page }) => {
   await expect(card(page)).toBeVisible();
   await page.getByLabel("1 year").check();
   await expect.poll(() => asked.map((a) => a.days)).toEqual(["90", "365"]);
+  await page.getByLabel("60 days").check();
+  await expect.poll(() => asked.map((a) => a.days)).toEqual(["90", "365", "60"]);
 });
 
 test("clears old figures while new ones load, and says when they fail", async ({
@@ -225,7 +269,7 @@ test("clears old figures while new ones load, and says when they fail", async ({
   await expect.poll(() => answer).toBeDefined();
   answer!();
   await expect(page.getByRole("status")).toHaveText(
-    "Building permits: Database unavailable",
+    "Showing results near 1 PINE ST. Building permits: Database unavailable",
   );
   await expect(card(page)).toHaveCount(0);
 });
@@ -308,7 +352,7 @@ test("says so when the latest update failed or there is no past data", async ({
   });
   await search(page);
   await expect(card(page)).toContainText("latest update failed");
-  await expect(page.getByRole("row", { name: /Nearby/ })).toHaveText(
+  await expect(card(page).getByRole("row", { name: /Nearby/ })).toHaveText(
     "Nearby12No data",
   );
 });
@@ -389,6 +433,119 @@ test("keeps the map when a background tile fails after it has loaded", async ({
   await expect(page.getByText("The map could not be loaded")).toHaveCount(0);
 });
 
+test("shows street requests with their comparisons, limits and source", async ({
+  page,
+}) => {
+  await open(page);
+  const request = page.waitForRequest("**/v1/street-conditions?*");
+  await search(page);
+  expect(Object.fromEntries(new URL((await request).url()).searchParams)).toEqual({
+    latitude: "47.6",
+    longitude: "-122.33",
+    radius_miles: "0.5",
+    days: "90",
+  });
+  const street = streetCard(page);
+  await expect(street).toContainText(
+    "2,080 requests to the city about streets within 0.5 miles",
+  );
+  await expect(street).toContainText("Sep 23, 2026 to Dec 21, 2026");
+  await expect(street.getByRole("row")).toHaveText([
+    "AreaThis periodSame time of year, average of past 2 years",
+    "Nearby2,0801,550.5",
+    "Citywide33,99831,886.3",
+    "TopicThis periodSame time of year, average of past 2 years",
+    "Graffiti1,200900",
+    "Dumping500410.5",
+    "Abandoned vehicles200150",
+    "Potholes8040",
+    "Clogged storm drains4020",
+    "Signs and signals3015",
+    "Streetlights2010",
+    "Damaged sidewalks105",
+    "Overgrown plants00",
+  ]);
+  for (const text of [
+    "More requests can mean more neighbors reporting, not worse streets.",
+    "one problem can be reported many times",
+    "leaves out requests entered by city staff, and reports about encampments",
+    "Overgrown plants may look lower since August 2026",
+    "no location: 4 citywide",
+    "Updated by the city Dec 21, 2026, 6:00 PM.",
+  ])
+    await expect(street).toContainText(text);
+  await expect(
+    street.getByRole("link", { name: "Customer Service Requests" }),
+  ).toHaveAttribute("href", STREETS.source.url);
+});
+
+test("keeps the permits when street requests fail", async ({ page }) => {
+  await open(page, {
+    streetsRoute: (route) =>
+      route.fulfill({
+        status: 503,
+        json: { detail: "Street requests have not been loaded yet" },
+      }),
+  });
+  await search(page);
+  await expect(page.getByRole("status").first()).toHaveText(
+    "Showing results near 1 PINE ST. Street conditions: Street requests have not been loaded yet",
+  );
+  await expect(card(page)).toContainText("12 building permits");
+  await expect(streetCard(page)).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "Building permits" })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Street requests" })).toHaveCount(0);
+});
+
+test("shows no figures or map when every layer fails", async ({ page }) => {
+  const down = (route: Route) =>
+    route.fulfill({ status: 503, json: { detail: "Database unavailable" } });
+  await open(page, { permits: down, streetsRoute: down });
+  await search(page);
+  await expect(page.getByRole("status")).toHaveText(
+    "Building permits: Database unavailable Street conditions: Database unavailable",
+  );
+  await expect(card(page)).toHaveCount(0);
+  await expect(mapOf(page)).toHaveCount(0);
+});
+
+test("opens a square's totals, and the permit when one is on top", async ({
+  page,
+}) => {
+  const square = {
+    south: NORTH.latitude - 0.0005,
+    north: NORTH.latitude + 0.0005,
+    west: NORTH.longitude - 0.00075,
+    east: NORTH.longitude + 0.00075,
+    requests: 7,
+    by_topic: { potholes: 2, graffiti: 5 },
+  };
+  await open(page, {
+    report: { permits: [NORTH] },
+    streets: { squares: [square] },
+  });
+  await search(page);
+  await expect(page.getByText("up to 7. Select one")).toBeVisible();
+  await expect(mapOf(page).locator("canvas")).toBeVisible();
+  const popup = page.locator(".maplibregl-popup");
+
+  await clickNorth(page);
+  await expect(popup).toContainText("Addition or alteration");
+
+  // Hiding the permits leaves the square under the same spot.
+  await page.getByLabel("Building permits").uncheck();
+  await expect(async () => {
+    await clickNorth(page);
+    await expect(popup).toContainText("7 street requests in this square", {
+      timeout: 500,
+    });
+  }).toPass({ timeout: 15_000 });
+  await expect(popup.getByRole("listitem")).toHaveText([
+    "Graffiti: 5",
+    "Potholes: 2",
+  ]);
+});
+
 test("hides and shows a layer without losing the map", async ({ page }) => {
   await open(page, { report: { permits: [NORTH] } });
   await search(page);
@@ -412,6 +569,21 @@ test("hides and shows a layer without losing the map", async ({ page }) => {
   await page.getByLabel("Building permits").check();
   await clickNorth(page);
   await expect(popup).toContainText("Addition or alteration");
+});
+
+test("keeps a hidden layer hidden when the period changes, and closes its popup", async ({
+  page,
+}) => {
+  await open(page, { report: { permits: [NORTH] } });
+  await search(page);
+  await expect(mapOf(page).locator("canvas")).toBeVisible();
+  await clickNorth(page);
+  await page.getByLabel("Building permits").uncheck();
+  await expect(page.locator(".maplibregl-popup")).toHaveCount(0);
+  await page.getByLabel("1 year").check();
+  await expect(card(page)).toBeVisible();
+  await expect(page.getByLabel("Building permits")).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Street requests" })).toBeChecked();
 });
 
 test("draws each year's count to scale, with the past average", async ({ page }) => {

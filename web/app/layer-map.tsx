@@ -8,6 +8,9 @@ import {
   KINDS,
   type Kind,
   type Permit,
+  type Square,
+  type Topic,
+  TOPICS,
 } from "./api";
 
 const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
@@ -26,13 +29,21 @@ type Props = {
   radiusMiles: number;
   /** Null when the layer could not be loaded. */
   permits: Permit[] | null;
+  squares: Square[] | null;
+  /** Kept by the page, so a choice outlasts the map when the period changes. */
+  shown: Shown;
+  onShownChange: (shown: Shown) => void;
 };
 
-const LAYERS = { permits: "Building permits" };
+const LAYERS = { permits: "Building permits", squares: "Street requests" };
 type Layer = keyof typeof LAYERS;
 
+export type Shown = Record<Layer, boolean>;
+
+const SQUARE_COLOR = "#00695c";
+
 /** The search area as a polygon, close enough to the API's circle to draw. */
-function circle({ latitude, longitude, radiusMiles }: Omit<Props, Layer>) {
+function circle({ latitude, longitude, radiusMiles }: Pick<Props, "latitude" | "longitude" | "radiusMiles">) {
   const dLat = (radiusMiles * METERS_PER_MILE) / METERS_PER_DEGREE;
   const dLon = dLat / Math.cos((latitude * Math.PI) / 180);
   return Array.from({ length: 65 }, (_, i): [number, number] => {
@@ -45,6 +56,21 @@ function circle({ latitude, longitude, radiusMiles }: Omit<Props, Layer>) {
 }
 
 /** Built from text nodes, so nothing in the source data can run as HTML. */
+function squareContent(square: Square) {
+  const root = document.createElement("div");
+  const title = document.createElement("strong");
+  title.textContent = `${square.requests.toLocaleString("en-US")} street ${square.requests === 1 ? "request" : "requests"} in this square`;
+  const list = document.createElement("ul");
+  const topics = Object.entries(square.by_topic) as [Topic, number][];
+  for (const [topic, requests] of topics.sort((a, b) => b[1] - a[1])) {
+    const item = document.createElement("li");
+    item.textContent = `${TOPICS[topic]}: ${requests}`;
+    list.append(item);
+  }
+  root.append(title, list);
+  return root;
+}
+
 function permitContent(permits: Permit[]) {
   const root = document.createElement("div");
   for (const permit of permits) {
@@ -58,11 +84,12 @@ function permitContent(permits: Permit[]) {
 }
 
 export default function LayerMap(props: Props) {
-  const { latitude, longitude, radiusMiles, permits } = props;
+  const { latitude, longitude, radiusMiles, permits, squares, shown } = props;
   const container = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState<maplibregl.Map | null>(null);
   const [failed, setFailed] = useState(false);
-  const [shown, setShown] = useState({ permits: true });
+  const popup = useRef<maplibregl.Popup | null>(null);
+  const most = Math.max(0, ...(squares ?? []).map((square) => square.requests));
 
   useEffect(() => {
     if (!container.current) return;
@@ -100,6 +127,45 @@ export default function LayerMap(props: Props) {
     map.on("load", () => {
       loaded = true;
       setFailed(false);
+      map.addSource("squares", {
+        type: "geojson",
+        data: {
+          type: "FeatureCollection",
+          features: (squares ?? []).map((square, index) => ({
+            type: "Feature",
+            properties: { index, share: square.requests / most },
+            geometry: {
+              type: "Polygon",
+              coordinates: [
+                [
+                  [square.west, square.south],
+                  [square.east, square.south],
+                  [square.east, square.north],
+                  [square.west, square.north],
+                  [square.west, square.south],
+                ],
+              ],
+            },
+          })),
+        },
+      });
+      map.addLayer({
+        id: "squares",
+        type: "fill",
+        source: "squares",
+        paint: {
+          "fill-color": SQUARE_COLOR,
+          "fill-opacity": [
+            "interpolate",
+            ["linear"],
+            ["get", "share"],
+            0,
+            0.12,
+            1,
+            0.75,
+          ],
+        },
+      });
       map.addSource("area", {
         type: "geojson",
         data: {
@@ -150,9 +216,19 @@ export default function LayerMap(props: Props) {
         const found = (event.features ?? []).map(
           (feature) => permits![feature.properties.index],
         );
-        new maplibregl.Popup({ maxWidth: "280px" })
+        popup.current = new maplibregl.Popup({ maxWidth: "280px" })
           .setLngLat(event.lngLat)
           .setDOMContent(permitContent(found))
+          .addTo(map);
+      });
+      map.on("click", "squares", (event) => {
+        // A permit drawn on top of the square opens instead.
+        if (map.queryRenderedFeatures(event.point, { layers: ["permits"] }).length)
+          return;
+        const index = event.features![0].properties.index;
+        popup.current = new maplibregl.Popup({ maxWidth: "280px" })
+          .setLngLat(event.lngLat)
+          .setDOMContent(squareContent(squares![index]))
           .addTo(map);
       });
       for (const layer of Object.keys(LAYERS)) {
@@ -170,9 +246,11 @@ export default function LayerMap(props: Props) {
       setReady(null);
       map.remove();
     };
-  }, [latitude, longitude, radiusMiles, permits]);
+  }, [latitude, longitude, radiusMiles, permits, squares, most]);
 
   useEffect(() => {
+    // It may describe a layer that is now hidden.
+    popup.current?.remove();
     for (const layer of Object.keys(LAYERS) as Layer[])
       ready?.setLayoutProperty(
         layer,
@@ -193,7 +271,7 @@ export default function LayerMap(props: Props) {
                 type="checkbox"
                 checked={shown[layer]}
                 onChange={() =>
-                  setShown({ ...shown, [layer]: !shown[layer] })
+                  props.onShownChange({ ...shown, [layer]: !shown[layer] })
                 }
               />
               {LAYERS[layer]}
@@ -205,14 +283,26 @@ export default function LayerMap(props: Props) {
           ref={container}
           className="map"
           role="region"
-          aria-label="Map of permits. The same permits are listed below."
+          aria-label="Map of permits and street requests. The cards below list the same permits and give the request totals."
         />
         {failed && (
           <p className="map-failed" role="status">
-            The map could not be loaded. The permits are listed below.
+            The map could not be loaded. The figures are below.
           </p>
         )}
       </div>
+      {most > 0 && (
+        <p className="hint">
+          <span
+            className="swatch"
+            style={{ background: SQUARE_COLOR }}
+            aria-hidden="true"
+          />
+          Each square is about one block. Darker squares have more street
+          requests, up to {most.toLocaleString("en-US")}. Select one for its
+          total. Only requests inside the dashed circle count.
+        </p>
+      )}
     </>
   );
 }

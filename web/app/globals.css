@@ -213,6 +213,18 @@ footer {
   font-weight: 600;
 }
 
+.swatch {
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-right: 0.4rem;
+}
+
+.maplibregl-popup ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.1rem;
+}
+
 .panels {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));

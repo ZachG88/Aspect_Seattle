@@ -1,4 +1,7 @@
-/** Shapes returned by the API. See api/address.py and api/building_permits.py. */
+/**
+ * Shapes returned by the API. See api/address.py, api/building_permits.py and
+ * api/street_conditions.py.
+ */
 
 export type Address = { address: string; latitude: number; longitude: number };
 
@@ -46,6 +49,56 @@ export type BuildingPermits = {
   permits: Permit[];
 };
 
+export type Topic =
+  | "dumping"
+  | "graffiti"
+  | "abandoned_vehicles"
+  | "potholes"
+  | "sidewalks"
+  | "storm_drains"
+  | "signs_and_signals"
+  | "streetlights"
+  | "overgrown_plants";
+
+type RequestCounts = {
+  requests: number;
+  past: (Period & { requests: number })[];
+  past_average: number | null;
+};
+
+/** Totals for one block-sized square, in degrees. */
+export type Square = {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+  requests: number;
+  by_topic: Partial<Record<Topic, number>>;
+};
+
+export type StreetConditions = {
+  source: Source;
+  period: Period;
+  nearby: RequestCounts & {
+    by_topic: Record<Topic, { requests: number; past_average: number | null }>;
+  };
+  citywide: RequestCounts;
+  citywide_without_location: number;
+  squares: Square[];
+};
+
+export const TOPICS: Record<Topic, string> = {
+  dumping: "Dumping",
+  graffiti: "Graffiti",
+  abandoned_vehicles: "Abandoned vehicles",
+  potholes: "Potholes",
+  sidewalks: "Damaged sidewalks",
+  storm_drains: "Clogged storm drains",
+  signs_and_signals: "Signs and signals",
+  streetlights: "Streetlights",
+  overgrown_plants: "Overgrown plants",
+};
+
 export const KINDS: Record<Kind, { label: string; color: string }> = {
   new_building: { label: "New building", color: "#0072b2" },
   alteration: { label: "Addition or alteration", color: "#e69f00" },
@@ -67,6 +120,7 @@ export type Loaded<T> = { data: T } | { error: string };
 
 export type Reports = {
   permits: Loaded<BuildingPermits>;
+  streets: Loaded<StreetConditions>;
 };
 
 /** Every layer near a place. One that fails does not stop the others. */
@@ -87,10 +141,11 @@ export async function getReports(
       (data) => ({ data }),
       (reason: Error) => ({ error: reason.message }),
     );
-  const [permits] = await Promise.all([
+  const [permits, streets] = await Promise.all([
     load<BuildingPermits>("/v1/building-permits"),
+    load<StreetConditions>("/v1/street-conditions"),
   ]);
-  return { permits };
+  return { permits, streets };
 }
 
 /** Fetch JSON, or throw an error whose message can be shown to the reader. */
