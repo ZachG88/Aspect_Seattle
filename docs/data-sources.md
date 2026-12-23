@@ -12,6 +12,7 @@ This records what each version 1 source contains and allows. "Last 12 months" me
 | [Customer Service Requests](#customer-service-requests) | 16, confirmed | Street address and point | Daily | Allowed (public domain) | Same |
 | [Real Time Fire 911 Calls](#real-time-fire-911-calls) | 7, confirmed | Street address or intersection, and point | Every 5 minutes | Allowed (public domain) | Same |
 | [Neighborhood outlines](#neighborhoods) | 3 used, confirmed | Outlines | Rarely | Allowed (public domain) | Not required; the city calls them unofficial |
+| [Places to visit](#places-to-visit) (3 city lists and our own) | Confirmed 2026-12-23 | Points | City lists: from weekly to yearly. Ours: by hand | No license stated; confirm before launch | The city names itself as the source |
 | [Transit agency feeds](#replacement-feeds) (7) | Confirmed 2026-12-23 | Stop coordinates | Each agency's own schedule | Not excluded, but conditions apply | Pierce Transit asks for a credit line; agency names and marks restricted |
 | [Consolidated GTFS](#puget-sound-consolidated-gtfs-schedule) | 13 files, confirmed | Stop coordinates | **Retires at the end of 2026** | Same | None required; agency names and marks restricted |
 
@@ -288,6 +289,44 @@ We tested this on that load for this year and all five past years, by working ou
 
 **Street requests on the map:** the block squares are the same as on the street conditions card, but each counts all of its requests, whatever part of the map is in view.
 
+## Places to visit
+
+Checked 2026-12-23. The "Places to visit" card counts four kinds of place. Claude chose these kinds and measures while Zach was away, so Zach may change them.
+
+| Kind | Source | Places | Last edited |
+|---|---|---|---|
+| Museums and sights | [Our own list](../ingest/attractions.csv) | 40 | Each checked 2026-12-23 |
+| Viewpoints | [Viewpoints](https://data-seattlecitygis.opendata.arcgis.com/datasets/c6f8216d1747442b8c14d687b56b6e60), Seattle Parks and Recreation | 97 | 2026-12-21 |
+| Libraries | [Seattle Public Libraries](https://data-seattlecitygis.opendata.arcgis.com/datasets/1f1acee596164245968375e9a456e07c) | 27 | 2024-11-18 |
+| Farmers markets | [Farmers Market](https://data-seattlecitygis.opendata.arcgis.com/datasets/e84d213c7e104a8b8a46b28b36b2cd53) | 17 | 2026-04-02 |
+
+- **City lists:** each row has a unique `OBJECTID`, a name and a point. We store the name, address, website and, for markets, the days and months. We leave out phone numbers, and the library list's 28th row, Mobile Services, which is not a place.
+- **Terms:** all three say the city makes "no representation or warranty" on accuracy. **Gap:** none states a license. *Inference:* the Open Data Policy covers them. Confirm with the city before launch.
+- **Viewpoints are parks known for their views,** so most will also appear in a parks layer. Both can be right, but never add the two counts together.
+
+**Our own list of museums and sights** is there because no free source was reliable enough. The city has no list, and [Overture Maps](https://docs.overturemaps.org/guides/places) includes duplicates, old names and places that are not in Seattle.
+
+- **What belongs:** a museum, or a sight people travel to see, that is open to visitors at set times. We drew the names from Visit Seattle's museum and attraction pages and Wikipedia's list of Seattle museums.
+- **How each was checked:** we read each place's own website, or its operator's, for its address and for any sign that it had closed. Two needed a second source: the Museum of Illusions site gives no address or hours, so those came from [ParentMap](https://www.parentmap.com/article/museum-of-illusions-seattle) and Visit Seattle, and the Henry Art Gallery gives a street corner, so its street number is from the city's address list.
+- **Points:** from the city's [address list](#address-search), so a large place such as the zoo is one point at its address, not its nearest gate.
+- **Outside the city:** the Museum of Flight is in Tukwila, just south of the city limits. It is listed because it is the closest museum for some Seattle addresses.
+- **"Open" notes** appear only for places open on few days or for part of the year. They are ours, in short form. Hours change, so the card links to each place's own site.
+- **Not confirmed, so not listed:** the Gates Foundation Discovery Center, Northwest Seaport, the Virginia V, the Seattle Metropolitan Police Museum, the Unity Museum and the Northwest Nikkei Museum.
+- **Keeping it current:** nothing updates this list by itself. Check it again a few times a year, and change the `checked` date on each row you check. The card shows the oldest one.
+
+**Left out on purpose**
+
+- **City landmarks** (559): protected buildings, including private homes, not places to visit.
+- **Public art** (542): last edited in February 2021, so too old.
+- **Theaters, stadiums, commercial galleries and community centers:** no list was checked.
+
+**How the figures are counted** (the code is in `api/attractions.py`)
+
+- **Nearby:** places whose point is within half a mile of the address, in a straight line.
+- **Closest:** the nearest place of each kind, however far. It is the main comparison, because most addresses have no museum or library within half a mile, so the middle count for one kind would usually be zero.
+- **Middle Seattle address:** the same 2,000 sampled addresses as the transit card. We work out the count for all kinds together, and the distance to the closest of each kind, at every one, then take the middle value. On 2026-12-23 those were 1 place, 1.2 miles to a museum or sight, 0.6 to a viewpoint, 0.7 to a library and 1.0 to a farmers market. These distances are measured on a flat map grid that is right to 0.04% in Seattle.
+- **No past years:** the lists show places as they are now.
+
 ## Address search
 
 Checked 2026-12-23. Search runs on our own server, so a typed address is never sent to another service. It uses two City of Seattle datasets, both free and with no key.
@@ -300,7 +339,7 @@ Checked 2026-12-23. Search runs on our own server, so a typed address is never s
 
 **Map background:** [OpenFreeMap](https://openfreemap.org/tos/), free with no key. It comes "as-is" and may stop without notice. A visitor's browser contacts it directly, so OpenFreeMap can see their IP address and which part of the map they view, but not the address they typed. If it fails, the site still shows the card and the list. The map credits OpenFreeMap, OpenMapTiles and OpenStreetMap.
 
-**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits`, `/v1/street-conditions`, `/v1/fire-calls`, `/v1/transit` and `/v1/changes` take coordinates in their URLs. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
+**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits`, `/v1/street-conditions`, `/v1/fire-calls`, `/v1/transit`, `/v1/changes` and `/v1/attractions` take coordinates in their URLs. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
 
 ## How this was checked
 

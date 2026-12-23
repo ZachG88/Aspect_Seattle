@@ -1,7 +1,7 @@
 /**
  * Shapes returned by the API. See api/address.py, api/building_permits.py,
  * api/street_conditions.py, api/fire_calls.py, api/changes.py and
- * api/neighborhoods.py.
+ * api/neighborhoods.py, api/attractions.py.
  */
 
 export type Address = { address: string; latitude: number; longitude: number };
@@ -163,6 +163,49 @@ export type FireCalls = {
   map: { period: Period; squares: CallSquare[] } | null;
 };
 
+export type AttractionKind =
+  | "museums_and_sights"
+  | "viewpoints"
+  | "libraries"
+  | "farmers_markets";
+
+export type Attraction = {
+  kind: AttractionKind;
+  name: string;
+  address: string | null;
+  website: string | null;
+  /** Days or months, when it is open only on some. */
+  open: string | null;
+  miles: number;
+  latitude: number;
+  longitude: number;
+};
+
+export type Attractions = {
+  radius_miles: number;
+  nearby: number;
+  /** The middle sampled address. Null until the city's addresses are loaded. */
+  citywide: { nearby: number; addresses: number } | null;
+  kinds: {
+    key: AttractionKind;
+    source: Source;
+    nearby: number;
+    /** The closest one, however far away. */
+    nearest: { name: string; miles: number };
+    citywide_nearest_miles: number | null;
+  }[];
+  not_loaded: AttractionKind[];
+  /** Closest first. */
+  places: Attraction[];
+};
+
+export const ATTRACTIONS: Record<AttractionKind, { one: string; many: string }> = {
+  museums_and_sights: { one: "Museum or sight", many: "Museums and sights" },
+  viewpoints: { one: "Viewpoint", many: "Viewpoints" },
+  libraries: { one: "Library", many: "Libraries" },
+  farmers_markets: { one: "Farmers market", many: "Farmers markets" },
+};
+
 export type LayerKey = "building_permits" | "service_requests" | "fire_calls";
 
 /** One layer over one period. Changes are shares: -0.5 means half as many. */
@@ -278,6 +321,7 @@ export type Reports = {
   streets: Loaded<StreetConditions>;
   fire: Loaded<FireCalls>;
   transit: Loaded<Transit>;
+  attractions: Loaded<Attractions>;
 };
 
 /** Every layer near a place. One that fails does not stop the others. */
@@ -298,14 +342,16 @@ export async function getReports(
       (data) => ({ data }),
       (reason: Error) => ({ error: reason.message }),
     );
-  const [permits, streets, fire, transit] = await Promise.all([
+  const [permits, streets, fire, transit, attractions] = await Promise.all([
     load<BuildingPermits>("/v1/building-permits"),
     load<StreetConditions>("/v1/street-conditions"),
     load<FireCalls>("/v1/fire-calls"),
     // It ignores the period and radius: schedules have dates of their own.
     load<Transit>("/v1/transit"),
+    // It ignores the period: the lists show places as they are now.
+    load<Attractions>("/v1/attractions"),
   ]);
-  return { permits, streets, fire, transit };
+  return { permits, streets, fire, transit, attractions };
 }
 
 /** What changed near a place, over every period at once. */
@@ -397,6 +443,13 @@ export const formatTime = (moment: string) =>
   new Date(moment).toLocaleString("en-US", {
     dateStyle: "medium",
     timeStyle: "short",
+    timeZone: "America/Los_Angeles",
+  });
+
+/** The day in Seattle when something happened. */
+export const formatDate = (moment: string) =>
+  new Date(moment).toLocaleDateString("en-US", {
+    dateStyle: "medium",
     timeZone: "America/Los_Angeles",
   });
 
