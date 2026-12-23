@@ -54,7 +54,7 @@ export type Shown = Record<Layer, boolean>;
 // The map cannot read the page's color variables. This one is --ink.
 const INK = "#12303a";
 const SQUARE_COLOR = "#0f4635";
-const CALL_COLOR = "#b5451f";
+const CALL_COLOR = "#9a3412";
 /** How dark each range is, by its lowest count. */
 const CALL_RANGES = [
   { atLeast: 20, label: "20 to 49", opacity: 0.1 },
