@@ -1,7 +1,7 @@
 # Aspect Seattle
 See what is actually happening around any Seattle address, with a source for every number.
 
-> Status: early build. The repository, database schema and tests are set up. Building permits can be downloaded, but nothing is shown to residents yet.
+> Status: early build. The repository, database schema and tests are set up. Building permits can be downloaded and are served by the API, but the site does not show them yet.
 
 ## Why
 
