@@ -2978,6 +2978,21 @@ test("leaves room around a highlighted row, and rounds the count per square mile
     const [outer, text] = [await row.boundingBox(), await row.locator("span").first().boundingBox()];
     expect(text!.x - outer!.x).toBeGreaterThan(8);
   }
+  // Picked, the row is dark, so its ring has to be light.
+  const picked = fire.getByRole("button", { name: /^Medical/ });
+  await page.keyboard.press("Enter");
+  await expect(picked).toHaveAttribute("aria-pressed", "true");
+  await expect(picked).toBeFocused();
+  await expect(picked).toHaveCSS("outline-color", "rgb(255, 255, 255)");
+  await expect(picked).toHaveCSS("background-color", "rgb(12, 74, 91)");
+  await page.emulateMedia({ forcedColors: "active" });
+  const [ring, text, fill] = await picked.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return [style.outlineColor, style.color, style.backgroundColor];
+  });
+  expect(ring).toBe(text);
+  expect(ring).not.toBe(fill);
+  await page.emulateMedia({ forcedColors: "none" });
   // Reaching past the text does not make the panel scroll sideways.
   expect(await panel(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
 });

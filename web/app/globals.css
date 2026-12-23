@@ -1373,6 +1373,12 @@ main:has(.city) {
   background: var(--accent);
 }
 
+/* The usual ring is too close in color to the fill it sits on. */
+.panel .topics button[aria-pressed="true"]:focus-visible {
+  outline-color: var(--paper);
+  outline-offset: -6px;
+}
+
 .topics button[aria-pressed="true"] .meta {
   color: inherit;
 }
@@ -1579,6 +1585,10 @@ main:has(.city) {
   .panel .topics button[aria-pressed="true"] {
     color: HighlightText;
     background: Highlight;
+  }
+
+  .panel .topics button[aria-pressed="true"]:focus-visible {
+    outline-color: HighlightText;
   }
 
   .legend-box li span,
