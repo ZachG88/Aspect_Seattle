@@ -35,6 +35,8 @@ export default function Explorer() {
     const controller = new AbortController();
     setMatches([]);
     setPlace(null);
+    // Cleared here too, or the old figures show beside the new address for a moment.
+    setData(null);
     setError(null);
     findAddress(search.address, controller.signal).then(
       (found) => {

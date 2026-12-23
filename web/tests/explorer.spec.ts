@@ -236,6 +236,42 @@ test("clears old figures when a new search starts", async ({ page }) => {
   await expect(page.getByRole("status")).toHaveText("Loading…");
 });
 
+test("never shows old figures beside a new address, even for a moment", async ({
+  page,
+}) => {
+  const second = { address: "2 PINE ST", latitude: 47.65, longitude: -122.33 };
+  await open(page, {
+    address: (route) => {
+      const { address } = route.request().postDataJSON();
+      return route.fulfill({ json: { matches: [address === "2 Pine St" ? second : PINE] } });
+    },
+    permits: (route) => {
+      if (!route.request().url().includes("latitude=47.65")) return;
+      return route.fulfill({
+        json: { ...REPORT, nearby: { ...REPORT.nearby, issued: 34 } },
+      });
+    },
+  });
+  await search(page);
+  await expect(card(page)).toContainText("12 building permits");
+  // Look after every change to the page, because a mismatch can last one frame.
+  const seen = await page.evaluateHandle(() => {
+    const pages: string[] = [];
+    new MutationObserver(() => pages.push(document.body.innerText)).observe(
+      document.body,
+      { childList: true, characterData: true, subtree: true },
+    );
+    return pages;
+  });
+  await search(page, "2 Pine St");
+  await expect(card(page)).toContainText("34 building permits");
+  const pages = await seen.jsonValue();
+  expect(pages.some((text) => text.includes("near 2 PINE ST"))).toBe(true);
+  expect(
+    pages.filter((text) => text.includes("near 2 PINE ST") && text.includes("12 building")),
+  ).toEqual([]);
+});
+
 test("gives a plain message when the visitor is offline", async ({ page }) => {
   await open(page, { address: (route) => route.abort() });
   await search(page);
