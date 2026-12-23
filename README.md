@@ -5,9 +5,9 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 7:21 PM Pacific, in [PR 29](https://github.com/ZachG88/Aspect_Seattle/pull/29)
+**Last updated:** December 22, 2026, 7:35 PM Pacific, in [PR 30](https://github.com/ZachG88/Aspect_Seattle/pull/30)
 
-**Now:** all four layers work from start to finish: building permits, which are on `main` ([PR 13](https://github.com/ZachG88/Aspect_Seattle/pull/13)), and street conditions, fire and medical activity and transit, which are on `dev`. Run the site locally and search a Seattle address. It shows permits, street requests and transit stops on a map, and a card for each layer. Fire and medical calls appear only as totals on their card, not on the map. The first three cards compare with past years and the whole city, and chart each past year and the last 60 months. The transit card compares with the middle Seattle address, because schedules have no past data. It is not online yet.
+**Now:** all four layers work from start to finish: building permits, which are on `main` ([PR 13](https://github.com/ZachG88/Aspect_Seattle/pull/13)), and street conditions, fire and medical activity and transit, which are on `dev`. Run the site locally and search a Seattle address. It shows permits, street requests and transit stops on a map, and a card for each layer. Fire and medical calls appear only as totals on their card, not on the map. The first three cards compare with past years and the whole city, and chart each past year and the last 60 months. The transit card compares with the middle Seattle address and charts trips by hour, because schedules have no past data. It is not online yet.
 
 This section describes the `dev` branch and changes when a pull request merges. For anything newer, see the [open pull requests](https://github.com/ZachG88/Aspect_Seattle/pulls) and [recent merges](https://github.com/ZachG88/Aspect_Seattle/pulls?q=is%3Apr+is%3Amerged+sort%3Aupdated-desc).
 
@@ -29,7 +29,7 @@ This section describes the `dev` branch and changes when a pull request merges. 
 | Building permits | ✅ Done | ✅ Done ([PR 4](https://github.com/ZachG88/Aspect_Seattle/pull/4)) | ✅ Done ([PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6), more tests in [PR 11](https://github.com/ZachG88/Aspect_Seattle/pull/11)) | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12), charts in [PR 19](https://github.com/ZachG88/Aspect_Seattle/pull/19)) |
 | Street conditions | ✅ Done | ✅ Done ([PR 16](https://github.com/ZachG88/Aspect_Seattle/pull/16)) | ✅ Done ([PR 23](https://github.com/ZachG88/Aspect_Seattle/pull/23)) | ✅ Done ([PR 24](https://github.com/ZachG88/Aspect_Seattle/pull/24), charts in [PR 27](https://github.com/ZachG88/Aspect_Seattle/pull/27)) |
 | Fire and medical activity | ✅ Done | ✅ Done ([PR 17](https://github.com/ZachG88/Aspect_Seattle/pull/17)) | ✅ Done ([PR 25](https://github.com/ZachG88/Aspect_Seattle/pull/25)) | ✅ Done, card only ([PR 28](https://github.com/ZachG88/Aspect_Seattle/pull/28)) |
-| Transit | ✅ Done ([what we found](docs/data-sources.md#replacement-feeds)) | ✅ Done ([PR 18](https://github.com/ZachG88/Aspect_Seattle/pull/18)) | ✅ Done ([PR 26](https://github.com/ZachG88/Aspect_Seattle/pull/26)) | ✅ Done ([PR 29](https://github.com/ZachG88/Aspect_Seattle/pull/29)) |
+| Transit | ✅ Done ([what we found](docs/data-sources.md#replacement-feeds)) | ✅ Done ([PR 18](https://github.com/ZachG88/Aspect_Seattle/pull/18)) | ✅ Done ([PR 26](https://github.com/ZachG88/Aspect_Seattle/pull/26)) | ✅ Done ([PR 29](https://github.com/ZachG88/Aspect_Seattle/pull/29), charts in [PR 30](https://github.com/ZachG88/Aspect_Seattle/pull/30)) |
 
 Address search, which every card needs, is ready in the API ([PR 10](https://github.com/ZachG88/Aspect_Seattle/pull/10)). It uses the city's own address list, stored in our database, so typed addresses never leave our server.
 
@@ -41,7 +41,7 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 
 ### Up next
 
-1. Add charts to the transit card. It has no past data, so they will show trips by hour and the citywide comparison instead.
+1. Build step 4, the "What changed" view and citywide comparisons.
 
 ### Known gaps
 

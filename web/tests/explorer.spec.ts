@@ -92,6 +92,15 @@ const TRANSIT = {
     weekend: 420.5,
     frequent_routes: 2,
   },
+  // From 4 AM. Weekdays: 8 AM 1,000, 5 PM 600 and 1 AM 30. Weekends: 5 PM 443.5.
+  hours: Array.from({ length: 24 }, (_, i) => {
+    const hour = (i + 4) % 24;
+    return {
+      hour,
+      weekday: { 8: 1000, 17: 600, 1: 30 }[hour] ?? 0,
+      weekend: hour === 17 ? 443.5 : 0,
+    };
+  }),
   routes: [
     route("D Line", 230, true),
     ...Array.from({ length: 11 }, (_, i) => route(`R${i}`, 20 - i)),
@@ -831,7 +840,9 @@ test("gives both days for a route whose Saturday and Sunday differ a lot", async
     transit: (r) => r.fulfill({ json: { ...TRANSIT, routes: [uneven] } }),
   });
   await search(page);
-  await expect(transitCard(page).getByRole("listitem").first()).toContainText(
+  await expect(
+    transitCard(page).getByRole("listitem").filter({ hasText: "G Line" }),
+  ).toContainText(
     "Per weekend day: 127 (Saturday 166, Sunday 88).",
   );
 });
@@ -1103,4 +1114,115 @@ test("does not explain the squares when the map fails", async ({ page }) => {
   await search(page);
   await expect(page.getByText("The map could not be loaded")).toBeVisible();
   await expect(page.getByText("Each square is about one block")).toHaveCount(0);
+});
+
+test("draws transit trips beside the middle address, all on one scale", async ({
+  page,
+}) => {
+  await open(page);
+  await search(page);
+  await expect(transitCard(page)).toContainText("Trips compared with the city");
+  const bars = async (name: string) => {
+    const group = transitCard(page).getByRole("group", { name });
+    const widths = await group
+      .locator(".bar")
+      .evaluateAll((all) => all.map((bar) => bar.getBoundingClientRect().width));
+    return { text: await group.getByRole("listitem").allTextContents(), widths };
+  };
+  const weekday = await bars("Weekday trips, here");
+  const evening = await bars("Weekday after 7 PM trips");
+  const weekend = await bars("Weekend day trips, here");
+  expect(weekday.text).toEqual(["Here1,630", "City535"]);
+  expect(evening.text).toEqual(["Here161", "City129"]);
+  expect(weekend.text).toEqual(["Here443.5", "City420.5"]);
+  // The longest bar stands for 1,630 trips.
+  const longest = weekday.widths[0];
+  expect(weekday.widths[1] / longest).toBeCloseTo(535 / 1630, 2);
+  expect(evening.widths[0] / longest).toBeCloseTo(161 / 1630, 2);
+  expect(weekend.widths[1] / longest).toBeCloseTo(420.5 / 1630, 2);
+});
+
+test("draws transit trips by hour, and reads out any hour", async ({ page }) => {
+  await open(page);
+  await search(page);
+  const transit = transitCard(page);
+  await expect(transit).toContainText(
+    "5 PM to 6 PM: 600 on a weekday, 443.5 on a weekend day",
+  );
+  // Both charts run from 0 to 1,000. 8 AM is the 5th column and 5 PM the 14th.
+  const heights = (name: string) =>
+    transit
+      .getByRole("group", { name })
+      .locator(".columns span")
+      .evaluateAll((all) => all.map((column) => (column as HTMLElement).style.height));
+  const weekday = await heights("Weekday trips by hour");
+  expect(weekday).toHaveLength(24);
+  expect([weekday[4], weekday[13], weekday[21]]).toEqual(["100%", "60%", "3%"]);
+  expect((await heights("Weekend day trips by hour"))[13]).toBe("44.35%");
+
+  await transit.getByLabel("Pick an hour").focus();
+  await page.keyboard.press("End");
+  await expect(transit).toContainText("3 AM to 4 AM: 0 on a weekday");
+  await transit.locator(".columns").first().hover({ position: { x: 1, y: 40 } });
+  await expect(transit).toContainText("4 AM to 5 AM: 0 on a weekday");
+  await transit.getByText("Show every hour as a table").click();
+  await expect(transit.getByRole("row", { name: "11 PM to midnight" })).toBeVisible();
+  await expect(transit.getByRole("row", { name: "8 AM to 9 AM" })).toHaveText(
+    "8 AM to 9 AM1,0000",
+  );
+});
+
+for (const { busiest, top, height } of [
+  { busiest: 240, top: "250", height: "96%" },
+  // Never 2.5, so the scale stays in whole trips.
+  { busiest: 2, top: "2", height: "100%" },
+  { busiest: 2.5, top: "5", height: "50%" },
+]) {
+  test(`tops the chart at ${top} when the busiest weekend hour has ${busiest}`, async ({ page }) => {
+    const hours = TRANSIT.hours.map(({ hour }) => ({
+      hour,
+      weekday: 0,
+      weekend: hour === 8 ? busiest : 0,
+    }));
+    await open(page, {
+      transit: (route) => route.fulfill({ json: { ...TRANSIT, hours } }),
+    });
+    await search(page);
+    const chart = transitCard(page).getByRole("group", { name: "Weekend day trips by hour" });
+    await expect(chart.locator(".tick").first()).toHaveText(top);
+    expect(
+      await chart
+        .locator(".columns span")
+        .nth(4)
+        .evaluate((column) => (column as HTMLElement).style.height),
+    ).toBe(height);
+  });
+}
+
+test("leaves out the transit charts where there is no service", async ({ page }) => {
+  const none = { weekday: 0, weekday_evening: 0, weekend: 0, frequent_routes: 0 };
+  await open(page, {
+    transit: (r) => r.fulfill({ json: { ...TRANSIT, nearby: none, routes: [], stops: [] } }),
+  });
+  await search(page);
+  await expect(transitCard(page)).toContainText("0 scheduled trips");
+  await expect(transitCard(page).getByText("Trips by hour")).toHaveCount(0);
+});
+
+test("shows every hour in high contrast mode", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await open(page);
+  await search(page);
+  const colors = await transitCard(page)
+    .locator(".columns")
+    .first()
+    .evaluate((plot) =>
+      [plot.closest(".card")!, ...plot.children].map(
+        (element) => getComputedStyle(element).backgroundColor,
+      ),
+    );
+  const [background, ...columns] = colors;
+  expect(columns).not.toContain(background);
+  // The picked hour stands out from the others.
+  expect(new Set(columns).size).toBe(2);
 });

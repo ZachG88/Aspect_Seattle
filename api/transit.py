@@ -45,6 +45,14 @@ class Citywide(Measures):
     addresses: int
 
 
+class Hour(BaseModel):
+    """Trips by the clock hour in which each first leaves a nearby stop."""
+
+    hour: int
+    weekday: int
+    weekend: float
+
+
 class Route(BaseModel):
     """Saturday and Sunday are kept, because some routes differ a lot."""
 
@@ -74,6 +82,7 @@ class Transit(BaseModel):
     radius_miles: float
     nearby: Measures
     citywide: Citywide
+    hours: list[Hour]
     routes: list[Route]
     stops: list[Stop]
 
@@ -86,7 +95,8 @@ def transit(
     """Trips someone can board within half a mile on typical days.
 
     The distance is fixed, because the citywide figures are worked out for it
-    in advance. These are planned trips, not a record of what ran.
+    in advance. These are planned trips, not a record of what ran. `hours` runs
+    from 4 AM to 3 AM and adds up to the weekday and weekend figures.
     """
     point = {"latitude": latitude, "longitude": longitude}
     with snapshot() as cur:
@@ -125,6 +135,7 @@ def _report(cur: psycopg.Cursor, point: dict[str, float]) -> Transit:
         radius_miles=METERS / METERS_PER_MILE,
         nearby=Measures(**_nearby(cur, point)),
         citywide=Citywide(**_citywide(cur)),
+        hours=[Hour(**row) for row in _hours(cur, point)],
         routes=[Route(**row) for row in _routes(cur, point)],
         stops=[Stop(**row) for row in _stops(cur, point)],
     )
@@ -148,6 +159,31 @@ def _citywide(cur: psycopg.Cursor) -> dict[str, Any]:
         FROM (SELECT *, {WEEKEND} AS weekend FROM transit_sample) AS sample
         """
     ).fetchone()
+
+
+def _hours(cur: psycopg.Cursor, point: dict[str, float]) -> list[dict[str, Any]]:
+    """All 24 hours, starting at 4 AM so that the night is not split in two."""
+    return cur.execute(
+        f"""
+        WITH {NEARBY_SQL}, trips AS (
+            -- 25:10 on a service day is 1 AM on the clock.
+            SELECT day_type, min(departs_at) / 3600 %% 24 AS hour
+            FROM nearby
+            GROUP BY day_type, feed, vehicle_trip
+        ), counted AS (
+            SELECT
+                hour,
+                count(*) FILTER (WHERE day_type = 'weekday') AS weekday,
+                count(*) FILTER (WHERE day_type = 'saturday') AS saturday,
+                count(*) FILTER (WHERE day_type = 'sunday') AS sunday
+            FROM generate_series(0, 23) AS hour LEFT JOIN trips USING (hour)
+            GROUP BY hour
+        )
+        SELECT *, {WEEKEND} AS weekend FROM counted
+        ORDER BY (hour + 20) %% 24
+        """,
+        point,
+    ).fetchall()
 
 
 def _routes(cur: psycopg.Cursor, point: dict[str, float]) -> list[dict[str, Any]]:

@@ -1,5 +1,6 @@
 import { formatDay, type Transit, type TransitMeasures } from "./api";
 import { formatPeriod, SourceNote } from "./card-parts";
+import TransitCharts from "./transit-charts";
 
 const SHOWN = 10;
 
@@ -54,6 +55,8 @@ export default function TransitCard({ data }: { data: Transit }) {
         comes from a sample of {count(citywide.addresses)}: at least half have
         this many or fewer.
       </p>
+
+      <TransitCharts data={data} />
 
       {routes.length > 0 && (
         <>

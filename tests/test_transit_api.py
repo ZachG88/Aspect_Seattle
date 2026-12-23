@@ -127,6 +127,33 @@ def test_weekend_is_the_average_of_the_two_days(dataset):
     assert get().json()["nearby"]["weekend"] == 1.5
 
 
+def test_counts_each_trip_in_the_hour_it_first_leaves_nearby(dataset):
+    load(
+        [
+            ("late", "weekday", "10", "bus", {1: 23.9, 2: 24.1}),
+            ("night", "weekday", "10", "bus", {1: 25.5}),  # 1:30 AM the next day.
+            ("early", "weekday", "10", "bus", {1: 4}),
+            ("s2", "saturday", "10", "bus", {1: 27.99}),  # 3:59 AM.
+        ]
+    )
+    body = get().json()
+    hours = body["hours"]
+    assert [h["hour"] for h in hours] == [*range(4, 24), 0, 1, 2, 3]
+    assert {h["hour"]: h["weekday"] for h in hours if h["weekday"]} == {
+        4: 1,  # early
+        8: 1,  # w1, which also leaves the other stop at 9
+        19: 1,  # w2
+        20: 1,  # w3
+        23: 1,  # late, though it leaves the other stop after midnight
+        1: 1,  # night
+    }
+    # At 9 there is one Saturday trip and one Sunday sailing listed twice. At 3
+    # there is one Saturday trip, so half a trip per weekend day.
+    assert {h["hour"]: h["weekend"] for h in hours if h["weekend"]} == {9: 1, 3: 0.5}
+    assert sum(h["weekday"] for h in hours) == body["nearby"]["weekday"] == 6
+    assert sum(h["weekend"] for h in hours) == body["nearby"]["weekend"] == 1.5
+
+
 def test_marks_the_routes_it_counts_as_frequent(dataset):
     often = [
         (f"f{n}", "weekday", "Often", "bus", {1: 6 + n / 4, 2: 6 + n / 4})
@@ -163,6 +190,8 @@ def test_nowhere_near_a_stop_is_zero_and_not_an_error(dataset):
     body = get(latitude=47.0).json()
     assert set(body["nearby"].values()) == {0}
     assert body["routes"] == body["stops"] == []
+    assert {h["weekday"] for h in body["hours"]} == {0}
+    assert len(body["hours"]) == 24
     assert body["citywide"]["weekday"] == 4
 
 

@@ -65,6 +65,9 @@ export type TransitMeasures = {
   frequent_routes: number;
 };
 
+/** Trips by the clock hour in which each first leaves a nearby stop. */
+export type TransitHour = { hour: number; weekday: number; weekend: number };
+
 export type Transit = {
   source: Source & { attribution: string | null };
   schedule: Period;
@@ -73,6 +76,8 @@ export type Transit = {
   radius_miles: number;
   nearby: TransitMeasures;
   citywide: TransitMeasures & { addresses: number };
+  /** All 24, from 4 AM to 3 AM. They add up to the nearby figures. */
+  hours: TransitHour[];
   routes: {
     name: string;
     agency: string;
