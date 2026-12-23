@@ -5,7 +5,7 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 7:50 PM Pacific, in [PR 32](https://github.com/ZachG88/Aspect_Seattle/pull/32)
+**Last updated:** December 22, 2026, 7:58 PM Pacific, in [PR 34](https://github.com/ZachG88/Aspect_Seattle/pull/34)
 
 **Now:** all four layers work from start to finish: building permits, street conditions, fire and medical activity, and transit. All four are on `main` ([PR 31](https://github.com/ZachG88/Aspect_Seattle/pull/31)). Run the site locally and search a Seattle address. It shows permits, street requests and transit stops on a map, and a card for each layer. Fire and medical calls appear only as totals on their card, not on the map. The first three cards compare with past years and the whole city, and chart each past year and the last 60 months. The transit card compares with the middle Seattle address and charts trips by hour, because schedules have no past data. It is not online yet.
 
@@ -139,6 +139,18 @@ tests/     fixtures and shared tests
 6. Public launch and resident feedback
 
 ## Later (phase 2)
+
+### Next up
+
+Planned for December 23, 2026. The aim is a site people can explore and compare with, not only look up an address. No data source has been checked for the new layers, so confirm each one's coverage, cost and terms before building it.
+
+- **Start from a map of Seattle:** the main page is a citywide map that people can explore without entering an address.
+- **Compare addresses:** show several addresses side by side.
+- **Put living conditions first:** reorder the cards so building permits sit lower on the page.
+- **Housing:** median prices and homes available.
+- **Parks and attractions:** public parks and things to visit nearby.
+
+### Also planned
 
 - **Nearby places:** a card counting coffee shops, restaurants and other businesses within half a mile, by type, compared with the rest of the city.
   - Possible free source: [Overture Maps](https://docs.overturemaps.org/guides/places). Check its Seattle data for duplicates and closed places first.
