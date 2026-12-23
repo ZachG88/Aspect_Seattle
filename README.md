@@ -5,7 +5,7 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 7:00 PM Pacific, in [PR 17](https://github.com/ZachG88/Aspect_Seattle/pull/17)
+**Last updated:** December 22, 2026, 6:49 PM Pacific, in [PR 20](https://github.com/ZachG88/Aspect_Seattle/pull/20)
 
 **Now:** building permits, the first of four layers, work from start to finish and are on `main` ([PR 13](https://github.com/ZachG88/Aspect_Seattle/pull/13)). Run the site locally, search a Seattle address, and it shows nearby permits on a map with a card comparing them to past years and the whole city. It is not online yet. Street conditions and fire and medical activity can be loaded but do not appear on the site yet.
 
@@ -17,7 +17,7 @@ This section describes the `dev` branch and changes when a pull request merges. 
 |---|---|
 | 1. Repo setup, schema and tests | ✅ Done ([PR 1](https://github.com/ZachG88/Aspect_Seattle/pull/1)) |
 | 2. Building permits, start to finish | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12) added the card and map) |
-| 3. Remaining three layers | In progress: street conditions ([PR 16](https://github.com/ZachG88/Aspect_Seattle/pull/16)) and fire and medical ([PR 17](https://github.com/ZachG88/Aspect_Seattle/pull/17)) data load, and transit feeds are checked ([PR 15](https://github.com/ZachG88/Aspect_Seattle/pull/15)) |
+| 3. Remaining three layers | In progress: street conditions ([PR 16](https://github.com/ZachG88/Aspect_Seattle/pull/16)) and fire and medical ([PR 17](https://github.com/ZachG88/Aspect_Seattle/pull/17)) data load, and transit feeds are checked ([PR 15](https://github.com/ZachG88/Aspect_Seattle/pull/15)). The API, page and map have shared code for all layers ([PR 20](https://github.com/ZachG88/Aspect_Seattle/pull/20)) |
 | 4. "What changed" view and citywide comparisons | Not started, except permit comparisons on the card |
 | 5. Plain-English summary | Not started |
 | 6. Public launch and feedback | Not started |
