@@ -91,7 +91,9 @@ function Hours({ hours }: { hours: TransitHour[] }) {
     <>
       <h3>Trips by hour</h3>
       <p className="meta">
-        Each trip counts once, in the hour it first leaves a nearby stop.
+        Each trip counts once, in the hour it first leaves a nearby stop. So the
+        hours from 7 PM may not add up to “Weekday after 7 PM”, which also counts
+        trips that left nearby earlier and are still running.
       </p>
       <p className="readout">{readout}</p>
       <div className="panels">

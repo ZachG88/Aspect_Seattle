@@ -1172,6 +1172,33 @@ test("draws transit trips by hour, and reads out any hour", async ({ page }) => 
   );
 });
 
+for (const { busiest, top, height } of [
+  { busiest: 240, top: "250", height: "96%" },
+  // Never 2.5, so the scale stays in whole trips.
+  { busiest: 2, top: "2", height: "100%" },
+  { busiest: 2.5, top: "5", height: "50%" },
+]) {
+  test(`tops the chart at ${top} when the busiest weekend hour has ${busiest}`, async ({ page }) => {
+    const hours = TRANSIT.hours.map(({ hour }) => ({
+      hour,
+      weekday: 0,
+      weekend: hour === 8 ? busiest : 0,
+    }));
+    await open(page, {
+      transit: (route) => route.fulfill({ json: { ...TRANSIT, hours } }),
+    });
+    await search(page);
+    const chart = transitCard(page).getByRole("group", { name: "Weekend day trips by hour" });
+    await expect(chart.locator(".tick").first()).toHaveText(top);
+    expect(
+      await chart
+        .locator(".columns span")
+        .nth(4)
+        .evaluate((column) => (column as HTMLElement).style.height),
+    ).toBe(height);
+  });
+}
+
 test("leaves out the transit charts where there is no service", async ({ page }) => {
   const none = { weekday: 0, weekday_evening: 0, weekend: 0, frequent_routes: 0 };
   await open(page, {
