@@ -35,7 +35,7 @@ Address search, which every card needs, is in review ([PR 8](https://github.com/
 
 ### Needs Zach
 
-Nothing right now.
+- Approve sending the addresses people type to the U.S. Census Bureau, which finds their location, in [PR 8](https://github.com/ZachG88/Aspect_Seattle/pull/8). This can wait until its review is clear.
 
 ### Up next
 
