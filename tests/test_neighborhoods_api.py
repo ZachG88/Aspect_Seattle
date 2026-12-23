@@ -182,7 +182,7 @@ def test_close_periods_do_not_give_away_the_calls_between_them(city):
 def test_says_which_layers_are_missing(city):
     load("service_requests", "type", REQUESTS)
     body = client.get("/v1/neighborhoods/counts").json()
-    assert body["not_loaded"] == ["building_permits", "fire_calls"]
+    assert body["not_loaded"] == ["fire_calls", "building_permits"]
 
 
 @pytest.mark.parametrize("path", ["", "/counts", "/transit"])
