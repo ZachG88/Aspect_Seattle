@@ -1,13 +1,20 @@
 import {
   type BuildingPermits,
+  type Counts,
   formatDay,
   KINDS,
   type Kind,
 } from "./api";
 import { Comparison, formatPeriod, SourceNote } from "./card-parts";
-import Trends from "./trends";
+import Trends, { type History } from "./trends";
 
 const SHOWN = 10;
+
+const toHistory = ({ issued, past, past_average }: Counts): History => ({
+  now: issued,
+  past: past.map((year) => ({ last_day: year.last_day, count: year.issued })),
+  past_average,
+});
 
 export default function ChangeCard({
   data,
@@ -40,8 +47,8 @@ export default function ChangeCard({
       <Trends
         noun="permits"
         period={period}
-        nearby={nearby}
-        citywide={citywide}
+        nearby={toHistory(nearby)}
+        citywide={toHistory(citywide)}
         months={data.months}
       />
 

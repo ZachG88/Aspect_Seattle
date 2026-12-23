@@ -2,12 +2,18 @@
 
 import { type PointerEvent, useState } from "react";
 import {
-  type Counts,
   formatDay,
   formatMonth,
   type Month,
   type Period,
 } from "./api";
+
+/** One area's count now and on the same dates in each past year. */
+export type History = {
+  now: number;
+  past: { last_day: string; count: number }[];
+  past_average: number | null;
+};
 
 type Area = "nearby" | "citywide";
 
@@ -24,8 +30,8 @@ export default function Trends({
 }: {
   noun: string;
   period: Period;
-  nearby: Counts;
-  citywide: Counts;
+  nearby: History;
+  citywide: History;
   months: Month[];
 }) {
   const days =
@@ -61,10 +67,10 @@ function Years({
   title: string;
   noun: string;
   period: Period;
-  counts: Counts;
+  counts: History;
 }) {
-  const years = [{ ...period, issued: counts.issued }, ...counts.past];
-  const most = Math.max(...years.map((year) => year.issued), 1);
+  const years = [{ last_day: period.last_day, count: counts.now }, ...counts.past];
+  const most = Math.max(...years.map((year) => year.count), 1);
   const share = (value: number) => `${(100 * value) / most}%`;
   return (
     <figure className="years" role="group" aria-label={`${title} ${noun}, by year`}>
@@ -74,7 +80,7 @@ function Years({
           <li key={year.last_day} className={i === 0 ? "now" : undefined}>
             <span>{year.last_day.slice(0, 4)}</span>
             <span className="track">
-              <span className="bar" style={{ width: share(year.issued) }} />
+              <span className="bar" style={{ width: share(year.count) }} />
               {counts.past_average !== null && (
                 <span
                   className="average"
@@ -82,7 +88,7 @@ function Years({
                 />
               )}
             </span>
-            <span className="value">{number(year.issued)}</span>
+            <span className="value">{number(year.count)}</span>
           </li>
         ))}
       </ul>
