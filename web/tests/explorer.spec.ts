@@ -3386,7 +3386,10 @@ test("says on the main map which lists of places are missing", async ({ page }) 
   await expect(topicCard(page, "Places to visit")).toContainText(missing);
   await page.getByRole("button", { name: "Add to comparison" }).click();
   await page.getByRole("link", { name: "Add another place" }).click();
+  // The search box is replaced as the comparison opens.
+  await expect(comparison(page)).toBeVisible();
   await search(page, "Ballard");
+  await expect(message(page)).toHaveText("Ballard is in the comparison.");
   await expect(comparison(page)).toContainText(missing);
 });
 
