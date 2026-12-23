@@ -638,7 +638,7 @@ test("hides and shows a layer without losing the map", async ({ page }) => {
   await expect(popup).toContainText("Addition or alteration");
 });
 
-const transitCard = (page: Page) => page.getByRole("region", { name: "Transit" });
+const transitCard = (page: Page) => page.getByRole("region", { name: "Transit", exact: true });
 
 test("shows each transit measure beside the middle address, with its dates and source", async ({
   page,
