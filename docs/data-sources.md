@@ -13,6 +13,7 @@ This records what each version 1 source contains and allows. "Last 12 months" me
 | [Real Time Fire 911 Calls](#real-time-fire-911-calls) | 7, confirmed | Street address or intersection, and point | Every 5 minutes | Allowed (public domain) | Same |
 | [Neighborhood outlines](#neighborhoods) | 3 used, confirmed | Outlines | Rarely | Allowed (public domain) | Not required; the city calls them unofficial |
 | [Fire stations](#fire-stations) | 2 used, confirmed | Points | Rarely; last edited in November 2023 | **Gap:** no license stated | None stated |
+| [Parks](#parks) (5 lists) | Used ones confirmed 2026-12-23 | Outlines and points | Edited December 2026; the city says weekly for some | **Gap:** no license stated | None stated; credit Seattle Parks and Recreation |
 | [Transit agency feeds](#replacement-feeds) (7) | Confirmed 2026-12-23 | Stop coordinates | Each agency's own schedule | Not excluded, but conditions apply | Pierce Transit asks for a credit line; agency names and marks restricted |
 | [Consolidated GTFS](#puget-sound-consolidated-gtfs-schedule) | 13 files, confirmed | Stop coordinates | **Retires at the end of 2026** | Same | None required; agency names and marks restricted |
 
@@ -308,6 +309,44 @@ Checked 2026-12-23. The maps mark each station with its number and address. They
 - **Gap:** Station 31 is listed at its interim address, 10503 Interlake Ave N. The city planned to finish its new building at 11302 Meridian Ave N by the end of 2025, and we could not confirm whether it has moved.
 - **Terms:** the dataset disclaims accuracy and states no license. *Inference:* the city's Open Data Policy covers it. Confirm before launch, together with the address list.
 
+## Parks
+
+Checked 2026-12-23. The API counts parks within half a mile of an address and in each neighborhood. All five lists come from Seattle Parks and Recreation, are free and need no key.
+
+| List | Rows | What we use |
+|---|---|---|
+| [Park Boundaries, outlines](https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services/Park_Boundaries/FeatureServer/1) | 512 | `NAME`, `PMA` (management area), outline |
+| [Park Boundaries, parks not run by the department](https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services/Park_Boundaries/FeatureServer/3) | 81 | `NAME`, outline |
+| [Park Features](https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services/Park_Features_PT_VW/FeatureServer/0) | 505 | `NAME`, `PMA`, `PMA_Name`, and 23 yes or no columns |
+| [Play Area](https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services/Play_Area/FeatureServer/0) | 158 | `PROPNAME`, `PMAID`, point |
+| [Park Restrooms](https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services/Parks_Restrooms/FeatureServer/0) | 157 | `PARK`, `PMAID`, `LIFECYCLESTATUSTXT`, `OPENTOPUBLIC`, point |
+
+**Terms:** the lists carry an accuracy disclaimer but state no license. A related table, [Park Features by PMAID](https://data.seattle.gov/d/xrnu-8eiq), is marked public domain. *Inference:* the city's Open Data Policy covers these too. Ask the city before launch.
+
+**How parks are counted** (the code is in `ingest/parks.py` and `api/parks.py`)
+
+- **What counts:** every park and green space on the two outline lists, including boulevards, greenbelts, golf courses and community gardens. Pieces with the same name are one park. The 2026-12-23 load has 488.
+- **Left out:** 33 names that are not an outdoor place to visit: work yards, buildings such as pools and community centers, marinas, the zoo, homes that become parks later, and water beside a park, such as Green Lake itself. The list is in `ingest/parks.py`. A refresh prints any of these names that the city no longer uses, because a renamed one would start to count.
+- **Small ones apart:** 93 of the 488 are under a quarter acre, and many of those are traffic triangles. They are listed and counted separately, as "small". The size is that of the whole outline.
+- **Near an address:** any part of the outline within half a mile, in a straight line. The walk can be longer, and an outline's edge is not always an entrance.
+- **Nearest park:** the straight-line distance to the edge of the nearest one of at least a quarter acre.
+- **Play areas and restrooms:** the number of parks, of any size, with at least one. They come from their own lists, because Park Features disagrees with both. By management area, it misses 11 with a play area and 12 with an open restroom, and names 4 and 2 that those lists do not have. Only restrooms marked active and open to the public count. Some close in winter or for repairs, and we do not show that.
+- **Citywide comparison:** the middle value among the same 2,000 addresses as for transit. In the 2026-12-23 load that is 4 parks, 1 small one, 2 with a play area, 1 with restrooms, and 0.13 miles to the nearest.
+- **In a neighborhood:** a park counts in every neighborhood that holds at least a quarter acre of it, so a large one can count in several. One with no such neighborhood counts where most of it is, or in the nearest within 25 meters. A park farther out than that, such as Salmon Cove Park, counts in none.
+- **Share of a neighborhood that is park:** the park area inside its outline over its whole area. Both can include water: a neighborhood's outline can hold a lake, and a shore park's outline can hold tidelands. Together, 9.7% of the neighborhoods' area is park.
+
+**Date shown:** the oldest of the five lists' last edits, so no figure looks newer than its source. In the 2026-12-23 load that is the restrooms list, edited December 8.
+
+**What the lists cannot show**
+
+- Whether a park is open, developed, safe, crowded or in good condition. Some are land the city has bought but not yet built on.
+- What is in the parks not run by the department, such as Seattle Center and the Olympic Sculpture Park. They count, but the features list does not cover them, so their play areas and restrooms are missing. 30 parks have no features listed.
+- Exactly where a feature is when several parks share a management area. The city then gives each park the same answers, so Foster Island is listed with everything the Arboretum has. Play areas and restrooms have points, so this does not affect them.
+- The past. The lists hold only the present, so this layer has no comparison with earlier years.
+- School playgrounds, and private gardens or plazas that the city does not list.
+
+One play area is at no park we count: Southwest Community Center. A second, listed as Woodland Park, is 481 meters from the park's outline. Neither counts.
+
 ## Address search
 
 Checked 2026-12-23. Search runs on our own server, so a typed address is never sent to another service. It uses two City of Seattle datasets, both free and with no key.
@@ -320,7 +359,7 @@ Checked 2026-12-23. Search runs on our own server, so a typed address is never s
 
 **Map background:** [OpenFreeMap](https://openfreemap.org/tos/), free with no key. It comes "as-is" and may stop without notice. A visitor's browser contacts it directly, so OpenFreeMap can see their IP address and which part of the map they view, but not the address they typed. If it fails, the site still shows the card and the list. The map credits OpenFreeMap, OpenMapTiles and OpenStreetMap.
 
-**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits`, `/v1/street-conditions`, `/v1/fire-calls`, `/v1/transit` and `/v1/changes` take coordinates in their URLs. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
+**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits`, `/v1/street-conditions`, `/v1/fire-calls`, `/v1/transit`, `/v1/changes` and `/v1/parks` take coordinates in their URLs. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
 
 ## How this was checked
 
