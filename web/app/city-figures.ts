@@ -1,11 +1,11 @@
 import type { AreaFigures, LayerKey, Neighborhood, Sales } from "./api";
 import { number, percent } from "./what-changed";
 
-export type Measure = LayerKey | "transit" | "parks" | "homes";
+export type Measure = LayerKey | "transit" | "parks" | "attractions" | "homes";
 
 /** Counted by date, so compared with past years here. */
 export const isDated = (measure: Measure): measure is LayerKey =>
-  measure !== "transit" && measure !== "parks" && measure !== "homes";
+  !["transit", "parks", "attractions", "homes"].includes(measure);
 
 /** Change against past years, from fewer to more. Drawn with a dark edge. */
 export const CHANGE_COLORS = [
@@ -32,6 +32,14 @@ export const PARK_COLORS = [
   { atLeast: 0.05, color: GREENS[2], label: "5 to 10%" },
   { atLeast: 0.1, color: GREENS[3], label: "10 to 20%" },
   { atLeast: 0.2, color: GREENS[4], label: "20%+" },
+];
+
+export const PLACE_COLORS = [
+  { atLeast: 0, color: GREENS[0], label: "None listed" },
+  { atLeast: 1, color: GREENS[1], label: "1" },
+  { atLeast: 2, color: GREENS[2], label: "2" },
+  { atLeast: 3, color: GREENS[3], label: "3 to 4" },
+  { atLeast: 5, color: GREENS[4], label: "5+" },
 ];
 
 /** One scale for every kind of home, so the map can compare them. */
@@ -111,6 +119,14 @@ export function parkShade(share: number | undefined): Shade {
   return {
     color: PARK_COLORS.findLast(({ atLeast }) => share >= atLeast)!.color,
     text: `${parkShare(share)} of its area is park`,
+  };
+}
+
+export function placeShade(places: number | undefined): Shade {
+  if (places === undefined) return { color: null, text: "No data" };
+  return {
+    color: PLACE_COLORS.findLast(({ atLeast }) => places >= atLeast)!.color,
+    text: places === 0 ? "None listed" : `${places} ${places === 1 ? "place" : "places"} to visit`,
   };
 }
 
