@@ -59,8 +59,8 @@ export type Shown = Record<Layer, boolean>;
 // The map cannot read the page's color variables. This one is --ink.
 export const INK = "#12303a";
 const SQUARE_COLOR = "#0f4635";
-/** Orange-brown, like the bark of a madrone. */
-const PLACE_COLOR = [154, 52, 18];
+/** Violet, which no other layer uses. */
+const PLACE_COLOR = [91, 42, 134];
 const CALL_COLOR = "#9a3412";
 /** How dark each range is, by its lowest count. */
 const CALL_RANGES = [

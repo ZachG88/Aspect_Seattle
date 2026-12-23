@@ -1,7 +1,7 @@
 name,address,latitude,longitude,website,open,checked
 Ballard Locks,3015 NW 54th St,47.667041,-122.395390,https://www.nws.usace.army.mil/Missions/Civil-Works/Locks-and-Dams/Chittenden-Locks/,,2026-12-23
 Burke Museum,4303 Memorial Way NE,47.660412,-122.311543,https://www.burkemuseum.org/visit,,2026-12-23
-Cannonball Arts Center,1930 3rd Ave,47.612157,-122.339509,https://cannonballarts.com/visit,Friday to Sunday; closed December 2026,2026-12-23
+Cannonball Arts Center,1930 3rd Ave,47.612157,-122.339509,https://cannonballarts.com/visit,Friday to Sunday,2026-12-23
 Center for Wooden Boats,1010 Valley St,47.626870,-122.336043,https://www.cwb.org/,,2026-12-23
 Chihuly Garden and Glass,305 Harrison St,47.621412,-122.350858,https://www.chihulygardenandglass.com/,,2026-12-23
 Coast Guard Museum Northwest,1519 Alaskan Way S,47.590173,-122.337998,https://coastguardmuseumseattle.org/,"Monday, Wednesday and Friday; call ahead and bring ID",2026-12-23
@@ -10,7 +10,7 @@ Daybreak Star Indian Cultural Center,5011 Bernie Whitebear Way,47.667939,-122.41
 Duwamish Longhouse and Cultural Center,4705 W Marginal Way SW,47.560897,-122.352089,https://www.duwamishtribe.org/,,2026-12-23
 Frye Art Museum,704 Terry Ave,47.607090,-122.324164,https://fryemuseum.org/visit,,2026-12-23
 Georgetown Steam Plant,6605 13th Ave S,47.542768,-122.316264,https://georgetownsteamplant.org/,Second Saturday of the month,2026-12-23
-Henry Art Gallery,4100 15th Ave NE,47.656825,-122.311630,https://henryart.org/visit/visit-the-museum,"Thursday to Sunday; closed January 5 to February 19, 2027",2026-12-23
+Henry Art Gallery,4100 15th Ave NE,47.656825,-122.311630,https://henryart.org/visit/visit-the-museum,Thursday to Sunday,2026-12-23
 Holocaust Center for Humanity,2045 2nd Ave,47.612072,-122.342980,https://holocaustcenterseattle.org/,"Sundays, and the first Thursday of the month",2026-12-23
 Klondike Gold Rush National Historical Park,319 2nd Ave S,47.599376,-122.331967,https://www.nps.gov/klse/,,2026-12-23
 Last Resort Fire Department Museum,301 2nd Ave S,47.599862,-122.331954,https://lastresortfd.org/,Thursdays,2026-12-23
@@ -35,7 +35,7 @@ Sky View Observatory,700 4th Ave,47.604535,-122.330720,https://skyviewobservator
 Smith Tower Observatory,506 2nd Ave,47.601978,-122.331740,https://www.smithtower.com/,,2026-12-23
 Space Needle,400 Broad St,47.620493,-122.349301,https://www.spaceneedle.com/,,2026-12-23
 Underground Tour,614 1st Ave,47.602369,-122.333646,https://www.undergroundtour.com/,,2026-12-23
-Volunteer Park Conservatory,1400 E Galer St,47.632280,-122.315739,https://www.volunteerparkconservatory.org/visitus,,2026-12-23
+Volunteer Park Conservatory,1402 E Galer St,47.632280,-122.315739,https://www.volunteerparkconservatory.org/visitus,,2026-12-23
 Wing Luke Museum,719 S King St,47.598090,-122.322827,https://www.wingluke.org/visit,,2026-12-23
 Wings Over Washington,1301 Alaskan Way,47.606134,-122.341148,https://wingsoverwa.com/,,2026-12-23
 Woodland Park Zoo,5500 Phinney Ave N,47.668532,-122.353688,https://www.zoo.org/visit,,2026-12-23

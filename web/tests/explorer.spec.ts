@@ -369,21 +369,21 @@ const ATTRACTIONS = {
       key: "museums_and_sights",
       source: listSource("Checked"),
       nearby: 2,
-      nearest: { name: "Test Museum", miles: 0.3 },
+      nearest: { name: "Test Museum", open: null, miles: 0.3 },
       citywide_nearest_miles: 1.23,
     },
     {
       key: "viewpoints",
       source: listSource("Viewpoints"),
       nearby: 1,
-      nearest: { name: "Test Viewpoint", miles: 0.04 },
+      nearest: { name: "Test Viewpoint", open: null, miles: 0.04 },
       citywide_nearest_miles: 0.63,
     },
     {
       key: "libraries",
       source: listSource("Libraries"),
       nearby: 0,
-      nearest: { name: "Test Library", miles: 1.38 },
+      nearest: { name: "Test Library", open: "Mondays", miles: 1.38 },
       citywide_nearest_miles: 0.68,
     },
   ],
@@ -1233,7 +1233,7 @@ test("shows places to visit beside the middle address, with their sources", asyn
   ]);
   await expect(row("Libraries").getByRole("cell")).toHaveText([
     "0",
-    "1.4 milesTest Library",
+    "1.4 milesTest LibraryOpen: Mondays",
     "0.7 miles",
   ]);
   const museum = card.getByRole("listitem").filter({ hasText: "Test Museum" });
@@ -1243,6 +1243,8 @@ test("shows places to visit beside the middle address, with their sources", asyn
     "href",
     "https://example.org/museum",
   );
+  await expect(card).toContainText("include places closed for the season");
+  await expect(card).toContainText("one point, even a large park");
   await expect(card).toContainText("Checked, City of Test. Checked by hand Dec 22, 2026.");
   await expect(card).toContainText("Updated by the city Dec 22, 2026, 12:00 AM.");
   await expect(card).not.toContainText("update failed");

@@ -191,7 +191,7 @@ export type Attractions = {
     source: Source;
     nearby: number;
     /** The closest one, however far away. */
-    nearest: { name: string; miles: number };
+    nearest: { name: string; open: string | null; miles: number };
     citywide_nearest_miles: number | null;
   }[];
   not_loaded: AttractionKind[];

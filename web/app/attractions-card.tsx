@@ -50,6 +50,9 @@ export default function AttractionsCard({ data }: { data: Attractions }) {
               <td>
                 {miles(kind.nearest.miles)}
                 <span className="meta">{kind.nearest.name}</span>
+                {kind.nearest.open && (
+                  <span className="meta">Open: {kind.nearest.open}</span>
+                )}
               </td>
               {compared && (
                 <td>
@@ -90,6 +93,11 @@ export default function AttractionsCard({ data }: { data: Attractions }) {
           included. Viewpoints are city parks known for their views. Check a
           place&rsquo;s own site before you go, because hours change. Distance is
           a straight line, so the walk may be longer.
+        </p>
+        <p>
+          Counts and distances include places closed for the season. Each place is
+          one point, even a large park or a trail, so its nearest edge may be
+          closer than shown.
         </p>
         <ul className="plain-list">
           {kinds.map(({ key, source }) => (

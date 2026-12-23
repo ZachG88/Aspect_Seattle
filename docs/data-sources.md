@@ -383,7 +383,7 @@ Checked 2026-12-23. The "Places to visit" card counts four kinds of place. Claud
 - **How each was checked:** we read each place's own website, or its operator's, for its address and for any sign that it had closed. Two needed a second source: the Museum of Illusions site gives no address or hours, so those came from [ParentMap](https://www.parentmap.com/article/museum-of-illusions-seattle) and Visit Seattle, and the Henry Art Gallery gives a street corner, so its street number is from the city's address list.
 - **Points:** from the city's [address list](#address-search), so a large place such as the zoo is one point at its address, not its nearest gate.
 - **Outside the city:** the Museum of Flight is in Tukwila, just south of the city limits. It is listed because it is the closest museum for some Seattle addresses.
-- **"Open" notes** appear only for places open on few days or for part of the year. They are ours, in short form. Hours change, so the card links to each place's own site.
+- **"Open" notes** appear only for places open on few days or for part of the year. They are ours, in short form, and give the usual days only. We leave out one-off closures, such as the Henry Art Gallery's from January 5 to February 19, 2027, because a note about one would go stale. The card links to each place's own site for those.
 - **Not confirmed, so not listed:** the Gates Foundation Discovery Center, Northwest Seaport, the Virginia V, the Seattle Metropolitan Police Museum, the Unity Museum and the Northwest Nikkei Museum.
 - **Keeping it current:** nothing updates this list by itself. Check it again a few times a year, and change the `checked` date on each row you check. The card shows the oldest one.
 
@@ -398,6 +398,8 @@ Checked 2026-12-23. The "Places to visit" card counts four kinds of place. Claud
 - **Nearby:** places whose point is within half a mile of the address, in a straight line.
 - **Closest:** the nearest place of each kind, however far. It is the main comparison, because most addresses have no museum or library within half a mile, so the middle count for one kind would usually be zero.
 - **Middle Seattle address:** the same 2,000 sampled addresses as the transit card. We work out the count for all kinds together, and the distance to the closest of each kind, at every one, then take the middle value. On 2026-12-23 those were 1 place, 1.2 miles to a museum or sight, 0.6 to a viewpoint, 0.7 to a library and 1.0 to a farmers market. These distances are measured on a flat map grid that is right to 0.04% in Seattle.
+- **One point per place:** the city gives each viewpoint as one point, even where the park is large or is a trail. Discovery Park reaches 0.8 miles from its point, and the Burke-Gilman Trail over 5. So the nearest edge may be closer than the card says, and parks, which are measured to the edge, can show a shorter distance to the same place. In the review of PR 51, 15% of the sampled addresses were within half a mile of a listed park's edge but counted no viewpoint nearby.
+- **Closed for the season:** counts and distances include places that are closed at this time of year. 11 of the 17 farmers markets run for only part of it, so the card shows the days and months beside the closest place too.
 - **No past years:** the lists show places as they are now.
 
 ## Address search

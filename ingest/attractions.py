@@ -83,14 +83,27 @@ def library(feature: dict[str, Any]) -> Record | None:
 
 def farmers_market(feature: dict[str, Any]) -> Record:
     row = feature["attributes"]
-    days = _text(row["ACTIVEDAY"])
-    months = _text(row["MONTHS"])
     return _record(
         feature,
         name=_text(row["NAME"]),
         address=_text(row["LOCATION"]),
         website=_website(row["WEBSITE"]),
-        open="; ".join(part for part in (days, months) if part) or None,
+        open=_market_days(_text(row["ACTIVEDAY"]), _text(row["MONTHS"])),
+    )
+
+
+def _market_days(days: str | None, months: str | None) -> str | None:
+    """Each day with its own months, as in "Sunday (Year Round)".
+
+    A market open on two days lists two sets of months in the same order.
+    """
+    if not days or not months:
+        return days or months
+    each_day, each_months = days.split(", "), months.split(", ")
+    if len(each_day) != len(each_months):
+        return f"{days} ({months})"
+    return ", ".join(
+        f"{day} ({season})" for day, season in zip(each_day, each_months, strict=True)
     )
 
 

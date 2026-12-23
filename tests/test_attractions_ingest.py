@@ -69,7 +69,7 @@ def test_reads_each_kind_of_city_list():
         "name": "Test Market",
         "address": "Test Ave / Pine St",
         "website": "https://example.org",
-        "open": "Sunday; June - October",
+        "open": "Sunday (June - October)",
     }
     record = library(feature(7, "INTL. DISTRICT / CHINATOWN"))
     assert record.attributes["name"] == "Intl. District / Chinatown Library"
@@ -78,6 +78,24 @@ def test_reads_each_kind_of_city_list():
         library(feature(1, "DOUGLASS-TRUTH")).attributes["name"]
         == "Douglass-Truth Library"
     )
+
+
+@pytest.mark.parametrize(
+    ("days", "months", "expected"),
+    [
+        (
+            "Sunday, Tuesday",
+            "Year Round, June - September",
+            "Sunday (Year Round), Tuesday (June - September)",
+        ),
+        ("Sunday, Tuesday", "Year Round", "Sunday, Tuesday (Year Round)"),
+        ("Daily", " ", "Daily"),
+        (" ", None, None),
+    ],
+)
+def test_gives_each_market_day_its_own_months(days, months, expected):
+    market = feature(1, "Test Market", ACTIVEDAY=days, MONTHS=months)
+    assert farmers_market(market).attributes["open"] == expected
 
 
 def test_leaves_out_the_mobile_library():

@@ -36,6 +36,8 @@ METRIC = 32610
 
 class Nearest(BaseModel):
     name: str
+    open: str | None
+    """Days or months, when the place is open only on some."""
     miles: float
 
 
@@ -172,7 +174,9 @@ def _nearest(cur: psycopg.Cursor, params: dict) -> dict[str, Nearest]:
     rows = cur.execute(
         f"""
         SELECT DISTINCT ON (dataset_key)
-            dataset_key, attributes ->> 'name' AS name,
+            dataset_key,
+            attributes ->> 'name' AS name,
+            attributes ->> 'open' AS open,
             {DISTANCE} / {METERS_PER_MILE} AS miles
         FROM source_record
         WHERE dataset_key = ANY (%(kinds)s)
@@ -181,7 +185,9 @@ def _nearest(cur: psycopg.Cursor, params: dict) -> dict[str, Nearest]:
         params,
     ).fetchall()
     return {
-        row["dataset_key"]: Nearest(name=row["name"], miles=row["miles"])
+        row["dataset_key"]: Nearest(
+            name=row["name"], open=row["open"], miles=row["miles"]
+        )
         for row in rows
     }
 

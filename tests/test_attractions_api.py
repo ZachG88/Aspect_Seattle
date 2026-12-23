@@ -24,6 +24,7 @@ PLACES = [
     ("viewpoints", "South View", 47.5965),
     ("libraries", "Far Library", 47.62),
 ]
+OPEN = {"Close Museum": "Sundays", "Far Library": "Mondays"}
 # The sampled addresses, by latitude.
 ADDRESSES = {"a": 47.604, "b": 47.62, "c": 47.65}
 
@@ -54,7 +55,7 @@ def places(conn):
                         "name": name,
                         "address": "1 TEST ST",
                         "website": "https://example.org/visit",
-                        "open": "Sundays" if name == "Close Museum" else None,
+                        "open": OPEN.get(name),
                     },
                 )
                 for kind, name, latitude in PLACES
@@ -109,9 +110,12 @@ def test_counts_each_kind_and_finds_the_nearest_however_far(places):
     assert list(kinds) == ["museums_and_sights", "viewpoints", "libraries"]
     assert [kind["nearby"] for kind in kinds.values()] == [2, 1, 0]
     assert kinds["museums_and_sights"]["nearest"]["name"] == "Close Museum"
+    assert kinds["viewpoints"]["nearest"]["open"] is None
     # 0.02 degrees of latitude is 2,224 m.
     assert kinds["libraries"]["nearest"] == {
         "name": "Far Library",
+        # Too far to be listed, so this is the only place its days appear.
+        "open": "Mondays",
         "miles": pytest.approx(1.382, abs=0.003),
     }
 
