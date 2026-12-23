@@ -5,9 +5,9 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 6:46 PM Pacific, in [PR 21](https://github.com/ZachG88/Aspect_Seattle/pull/21)
+**Last updated:** December 22, 2026, 6:48 PM Pacific, in [PR 21](https://github.com/ZachG88/Aspect_Seattle/pull/21)
 
-**Now:** building permits, the first of four layers, work from start to finish and are on `main` ([PR 13](https://github.com/ZachG88/Aspect_Seattle/pull/13)). Run the site locally, search a Seattle address, and it shows nearby permits on a map with a card comparing them to past years and the whole city. It is not online yet. Street conditions, the second layer, can be loaded but does not appear on the site yet.
+**Now:** building permits, the first of four layers, work from start to finish and are on `main` ([PR 13](https://github.com/ZachG88/Aspect_Seattle/pull/13)). Run the site locally, search a Seattle address, and it shows nearby permits on a map with a card comparing them to past years and the whole city. It is not online yet. Street conditions and fire and medical activity can be loaded but do not appear on the site yet.
 
 This section describes the `dev` branch and changes when a pull request merges. For anything newer, see the [open pull requests](https://github.com/ZachG88/Aspect_Seattle/pulls) and [recent merges](https://github.com/ZachG88/Aspect_Seattle/pulls?q=is%3Apr+is%3Amerged+sort%3Aupdated-desc).
 
@@ -17,7 +17,7 @@ This section describes the `dev` branch and changes when a pull request merges. 
 |---|---|
 | 1. Repo setup, schema and tests | ✅ Done ([PR 1](https://github.com/ZachG88/Aspect_Seattle/pull/1)) |
 | 2. Building permits, start to finish | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12) added the card and map) |
-| 3. Remaining three layers | In progress: street conditions data loads ([PR 16](https://github.com/ZachG88/Aspect_Seattle/pull/16)) and transit feeds are checked ([PR 15](https://github.com/ZachG88/Aspect_Seattle/pull/15)) |
+| 3. Remaining three layers | In progress: street conditions ([PR 16](https://github.com/ZachG88/Aspect_Seattle/pull/16)) and fire and medical ([PR 17](https://github.com/ZachG88/Aspect_Seattle/pull/17)) data load, and transit feeds are checked ([PR 15](https://github.com/ZachG88/Aspect_Seattle/pull/15)) |
 | 4. "What changed" view and citywide comparisons | Not started, except permit comparisons on the card |
 | 5. Plain-English summary | Not started |
 | 6. Public launch and feedback | Not started |
@@ -28,7 +28,7 @@ This section describes the `dev` branch and changes when a pull request merges. 
 |---|---|---|---|---|
 | Building permits | ✅ Done | ✅ Done ([PR 4](https://github.com/ZachG88/Aspect_Seattle/pull/4)) | ✅ Done ([PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6), more tests in [PR 11](https://github.com/ZachG88/Aspect_Seattle/pull/11)) | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12)) |
 | Street conditions | ✅ Done | ✅ Done ([PR 16](https://github.com/ZachG88/Aspect_Seattle/pull/16)) | Not started | Not started |
-| Fire and medical activity | ✅ Done | Not started | Not started | Not started |
+| Fire and medical activity | ✅ Done | ✅ Done ([PR 17](https://github.com/ZachG88/Aspect_Seattle/pull/17)) | Next | Not started |
 | Transit | ✅ Done ([what we found](docs/data-sources.md#replacement-feeds)) | Not started | Not started | Not started |
 
 Address search, which every card needs, is ready in the API ([PR 10](https://github.com/ZachG88/Aspect_Seattle/pull/10)). It uses the city's own address list, stored in our database, so typed addresses never leave our server.
@@ -39,7 +39,7 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 
 ### Up next
 
-1. Build the remaining three layers. Next are the API for street conditions and loading the agency schedules for transit.
+1. Build the remaining three layers. Next are the APIs for street conditions and for fire and medical activity, and loading the agency schedules for transit.
 
 ### Known gaps
 
@@ -47,6 +47,7 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 - The city's address list states no license. Confirm its terms with the city before launch.
 - Nothing refreshes the data nightly yet. That needs a choice of host.
 - Permit data is treated as complete through the day before the city's last update. That rests on one observed update, so check more before showing the latest days as complete.
+- Fire and medical call groups go by what each type's name says, because the city publishes no list. Ask the Fire Department to confirm them before launch.
 - The transit terms do not say whether computing measures counts as changing the data. Ask Sound Transit before launch.
 - Transit schedules cover only current and coming service, so the transit card cannot compare with past years. The agency feeds also leave out Amtrak.
 
@@ -155,6 +156,7 @@ uv run --env-file .env python -m db.migrate
 uv run --env-file .env python -m ingest.building_permits   # about a minute
 uv run --env-file .env python -m ingest.addresses          # about two minutes
 uv run --env-file .env python -m ingest.service_requests   # about two minutes
+uv run --env-file .env python -m ingest.fire_calls         # about two minutes
 uv run --env-file .env pytest
 uv run --env-file .env uvicorn api.main:app --reload   # http://localhost:8000/v1/health
 cd web && npm ci && npm run dev                        # http://localhost:3000
