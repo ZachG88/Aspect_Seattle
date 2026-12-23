@@ -132,7 +132,7 @@ ID `kzjm-xkqj` · [dataset](https://data.seattle.gov/d/kzjm-xkqj) · [metadata](
 
 - **Medical:** types that name aid, medics, patients, a nurse line or an ambulance company ("AMR"), plus poison control, the crisis center and "Triaged Incident" (*inference*).
 - **Fires and fire alarms:** types that name a fire, burning or a fire alarm, including false alarms.
-- **Everything else:** crashes, rescues, violence, gas, power, water, hazardous materials, carbon monoxide alarms, help sent to other cities, and codes the city does not explain, such as "1RED 1 Unit". These win when a name fits two groups, so "MVI Medic" is a crash. A type we have not seen before also lands here, and the refresh prints its name. If new types pass 1% of the last 30 days, the refresh stops and keeps the old data, because a common type was probably renamed.
+- **Everything else:** crashes, rescues, violence, gas, power, water, hazardous materials, carbon monoxide alarms, help sent to other cities, and codes the city does not explain, such as "1RED 1 Unit". These win over medical when a name fits both, so "MVI Medic" is a crash. A type we have not seen before also lands here, and the refresh prints its name. If new types pass 1% of the last 30 days, the refresh stops and keeps the old data, because a common type was probably renamed.
 - **Left out:** the two test types.
 
 Small totals are shown exactly, so someone who compares many overlapping searches could work out where a single call was. Zach accepted this on 2026-12-22, because the city already publishes every call.
