@@ -147,6 +147,12 @@ Everett Transit and Intercity Transit had no stops in Seattle.
 
 **Gap:** the agency feeds were not opened. The King County Metro and Sound Transit links redirect to `metro.kingcounty.gov` and `feeds.soundtransit.org`, which were blocked from the environment used for this check.
 
+## Services used by the site
+
+Free, with no key needed. Checked 2026-12-23.
+
+- **Address lookup:** the [U.S. Census Geocoder](https://geocoding.geo.census.gov/geocoder/Geocoding_Services_API.html). Our API sends it the address a visitor types. It estimates a position along the street from address ranges, so a point can be some way from the building. It also tells us whether the point is inside the Seattle city limits. **Gap:** no request limit for single lookups was found.
+
 ## How this was checked
 
 - City datasets: read the live metadata and ran count queries through the portal's API. The Open Data Policy PDF was read from a stored copy, not the live file.

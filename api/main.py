@@ -3,7 +3,7 @@
 import psycopg
 from fastapi import APIRouter, FastAPI, HTTPException
 
-from api import building_permits
+from api import address, building_permits
 from db import connect
 
 v1 = APIRouter(prefix="/v1")
@@ -20,6 +20,7 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+v1.include_router(address.router)
 v1.include_router(building_permits.router)
 
 app = FastAPI(title="Aspect Seattle", version="0.1.0")
