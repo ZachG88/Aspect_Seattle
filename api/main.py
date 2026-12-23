@@ -6,6 +6,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 
 from api import (
     address,
+    attractions,
     building_permits,
     changes,
     fire_calls,
@@ -38,6 +39,7 @@ v1.include_router(building_permits.router)
 v1.include_router(street_conditions.router)
 v1.include_router(fire_calls.router)
 v1.include_router(transit.router)
+v1.include_router(attractions.router)
 v1.include_router(home_sales.router)
 v1.include_router(homes_for_sale.router)
 v1.include_router(rents.router)

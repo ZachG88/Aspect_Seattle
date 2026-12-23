@@ -14,12 +14,15 @@ import {
   type Place,
   type Reports,
 } from "./api";
+import AttractionsCard from "./attractions-card";
 import ChangeCard from "./change-card";
 import City, { openNeighborhood, useCityData, useHash } from "./city";
 import { findNeighborhoods, neighborhoodAt, slug } from "./city-figures";
 import Comparison, { MAX_PLACES, PlaceList } from "./comparison";
 import FireCard from "./fire-card";
+import ForSaleCard from "./for-sale-card";
 import { HomeCard } from "./homes";
+import RentsCard from "./rents-card";
 import { CompareIcon, MapIcon, Mark, PinIcon } from "./icons";
 import type { Shown } from "./layer-map";
 import ParksCard from "./parks-card";
@@ -81,6 +84,7 @@ export default function Explorer() {
     calls: false,
     stops: true,
     parks: true,
+    places: true,
   });
   const [error, setError] = useState<string | null>(null);
   /** Kept only in this page: a link to it would put addresses in a URL. */
@@ -303,6 +307,10 @@ export default function Explorer() {
   const transit = reports && "data" in reports.transit ? reports.transit.data : null;
 
   const parks = reports && "data" in reports.parks ? reports.parks.data : null;
+  const attractions =
+    reports && "data" in reports.attractions ? reports.attractions.data : null;
+  const forSale = reports && "data" in reports.forSale ? reports.forSale.data : null;
+  const rents = reports && "data" in reports.rents ? reports.rents.data : null;
   const homes = reports && "data" in reports.homes ? reports.homes.data : null;
 
   const choosing = areas.length > 0 || (matches.length > 1 && !matches.includes(place!));
@@ -322,12 +330,16 @@ export default function Explorer() {
         : "";
   else if (current && reports)
     status = [
-      (permits || streets || fire || transit || parks || homes) && `Showing results near ${current.address}.`,
+      (permits || streets || fire || transit || parks || attractions || homes || rents || forSale) && `Showing results near ${current.address}.`,
       "error" in reports.streets && `Street conditions: ${reports.streets.error}`,
       "error" in reports.fire && `Fire and medical activity: ${reports.fire.error}`,
       "error" in reports.transit && `Transit: ${reports.transit.error}`,
       "error" in reports.parks && `Parks: ${reports.parks.error}`,
+      "error" in reports.attractions &&
+        `Places to visit: ${reports.attractions.error}`,
       "error" in reports.homes && `Home prices: ${reports.homes.error}`,
+      "error" in reports.forSale && `Homes for sale: ${reports.forSale.error}`,
+      "error" in reports.rents && `Apartment rents: ${reports.rents.error}`,
       "error" in reports.permits && `Building permits: ${reports.permits.error}`,
       changes && "error" in changes && `What changed: ${changes.error}`,
     ]
@@ -486,7 +498,10 @@ export default function Explorer() {
     fire && ["fire-title", "Fire and medical"],
     transit && ["transit-title", "Transit"],
     parks && ["parks-title", "Parks"],
+    attractions && ["attractions-title", "Places to visit"],
     homes && ["homes-title", "Home prices"],
+    forSale && ["for-sale-title", "Homes for sale"],
+    rents && ["rents-title", "Apartment rents"],
     permits && ["change-title", "Permits"],
   ].filter((one) => Array.isArray(one));
 
@@ -697,7 +712,7 @@ export default function Explorer() {
               />
             )}
             {current && !reports && <div className="address-map" />}
-            {current && (permits || streets || fire?.map || transit || parks) && (
+            {current && (permits || streets || fire?.map || transit || parks || attractions) && (
               <div className="address-map">
                 <LayerMap
                   latitude={current.latitude}
@@ -708,6 +723,7 @@ export default function Explorer() {
                   calls={fire?.map ?? null}
                   stops={transit?.stops ?? null}
                   parks={parks?.parks ?? null}
+                  places={attractions?.places ?? null}
                   shown={shown}
                   onShownChange={setShown}
                 />
@@ -717,7 +733,10 @@ export default function Explorer() {
             {current && fire && <FireCard data={fire} radiusMiles={RADIUS_MILES} />}
             {current && transit && <TransitCard data={transit} />}
             {current && parks && <ParksCard data={parks} />}
+            {current && attractions && <AttractionsCard data={attractions} />}
             {current && homes && <HomeCard data={homes} />}
+            {current && forSale && <ForSaleCard data={forSale} />}
+            {current && rents && <RentsCard data={rents} />}
             {current && permits && <ChangeCard data={permits} radiusMiles={RADIUS_MILES} />}
             <footer>
               The map background comes from OpenFreeMap, which can see your IP
