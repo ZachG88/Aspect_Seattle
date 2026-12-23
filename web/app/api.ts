@@ -2,7 +2,8 @@
  * Shapes returned by the API. See api/address.py, api/building_permits.py,
  * api/street_conditions.py, api/fire_calls.py, api/fire_stations.py,
  * api/transit.py, api/changes.py, api/parks.py, api/attractions.py,
- * api/neighborhoods.py, api/home_sales.py and api/rents.py.
+ * api/neighborhoods.py, api/home_sales.py, api/rents.py and
+ * api/homes_for_sale.py.
  */
 
 export type Address = { address: string; latitude: number; longitude: number };
