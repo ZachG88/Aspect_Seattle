@@ -221,6 +221,8 @@ cd web && npm ci && npm run dev                        # http://localhost:3000
 cd web && npm run build && npm test                    # first time: npx playwright install chromium
 ```
 
+If a connection drops, each `ingest` command tries again up to five times and goes on from where it stopped when the source allows it. If one still fails, it saves nothing new for that data and keeps what you had, so run it again.
+
 Schema changes go in a new numbered file in `db/migrations/`. Never edit one that has been merged.
 
 ## Secrets

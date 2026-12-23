@@ -25,6 +25,7 @@ from ingest.home_sales import (
 )
 from ingest.neighborhoods import lock, save_neighborhood_of_each, save_outlines
 from ingest.refresh import Refresh
+from ingest.source import DownloadError
 from tests.test_fire_calls_api import pacific
 from tests.test_neighborhoods import EAST, IN_EAST, IN_WEST, NOWHERE, WEST, source
 
@@ -70,7 +71,7 @@ def archive(*sales, made=(2026, 12, 18, 16, 53, 0)):
     return out.getvalue()
 
 
-def load(*sales, parcels=PARCELS, expected=None, **more):
+def load(*sales, parcels=PARCELS, expected=None, dropped=None, **more):
     def fetch(url):
         assert url.startswith(f"{PARCELS_URL}?")
         query = parse_qs(urlparse(url).query)
@@ -93,6 +94,8 @@ def load(*sales, parcels=PARCELS, expected=None, **more):
 
     def download(url):
         assert url == SALES_URL
+        if dropped:
+            raise dropped
         return archive(*sales, **more)
 
     return run(fetch, download)
@@ -236,6 +239,21 @@ def test_a_bad_source_keeps_the_old_sales(conn, sales, more, message):
     with pytest.raises(ValueError, match=message):
         load(*sales, **more)
     assert set(stored(conn)) == {"old"}
+
+
+def test_a_dropped_download_keeps_the_old_sales(conn):
+    load(sale("old"))
+    with pytest.raises(DownloadError):
+        load(sale("new"), dropped=DownloadError("Gave up after 5 tries."))
+    assert set(stored(conn)) == {"old"}
+    runs = conn.execute(
+        "SELECT status, error FROM ingest_run WHERE dataset_key = 'home_sales'"
+        " ORDER BY id"
+    ).fetchall()
+    assert runs == [
+        ("succeeded", None),
+        ("failed", "DownloadError: Gave up after 5 tries."),
+    ]
 
 
 def test_a_sale_ten_days_before_the_end_is_recent_enough(conn):
