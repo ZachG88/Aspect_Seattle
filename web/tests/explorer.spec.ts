@@ -50,6 +50,64 @@ const REPORT = {
   permits: Array.from({ length: 12 }, (_, i) => permit(`P${i}`, "alteration")),
 };
 
+const route = (name: string, weekday: number, frequent = false) => ({
+  name,
+  agency: "Test Transit",
+  mode: "bus",
+  frequent,
+  weekday,
+  weekend: 4.5,
+  saturday: 5,
+  sunday: 4,
+});
+
+const TRANSIT = {
+  source: {
+    name: "Transit agency schedules",
+    publisher: "Agency A, Agency B",
+    url: "https://example.org/schedules",
+    attribution: "Transit data provided by Agency B.",
+    last_updated: "2026-12-23T00:18:00Z",
+    source_updated_at: null,
+    last_attempt_failed: false,
+  },
+  schedule: { first_day: "2026-12-22", last_day: "2027-02-14" },
+  schedule_ended: false,
+  typical_days: {
+    weekday: "2026-12-28",
+    saturday: "2027-01-02",
+    sunday: "2026-12-27",
+  },
+  radius_miles: 0.5,
+  nearby: {
+    weekday: 1630,
+    weekday_evening: 161,
+    weekend: 443.5,
+    frequent_routes: 3,
+  },
+  citywide: {
+    addresses: 2000,
+    weekday: 535,
+    weekday_evening: 129,
+    weekend: 420.5,
+    frequent_routes: 2,
+  },
+  routes: [
+    route("D Line", 230, true),
+    ...Array.from({ length: 11 }, (_, i) => route(`R${i}`, 20 - i)),
+  ],
+  stops: [
+    {
+      name: "Test Ave & Pine St",
+      // 0.3 miles south of the address.
+      latitude: 47.6 - (0.3 * 1609.344) / 111_195,
+      longitude: -122.33,
+      modes: ["bus"],
+      routes: ["D Line", "R1"],
+    },
+  ],
+};
+
 const topic = (requests: number, past_average: number | null) => ({
   requests,
   past_average,
@@ -84,6 +142,7 @@ const STREETS = {
 };
 
 type Options = {
+  transit?: (route: Route) => Promise<void>;
   address?: (route: Route) => Promise<void>;
   report?: object;
   permits?: (route: Route) => Promise<void> | undefined;
@@ -104,6 +163,10 @@ async function open(page: Page, options: Options = {}) {
   await page.route(
     "**/v1/address",
     options.address ?? ((route) => route.fulfill({ json: { matches: [PINE] } })),
+  );
+  await page.route(
+    "**/v1/transit?*",
+    options.transit ?? ((route) => route.fulfill({ json: TRANSIT })),
   );
   await page.route("**/v1/building-permits?*", (route) => {
     const query = new URL(route.request().url()).searchParams;
@@ -138,20 +201,24 @@ const NORTH = {
 };
 
 /**
- * Click where NORTH belongs until its popup opens. The circle, half a mile in
- * radius, fills the height of the map except for a margin of 16 pixels.
+ * Click this many miles north of the address until a popup opens. The circle,
+ * half a mile in radius, fills the height of the map except for a margin of 16
+ * pixels.
  */
-async function clickNorth(page: Page) {
+async function clickAt(page: Page, milesNorth: number) {
+  await mapOf(page).scrollIntoViewIfNeeded();
   await expect(async () => {
     const box = (await mapOf(page).boundingBox())!;
     const pixelsPerMile = (box.height / 2 - 16) / 0.5;
     await page.mouse.click(
       box.x + box.width / 2,
-      box.y + box.height / 2 - 0.3 * pixelsPerMile,
+      box.y + box.height / 2 - milesNorth * pixelsPerMile,
     );
     await expect(page.locator(".maplibregl-popup")).toBeVisible({ timeout: 500 });
   }).toPass({ timeout: 15_000 });
 }
+
+const clickNorth = (page: Page) => clickAt(page, 0.3);
 
 const card = (page: Page) => page.getByRole("region", { name: "Change" });
 const streetCard = (page: Page) =>
@@ -500,10 +567,10 @@ test("keeps the permits when street requests fail", async ({ page }) => {
 test("shows no figures or map when every layer fails", async ({ page }) => {
   const down = (route: Route) =>
     route.fulfill({ status: 503, json: { detail: "Database unavailable" } });
-  await open(page, { permits: down, streetsRoute: down });
+  await open(page, { permits: down, streetsRoute: down, transit: down });
   await search(page);
   await expect(page.getByRole("status")).toHaveText(
-    "Building permits: Database unavailable Street conditions: Database unavailable",
+    "Building permits: Database unavailable Street conditions: Database unavailable Transit: Database unavailable",
   );
   await expect(card(page)).toHaveCount(0);
   await expect(mapOf(page)).toHaveCount(0);
@@ -569,6 +636,173 @@ test("hides and shows a layer without losing the map", async ({ page }) => {
   await page.getByLabel("Building permits").check();
   await clickNorth(page);
   await expect(popup).toContainText("Addition or alteration");
+});
+
+const transitCard = (page: Page) => page.getByRole("region", { name: "Transit" });
+
+test("shows each transit measure beside the middle address, with its dates and source", async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  await open(page, {
+    transit: (route) => {
+      asked.push(new URL(route.request().url()).search);
+      return route.fulfill({ json: TRANSIT });
+    },
+  });
+  await search(page);
+  await expect(transitCard(page)).toContainText(
+    "1,630 scheduled trips you can board within 0.5 miles on a typical weekday",
+  );
+  expect(asked).toHaveLength(1);
+  expect(asked[0]).toContain("latitude=47.6&longitude=-122.33");
+  for (const text of [
+    "Weekday trips1,630535",
+    "Weekday trips after 7 PM161129",
+    "Trips per weekend day443.5420.5",
+    "Frequent routes32",
+  ])
+    await expect(transitCard(page).getByRole("row").filter({ hasText: text })).toHaveCount(1);
+  for (const text of [
+    "Counted on Dec 28, 2026 (weekday), Jan 2, 2027 (Saturday) and Dec 27, 2026 (Sunday)",
+    "a sample of 2,000",
+    "A weekend day is the average of the Saturday and the Sunday.",
+    "do not show late, canceled or crowded trips",
+    "cannot be compared with past years",
+    "Amtrak is not included",
+    "Schedules cover Dec 22, 2026 to Feb 14, 2027.",
+    "Source: Transit agency schedules, Agency A, Agency B. Downloaded Dec 22, 2026, 4:18 PM.",
+    "Transit data provided by Agency B.",
+  ])
+    await expect(transitCard(page)).toContainText(text);
+  await expect(
+    transitCard(page).getByRole("link", { name: "Transit agency schedules" }),
+  ).toHaveAttribute("href", TRANSIT.source.url);
+  await expect(transitCard(page)).not.toContainText("schedules have ended");
+  await expect(transitCard(page)).not.toContainText("latest update failed");
+});
+
+test("lists ten routes, and the other routes and the stops on request", async ({ page }) => {
+  await open(page);
+  await search(page);
+  await expect(
+    transitCard(page).getByRole("listitem").filter({ hasText: "D Line" }).first(),
+  ).toContainText(
+    "Test Transit, bus. Weekday trips: 230. Per weekend day: 4.5. Frequent.",
+  );
+  await expect(transitCard(page).getByText("R8", { exact: true })).toBeVisible();
+  await expect(transitCard(page).getByText("R9", { exact: true })).toBeHidden();
+  await transitCard(page).getByText("Show 2 more routes").click();
+  await expect(transitCard(page).getByText("R9", { exact: true })).toBeVisible();
+  await expect(transitCard(page).getByText("Test Ave & Pine St")).toBeHidden();
+  await transitCard(page).getByText("Show 1 stop, closest first").click();
+  await expect(transitCard(page).getByText("Test Ave & Pine St")).toBeVisible();
+});
+
+test("gives both days for a route whose Saturday and Sunday differ a lot", async ({
+  page,
+}) => {
+  const uneven = { ...route("G Line", 200), weekend: 127, saturday: 166, sunday: 88 };
+  await open(page, {
+    transit: (r) => r.fulfill({ json: { ...TRANSIT, routes: [uneven] } }),
+  });
+  await search(page);
+  await expect(transitCard(page).getByRole("listitem").first()).toContainText(
+    "Per weekend day: 127 (Saturday 166, Sunday 88).",
+  );
+});
+
+test("shows transit stops on the map, and hides them on request", async ({ page }) => {
+  await open(page);
+  await search(page);
+  const popup = page.locator(".maplibregl-popup");
+  await clickAt(page, -0.3);
+  await expect(popup).toContainText("Test Ave & Pine St");
+  await expect(popup).toContainText("Transit stop. Routes: D Line, R1.");
+  await popup.getByRole("button", { name: "Close popup" }).click();
+  await page.getByRole("checkbox", { name: "Transit stops" }).uncheck();
+  await page.waitForTimeout(500);
+  const box = (await mapOf(page).boundingBox())!;
+  await page.mouse.click(
+    box.x + box.width / 2,
+    box.y + box.height / 2 + (0.3 * (box.height / 2 - 16)) / 0.5,
+  );
+  await page.waitForTimeout(500);
+  await expect(popup).toHaveCount(0);
+});
+
+test("a permit on top of a stop answers the click", async ({ page }) => {
+  await open(page, {
+    report: { permits: [{ ...NORTH, latitude: TRANSIT.stops[0].latitude }] },
+  });
+  await search(page);
+  await clickAt(page, -0.3);
+  await expect(page.locator(".maplibregl-popup")).toHaveCount(1);
+  await expect(page.locator(".maplibregl-popup")).toContainText("NORTH TEST ST");
+});
+
+const NOT_LOADED = "Transit schedules have not been loaded yet";
+
+test("shows permits and says why when transit fails", async ({ page }) => {
+  await open(page, {
+    transit: (route) => route.fulfill({ status: 503, json: { detail: NOT_LOADED } }),
+  });
+  await search(page);
+  await expect(page.getByRole("status")).toHaveText(
+    `Showing results near 1 PINE ST. Transit: ${NOT_LOADED}`,
+  );
+  await expect(transitCard(page)).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "Transit stops" })).toHaveCount(0);
+  await expect(card(page)).toContainText("12 building permits");
+});
+
+test("shows transit and its stops when permits fail", async ({ page }) => {
+  await open(page, {
+    permits: (route) => route.fulfill({ status: 503, json: { detail: "Unavailable" } }),
+  });
+  await search(page);
+  await expect(page.getByRole("status")).toHaveText(
+    "Showing results near 1 PINE ST. Building permits: Unavailable",
+  );
+  await expect(card(page)).toHaveCount(0);
+  await expect(transitCard(page)).toContainText("1,630 scheduled trips");
+  await clickAt(page, -0.3);
+  await expect(page.locator(".maplibregl-popup")).toContainText("Test Ave & Pine St");
+});
+
+test("warns when transit schedules have ended or the latest update failed", async ({
+  page,
+}) => {
+  await open(page, {
+    transit: (route) =>
+      route.fulfill({
+        json: {
+          ...TRANSIT,
+          schedule_ended: true,
+          source: { ...TRANSIT.source, last_attempt_failed: true },
+        },
+      }),
+  });
+  await search(page);
+  await expect(transitCard(page)).toContainText("These schedules have ended");
+  await expect(transitCard(page)).toContainText("latest update failed");
+});
+
+test("never shows one address's transit beside another", async ({ page }) => {
+  await open(page, {
+    address: (route) =>
+      route.fulfill({ json: { matches: [PINE, { ...N_PINE, latitude: 47.65 }] } }),
+    transit: (route) =>
+      route.request().url().includes("latitude=47.65")
+        ? new Promise(() => {})
+        : route.fulfill({ json: TRANSIT }),
+  });
+  await search(page);
+  await page.getByRole("button", { name: PINE.address }).click();
+  await expect(transitCard(page)).toBeVisible();
+  await page.getByRole("button", { name: N_PINE.address }).click();
+  await expect(transitCard(page)).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveText("Loading…");
 });
 
 test("keeps a hidden layer hidden when the period changes, and closes its popup", async ({
