@@ -1,7 +1,7 @@
 """Seattle Building Permits: python -m ingest.building_permits
 
-Every refresh reads the whole dataset, because a permit's status, dates and
-description can change long after it first appears.
+Every refresh reads the whole dataset, because a permit's status and dates
+can change long after it first appears.
 """
 
 import json
@@ -32,12 +32,12 @@ TEXT_COLUMNS = [
     "permitclassmapped",
     "permittypemapped",
     "permittypedesc",
-    "description",
     "statuscurrent",
     "originaladdress1",
 ]
 DATE_COLUMNS = ["applieddate", "completeddate"]
-# contractorcompanyname is left out on purpose: it can be a person's name.
+# contractorcompanyname and description are left out on purpose: they can hold
+# people's names, and descriptions also phone numbers.
 COLUMNS = [
     "permitnum",
     "issueddate",
@@ -97,6 +97,8 @@ def run(fetch: Fetch = fetch_json) -> int:
         expected = int(fetch(_url({"$select": "count(*) as n"}))[0]["n"])
         if expected == 0:
             raise ValueError("the source returned no permits")
+        if expected < r.count() / 2:
+            raise ValueError(f"the source shrank to {expected} permits")
 
         for offset in range(0, expected, PAGE_SIZE):
             page = fetch(

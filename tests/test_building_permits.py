@@ -16,7 +16,7 @@ FULL = {
     "permitclassmapped": "Residential",
     "permittypemapped": "Building",
     "permittypedesc": "New",
-    "description": "Construct apartment building",
+    "description": "Call Pat Example, 555-0100",
     "statuscurrent": "Completed",
     "originaladdress1": "1 TEST ST",
     "issueddate": "2026-07-01T00:00:00.000",
@@ -84,7 +84,7 @@ def test_saves_dates_as_pacific_and_keeps_gaps(conn, monkeypatch):
     ]
 
 
-def test_keeps_chosen_columns_and_never_the_contractor(conn):
+def test_keeps_chosen_columns_and_never_personal_details(conn):
     run(Source(FULL))
     (attributes,) = conn.execute("SELECT attributes FROM source_record").fetchone()
     assert attributes == {
@@ -92,13 +92,14 @@ def test_keeps_chosen_columns_and_never_the_contractor(conn):
         "permitclassmapped": "Residential",
         "permittypemapped": "Building",
         "permittypedesc": "New",
-        "description": "Construct apartment building",
         "statuscurrent": "Completed",
         "originaladdress1": "1 TEST ST",
         "applieddate": "2026-01-15",
         "completeddate": "2026-12-01",
         "link": "https://example.org/TEST-1",
     }
+    assert "contractorcompanyname" not in building_permits.COLUMNS
+    assert "description" not in building_permits.COLUMNS
 
 
 def test_coverage_ends_before_the_day_of_the_source_update(conn):
@@ -117,6 +118,13 @@ def test_rerun_updates_and_drops_withdrawn_permits(conn):
     assert permits(conn) == [
         ("TEST-1", datetime(2026, 7, 2, 7, tzinfo=UTC), -122.33, 47.60)
     ]
+
+
+def test_source_that_lost_most_permits_keeps_the_old_ones(conn):
+    run(Source(FULL, WINTER, NOT_ISSUED))
+    with pytest.raises(ValueError, match="shrank"):
+        run(Source(FULL))
+    assert len(permits(conn)) == 3
 
 
 def test_other_datasets_are_left_alone(conn):
