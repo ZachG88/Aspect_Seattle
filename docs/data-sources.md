@@ -57,6 +57,10 @@ ID `76t5-zqzr` · [dataset](https://data.seattle.gov/d/76t5-zqzr) · [metadata](
 - Some dates are placeholders: 5 issue dates fall before 1990, the earliest being 1900-01-01.
 - `applieddate` is empty on 46,347 rows. Yearly counts are low before 2006, so do not treat earlier years as complete.
 - The metadata says `description` and `estprojectcost` can change, and that long descriptions are cut off.
+- Do not add up `housingunits` across permits. One project can hold several permits that each carry its units: at 1001 S Jackson St, the demolition permit (6982287-DM) lists 71 new homes and the construction permit (6982286-CN) lists 70.
+- An update leaves out permits issued that same day. The 2026-12-21 evening update, a Monday, had none dated 2026-12-21. *Inference:* the data is complete through the day before the update.
+
+**What we store:** every permit, with its number, issue date, point, class, type, status, address, city link, and application and completion dates. We do not download `contractorcompanyname` or `description`: some descriptions contain residents' names and phone numbers. The city link leads to the description.
 
 ## Customer Service Requests
 
