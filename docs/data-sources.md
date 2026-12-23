@@ -129,11 +129,11 @@ ID `kzjm-xkqj` · [dataset](https://data.seattle.gov/d/kzjm-xkqj) · [metadata](
 
 - The number of calls recorded drops by about two thirds on a few days, such as 2020-06-21 and 2024-09-19 (92 calls each). *Inference:* some calls are missing on those days.
 
-**What we store:** each call's number, time, point and broad group, from January 1 six years back through the day before the refresh. We never ask for `address` or `report_location`, and we drop the exact type after grouping. The site shows exact totals within half a mile, never a single call, its address or its point.
+**What we store:** each call's number, time, point and broad group, from January 1 six years back through the last finished day. We never ask for `address` or `report_location`, and we drop the exact type after grouping. The site shows exact totals within half a mile, never a single call, its address or its point.
 
 - **Medical:** types that name aid, medics, patients, a nurse line or an ambulance company ("AMR"), plus poison control, the crisis center and "Triaged Incident" (*inference*).
 - **Fires and fire alarms:** types that name a fire, burning or a fire alarm, including false alarms.
-- **Everything else:** crashes, rescues, violence, gas, power, water, hazardous materials, carbon monoxide alarms, help sent to other cities, and codes the city does not explain, such as "1RED 1 Unit". A type we have not seen before also lands here, and the refresh prints its name.
+- **Everything else:** crashes, rescues, violence, gas, power, water, hazardous materials, carbon monoxide alarms, help sent to other cities, and codes the city does not explain, such as "1RED 1 Unit". These win over medical when a name fits both, so "MVI Medic" is a crash. A type we have not seen before also lands here, and the refresh prints its name. If new types pass 1% of the last 30 days, the refresh stops and keeps the old data, because a common type was probably renamed.
 - **Left out:** the two test types.
 
 Small totals are shown exactly, so someone who compares many overlapping searches could work out where a single call was. Zach accepted this on 2026-12-22, because the city already publishes every call.
