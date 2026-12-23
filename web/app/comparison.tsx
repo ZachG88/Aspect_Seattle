@@ -19,7 +19,7 @@ import {
 import { formatPeriod, SourceNote } from "./card-parts";
 import type { CityData } from "./city";
 import { changeShade, dollars, parkShare } from "./city-figures";
-import { HOMES_NOTE } from "./homes";
+import { HOMES_LEFT_OUT, HOMES_NOTE } from "./homes";
 import { miles, PARKS_CAVEAT } from "./parks-card";
 import {
   CALLS_CAVEAT,
@@ -229,7 +229,7 @@ export default function Comparison({
             Citywide, the median is {homeList(all)}.{" "}
           </span>
         ))}
-        {HOMES_NOTE} Compare one kind of home at a time.
+        {HOMES_NOTE} {HOMES_LEFT_OUT} Compare one kind of home at a time.
       </Row>
       <Row title="Building permits" places={places} cells={layer("building_permits")}>
         A permit means the city approved the work, not that it has started.
