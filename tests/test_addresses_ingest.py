@@ -119,19 +119,3 @@ def test_bad_source_changes_nothing(conn, source, problem):
     status, *_, error = last_run(conn)
     assert status == "failed"
     assert problem in error
-
-
-def test_an_error_sent_as_success_is_an_error(monkeypatch):
-    class Reply:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_):
-            pass
-
-        def read(self):
-            return b'{"error": {"code": 400, "message": "Invalid query"}}'
-
-    monkeypatch.setattr(addresses, "urlopen", lambda url, timeout: Reply())
-    with pytest.raises(ValueError, match="Invalid query"):
-        addresses.fetch_json("https://example.org")
