@@ -93,8 +93,8 @@ function Hours({ hours }: { hours: TransitHour[] }) {
       <p className="meta">
         Each trip counts once, in the hour it first leaves a nearby stop. So the
         hours from 7 PM may not add up to “Weekday after 7 PM”, which also counts
-        trips that left nearby earlier and stop nearby again after 7 PM. Tap or
-        hover to read an hour.
+        trips that left nearby earlier and stop nearby again after 7 PM. Tap, hover or use
+        the arrow keys to read an hour.
       </p>
       <p className="readout">{readout}</p>
       <Picker

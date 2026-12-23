@@ -116,7 +116,7 @@ function Months({ noun, months }: { noun: string; months: Month[] }) {
       <p className="meta">
         Full months from {formatMonth(months[0].first_day)} to{" "}
         {formatMonth(months[last].first_day)}. Each chart has its own scale.
-        Tap or hover to read a month.
+        Tap, hover or use the arrow keys to read a month.
       </p>
       <p className="readout">{readout}</p>
       <Picker
