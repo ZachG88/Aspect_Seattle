@@ -5,9 +5,9 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 11:16 PM Pacific, in [PR 46](https://github.com/ZachG88/Aspect_Seattle/pull/46)
+**Last updated:** December 23, 2026, 9:24 AM Pacific, in [PR 47](https://github.com/ZachG88/Aspect_Seattle/pull/47)
 
-**Now:** all four layers work from start to finish: street conditions, fire and medical activity, transit, and building permits. All four are on `main` ([PR 31](https://github.com/ZachG88/Aspect_Seattle/pull/31)). On `dev`, the site opens on a map of Seattle that needs no address ([PR 41](https://github.com/ZachG88/Aspect_Seattle/pull/41)). It colors the city's 94 neighborhoods by how each layer compares with past years, or by transit trips. Open one for its figures, or zoom in to see street requests by block. Searching an address there, or running `main`, shows street requests, transit stops and permits on a map, and a card for each layer. Fire and medical calls appear only as area totals: exact on their card, and as ranges for quarter-mile squares on the map. The street, fire and medical, and permit cards compare with past years and the whole city, and chart each past year and the last 60 months. The transit card compares with the middle Seattle address and charts trips by hour, because schedules have no past data. On `dev`, a "What changed" view above the map also shows how each of those three layers changed over 30, 60 and 90 days and a year, and whether that is unusual for Seattle. The `dev` site also has the "Shoreline" look Zach picked, with building permits after the living conditions ([PR 38](https://github.com/ZachG88/Aspect_Seattle/pull/38)). You can also compare up to four places side by side, addresses ([PR 37](https://github.com/ZachG88/Aspect_Seattle/pull/37)) or neighborhoods ([PR 43](https://github.com/ZachG88/Aspect_Seattle/pull/43)). Every page has one header, with a search box that suggests neighborhoods, a way back to the start, and links to the map and the comparison. A first visit says how to begin, for exploring or for an address ([PR 44](https://github.com/ZachG88/Aspect_Seattle/pull/44)). An address's page keeps its map beside the figures on a wide screen, names the neighborhood it is in, and compares the two in one click ([PR 45](https://github.com/ZachG88/Aspect_Seattle/pull/45)). The comparison leads with how much each place changed, and offers places to begin with ([PR 46](https://github.com/ZachG88/Aspect_Seattle/pull/46)). It is not online yet.
+**Now:** all four layers work from start to finish: street conditions, fire and medical activity, transit, and building permits. All four are on `main` ([PR 31](https://github.com/ZachG88/Aspect_Seattle/pull/31)). On `dev`, the site opens on a map of Seattle that needs no address ([PR 41](https://github.com/ZachG88/Aspect_Seattle/pull/41)). It colors the city's 94 neighborhoods by how each layer compares with past years, or by transit trips. Open one for its figures, or zoom in to see street requests by block. Searching an address there, or running `main`, shows street requests, transit stops and permits on a map, and a card for each layer. Fire and medical calls appear only as area totals: exact on their card, and as ranges for quarter-mile squares on the map. The street, fire and medical, and permit cards compare with past years and the whole city, and chart each past year and the last 60 months. The transit card compares with the middle Seattle address and charts trips by hour, because schedules have no past data. On `dev`, a "What changed" view above the map also shows how each of those three layers changed over 30, 60 and 90 days and a year, and whether that is unusual for Seattle. The `dev` site also has the "Shoreline" look Zach picked, with building permits after the living conditions ([PR 38](https://github.com/ZachG88/Aspect_Seattle/pull/38)). You can also compare up to four places side by side, addresses ([PR 37](https://github.com/ZachG88/Aspect_Seattle/pull/37)) or neighborhoods ([PR 43](https://github.com/ZachG88/Aspect_Seattle/pull/43)). Every page has one header, with a search box that suggests neighborhoods, a way back to the start, and links to the map and the comparison. A first visit says how to begin, for exploring or for an address ([PR 44](https://github.com/ZachG88/Aspect_Seattle/pull/44)). An address's page keeps its map beside the figures on a wide screen, names the neighborhood it is in, and compares the two in one click ([PR 45](https://github.com/ZachG88/Aspect_Seattle/pull/45)). The comparison leads with how much each place changed, and offers places to begin with ([PR 46](https://github.com/ZachG88/Aspect_Seattle/pull/46)). Phase 2 has begun with parks: their data and figures are in the API, for addresses and neighborhoods ([PR 47](https://github.com/ZachG88/Aspect_Seattle/pull/47)). The page does not show them yet. The site is not online yet.
 
 This section describes the `dev` branch and changes when a pull request merges. For anything newer, see the [open pull requests](https://github.com/ZachG88/Aspect_Seattle/pulls) and [recent merges](https://github.com/ZachG88/Aspect_Seattle/pulls?q=is%3Apr+is%3Amerged+sort%3Aupdated-desc).
 
@@ -30,6 +30,7 @@ This section describes the `dev` branch and changes when a pull request merges. 
 | Street conditions | ✅ Done | ✅ Done ([PR 16](https://github.com/ZachG88/Aspect_Seattle/pull/16)) | ✅ Done ([PR 23](https://github.com/ZachG88/Aspect_Seattle/pull/23)) | ✅ Done ([PR 24](https://github.com/ZachG88/Aspect_Seattle/pull/24), charts in [PR 27](https://github.com/ZachG88/Aspect_Seattle/pull/27)) |
 | Fire and medical activity | ✅ Done | ✅ Done ([PR 17](https://github.com/ZachG88/Aspect_Seattle/pull/17)) | ✅ Done ([PR 25](https://github.com/ZachG88/Aspect_Seattle/pull/25)) | ✅ Done ([PR 28](https://github.com/ZachG88/Aspect_Seattle/pull/28), map squares in [PR 35](https://github.com/ZachG88/Aspect_Seattle/pull/35)) |
 | Transit | ✅ Done ([what we found](docs/data-sources.md#replacement-feeds)) | ✅ Done ([PR 18](https://github.com/ZachG88/Aspect_Seattle/pull/18)) | ✅ Done ([PR 26](https://github.com/ZachG88/Aspect_Seattle/pull/26)) | ✅ Done ([PR 29](https://github.com/ZachG88/Aspect_Seattle/pull/29), charts in [PR 30](https://github.com/ZachG88/Aspect_Seattle/pull/30)) |
+| Parks (phase 2) | ✅ Done ([what we found](docs/data-sources.md#parks)) | ✅ Done ([PR 47](https://github.com/ZachG88/Aspect_Seattle/pull/47)) | ✅ Done ([PR 47](https://github.com/ZachG88/Aspect_Seattle/pull/47)) | Next |
 
 Address search, which every card needs, is ready in the API ([PR 10](https://github.com/ZachG88/Aspect_Seattle/pull/10)). It uses the city's own address list, stored in our database, so typed addresses never leave our server.
 
@@ -47,7 +48,8 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 
 ### Up next
 
-1. Build step 5, the plain-English summary.
+1. Parks on the address page, the main map and the comparison.
+2. Build step 5, the plain-English summary.
 
 ### Known gaps
 
@@ -66,6 +68,7 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 - The transit terms do not say whether computing measures counts as changing the data. Ask Sound Transit before launch.
 - Before the transit API is public, it needs to pass on the [data terms](docs/data-sources.md#puget-sound-consolidated-gtfs-schedule), because anyone who gets the data from us must get the same terms.
 - Two common types of medical call stop appearing after May 31, 2025. The "What changed" view can call a drop in calls unusual when part of it is that change. It says so below the figures.
+- The city's park lists state no license, and do not say what is in parks run by others, such as Seattle Center. See [how parks are counted](docs/data-sources.md#parks).
 - Transit schedules cover only current and coming service, so the transit card cannot compare with past years. The agency feeds also leave out Amtrak.
 
 ## Why
@@ -155,12 +158,12 @@ tests/     fixtures and shared tests
 
 ### Next up
 
-Planned for December 23, 2026. The aim is a site people can explore and compare with, not only look up an address. No data source has been checked for the new layers, so confirm each one's coverage, cost and terms before building it.
+Planned for December 23, 2026. The aim is a site people can explore and compare with, not only look up an address. Confirm each new source's coverage, cost and terms before building it.
 
 - **Start from a map of Seattle:** done in [PR 41](https://github.com/ZachG88/Aspect_Seattle/pull/41).
 - **Compare places:** done for up to four addresses in [PR 37](https://github.com/ZachG88/Aspect_Seattle/pull/37), and for neighborhoods in [PR 43](https://github.com/ZachG88/Aspect_Seattle/pull/43).
 - **Housing:** median prices and homes available.
-- **Parks and attractions:** public parks and things to visit nearby.
+- **Parks and attractions:** public parks and things to visit nearby. The parks data is in [PR 47](https://github.com/ZachG88/Aspect_Seattle/pull/47).
 
 ### Also planned
 
@@ -188,6 +191,7 @@ uv run --env-file .env python -m ingest.building_permits   # about a minute
 uv run --env-file .env python -m ingest.service_requests   # about two minutes
 uv run --env-file .env python -m ingest.fire_calls         # about two minutes
 uv run --env-file .env python -m ingest.transit            # about a minute
+uv run --env-file .env python -m ingest.parks              # a few seconds
 uv run --env-file .env pytest
 uv run --env-file .env uvicorn api.main:app --reload   # http://localhost:8000/v1/health
 cd web && npm ci && npm run dev                        # http://localhost:3000
