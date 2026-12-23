@@ -1,6 +1,6 @@
 """Apartment rents and vacancy in the census tract around a point.
 
-The city gives one figure for each tract and year, so these cannot be measured
+The city gives one set of figures for each tract and year, so these cannot be measured
 within a distance. docs/data-sources.md says what they cover.
 """
 
@@ -20,7 +20,7 @@ NOT_LOADED = "Apartment rents have not been loaded yet"
 
 class Rents(BaseModel):
     rent: int
-    """Median monthly rent of an apartment in dollars, not adjusted for inflation."""
+    """Monthly, for one apartment, in dollars not adjusted for inflation."""
     rent_per_square_foot: float
     vacancy: float
     """The share of apartments that are empty, from 0 to 1."""

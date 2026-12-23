@@ -1,6 +1,6 @@
 """Apartment rents and vacancy in Seattle: python -m ingest.rents
 
-The city publishes one figure for each census tract and year, made from CoStar's
+The city publishes one set of figures for each census tract and year, made from CoStar's
 list of apartment buildings. Every refresh reads both of its lists and replaces
 everything. docs/data-sources.md says what the figures cover.
 """

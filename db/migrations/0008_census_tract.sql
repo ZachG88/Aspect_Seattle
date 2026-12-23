@@ -27,6 +27,6 @@ COMMENT ON TABLE apartment_rent IS
     'Apartments in buildings of 5 or more. No row means the city gives no '
     'figures for that tract and year, which it writes as zeros.';
 COMMENT ON COLUMN apartment_rent.rent IS
-    'The tract''s median monthly rent in dollars, not adjusted for inflation.';
+    'The tract''s monthly rent for one apartment, in dollars, not adjusted for inflation.';
 COMMENT ON COLUMN apartment_rent.vacancy IS
     'The share of apartments that are empty, from 0 to 1.';
