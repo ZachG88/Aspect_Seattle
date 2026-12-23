@@ -16,6 +16,7 @@ import pytest
 from ingest import transit
 from ingest.refresh import Record, refresh
 from ingest.transit import FERRIES, Feed, run, typical_days
+from tests.test_neighborhoods import load_one_outline
 
 MONDAY = date(2027, 1, 4)
 STOPS = {"near": 47.6070, "middle": 47.6072, "edge": 47.6075, "far": 47.9}
@@ -426,3 +427,20 @@ def test_shows_progress(load, monkeypatch, capsys):
         "Measured 1 of 2 sample addresses.",
         "Measured 2 of 2 sample addresses.",
     ]
+
+
+def test_a_refresh_measures_transit_in_each_neighborhood(conn, load):
+    load_one_outline(conn)
+    # NORTH reaches both stops and HOME only the first: 3 trips and 1. Of two
+    # addresses, the lower counts as the middle.
+    load(
+        Bus=feed(
+            trip("a", "near 09:00:00", "far 10:00:00"),
+            trip("b", "edge 09:00:00", "far 10:00:00"),
+            trip("c", "edge 19:00:00", "far 20:00:00"),
+            trip("sat", "near 09:00:00", "far 10:00:00", service="sat"),
+        )
+    )
+    rows = conn.execute("SELECT * FROM neighborhood_transit").fetchall()
+    # Weekday, evening, weekend, frequent routes, addresses.
+    assert rows == [("Around", 1, 0, 0.5, 0, 2)]
