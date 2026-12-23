@@ -18,6 +18,7 @@ This records what each version 1 source contains and allows. "Last 12 months" me
 | [Fire stations](#fire-stations) | 2 used, confirmed | Points | Rarely; last edited in November 2023 | **Gap:** no license stated | None stated |
 | [Parks](#parks) (5 lists) | Used ones confirmed 2026-12-23 | Outlines and points | Edited December 2026; the city says weekly for some | **Gap:** no license stated | None stated; credit Seattle Parks and Recreation |
 | [Places to visit](#places-to-visit) (3 city lists and our own) | Confirmed 2026-12-23 | Points | City lists: from weekly to yearly. Ours: by hand | No license stated; confirm before launch | The city names itself as the source |
+| [Shops and restaurants](#shops-and-restaurants) (2 lists) | Used ones confirmed 2026-12-23 | Points and lot outlines | Licenses: nightly. Land use: last edited November 2, 2026 | Licenses: public domain as a table; the map version we read states no license. Land use: **Gap**, none stated | None stated; credit City of Seattle |
 | [Transit agency feeds](#replacement-feeds) (7) | Confirmed 2026-12-23 | Stop coordinates | Each agency's own schedule | Not excluded, but conditions apply | Pierce Transit asks for a credit line; agency names and marks restricted |
 | [Consolidated GTFS](#puget-sound-consolidated-gtfs-schedule) | 13 files, confirmed | Stop coordinates | **Retires at the end of 2026** | Same | None required; agency names and marks restricted |
 
@@ -469,6 +470,44 @@ Checked 2026-12-23. The "Places to visit" card and the main map count four kinds
 - **Closed for the season:** counts and distances include places that are closed at this time of year. 11 of the 17 farmers markets run for only part of it, so the card shows the days and months beside the closest place too.
 - **No past years:** the lists show places as they are now.
 
+## Shops and restaurants
+
+Checked 2026-12-23. The card counts everyday places near an address, from the city's list of business licenses. Claude chose the source, kinds and measures, so Zach may change them.
+
+- **Licenses:** [Seattle Business License](https://data-seattlecitygis.opendata.arcgis.com/datasets/2b2fcf14f20c4e66a3c2c6ed538054ef), "a nightly export" of the city's active licenses, 55,035 on that day. Each has an ID for its location (`BUSLIC_LOCATION_ID`), an industry code (NAICS), an expiry date, an address and a point.
+- **Terms:** the page says the city makes "no representation or warranty" on accuracy and states no license. The same licenses as a table, [Active Business License Tax Certificate](https://data.seattle.gov/d/wnbq-64tb), are marked public domain, but without points. 8,576 of the map's 8,641 account numbers in the industries we looked at are in both. *Inference:* the map version has the same terms. Confirm before launch.
+- **Privacy:** the list names owners, and gives phone numbers and some home addresses. We store only the kind, the point and the location ID. The API gives only totals.
+- **Land use:** [Existing Land Use](https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services/Existing_Land_Use_%2810-category%29/FeatureServer/0), the city's map of lots, made from the King County Assessor's records. We read it only to leave out homes, and store and show nothing from it. **Gap:** it states no terms, and the county wants permission before [its own content](#home-sales) is published. Ask the city before launch.
+
+**Why not Overture Maps?** It was the first idea, and it is free to use. But on 2026-12-23 it listed 9,160 places to eat and drink in Seattle that it did not mark as closed, against about 3,700 active licenses. The extra ones include delivery-only kitchens, company filings such as a car service listed as a restaurant, and several entries for one place. It also needs a new package to read.
+
+| Kind | Industry codes | Counted |
+|---|---|---|
+| Restaurants | 722511, 722513, 722514 | 2,138 |
+| Coffee, snacks and bakeries | 722515, 311811, 445291 | 358 |
+| Bars | 722410 | 221 |
+| Grocery and convenience stores | 445110, 445131, 457110, 455211 (which the city uses for QFC) | 416 |
+| Other shops | The rest of 44 and 45, without vehicle and boat dealers, vending machines, sellers without a shop, and sellers of fuel alone | 2,061 |
+
+**What is left out** (the code is in `ingest/businesses.py`)
+
+- **Homes:** 1,423 of the 3,699 licenses we first looked at for other shops were at homes, by a rule close to this one. A license is left out when its lot is a house, townhouse, duplex, triplex, fourplex, mobile home or houseboat; when its lot has only homes and its address has a unit number; or when it is in an apartment or residential condominium building and its unit number is 200 or more.
+- **Long expired:** licenses run to December 31, and the list keeps some for years. We drop those that ended over a year before the list's date, because owners can renew late.
+- **Repeats:** the same name and kind at the same point counts once.
+- **Not counted at all:** food trucks, caterers, breweries, wineries and hotels.
+
+**How good is it?** We looked for each license's name in Overture Maps within about two blocks. It was there for 79% of restaurants, 77% of bars, 75% of grocery and convenience stores, 74% of coffee, snacks and bakeries, and 58% of other shops, against 5% of the shop licenses at homes. A missing name does not mean a missing place: many licenses use a company's name. But "other shops" is the weakest group, because offices and online sellers in business buildings still count.
+
+- **Coffee shops:** the city files some, including 31 of 57 Starbucks licenses, as limited-service restaurants, so they count as restaurants.
+- **Head offices:** a license at a company's office counts there. A shared kitchen with many brands counts once for each brand.
+
+**How the figures are counted** (the code is in `api/businesses.py`)
+
+- **Nearby:** licenses whose point is within half a mile of the address, in a straight line.
+- **Middle Seattle address:** the same 2,000 sampled addresses as the transit card. We count each kind, and all kinds together, near every one and take the middle value: 30 in all, and 12, 2, 1, 3 and 11 in the order above. Each middle can be a different address, so they do not add up.
+- **Edge of the city:** few places outside Seattle hold a city license (42 of the 5,194), so counts near the city limits are low.
+- **No past years:** the list shows licenses as they are now.
+
 ## Address search
 
 Checked 2026-12-23. Search runs on our own server, so a typed address is never sent to another service. It uses two City of Seattle datasets, both free and with no key.
@@ -481,7 +520,7 @@ Checked 2026-12-23. Search runs on our own server, so a typed address is never s
 
 **Map background:** [OpenFreeMap](https://openfreemap.org/tos/), free with no key. It comes "as-is" and may stop without notice. A visitor's browser contacts it directly, so OpenFreeMap can see their IP address and which part of the map they view, but not the address they typed. If it fails, the site still shows the card and the list. The map credits OpenFreeMap, OpenMapTiles and OpenStreetMap.
 
-**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits`, `/v1/street-conditions`, `/v1/fire-calls`, `/v1/transit`, `/v1/changes`, `/v1/parks`, `/v1/attractions`, `/v1/home-sales`, `/v1/rents` and `/v1/homes-for-sale` take coordinates in their URLs. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
+**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits`, `/v1/street-conditions`, `/v1/fire-calls`, `/v1/transit`, `/v1/changes`, `/v1/parks`, `/v1/attractions`, `/v1/businesses`, `/v1/home-sales`, `/v1/rents` and `/v1/homes-for-sale` take coordinates in their URLs. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
 
 ## How this was checked
 

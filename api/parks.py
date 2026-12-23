@@ -4,15 +4,20 @@ docs/data-sources.md says how parks are counted.
 """
 
 import json
-from collections.abc import Callable
-from datetime import datetime
 from typing import Annotated, Any
 
 import psycopg
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
-from api.comparison import METERS_PER_MILE, Source, is_loaded, load_source, snapshot
+from api.comparison import (
+    METERS_PER_MILE,
+    Source,
+    is_loaded,
+    keep,
+    load_source,
+    snapshot,
+)
 from ingest.addresses import SAMPLE_SIZE
 from ingest.neighborhoods import EDGE_METERS
 from ingest.parks import METRIC, SQUARE_METERS_PER_ACRE
@@ -101,31 +106,6 @@ class NeighborhoodParks(BaseModel):
     neighborhoods: dict[str, AreaMeasures]
 
 
-# Comparisons take about a second and change only when data is loaded, so the
-# last ones are kept, with the load times of what they were made from.
-_kept: dict[str, tuple[tuple[datetime | None, ...], Any]] = {}
-
-
-def _keep[Figures](
-    cur: psycopg.Cursor,
-    name: str,
-    made_from: tuple[str, ...],
-    make: Callable[[psycopg.Cursor], Figures],
-) -> Figures:
-    loaded = {
-        row["key"]: row["last_updated"]
-        for row in cur.execute(
-            "SELECT key, last_updated FROM dataset_status WHERE key = ANY (%s)",
-            [list(made_from)],
-        ).fetchall()
-    }
-    version = tuple(loaded.get(key) for key in made_from)
-    kept = _kept.get(name)
-    if kept is None or kept[0] != version:
-        kept = _kept[name] = (version, make(cur))
-    return kept[1]
-
-
 @router.get("/parks")
 def parks(
     latitude: Annotated[float, Query(ge=-90, le=90)],
@@ -165,7 +145,7 @@ def parks(
             """,
             point,
         ).fetchall()
-        citywide = _keep(cur, "citywide", (KEY, "addresses"), _citywide)
+        citywide = keep(cur, "parks citywide", (KEY, "addresses"), _citywide)
     return Parks(
         source=source,
         radius_miles=RADIUS_MILES,
@@ -199,7 +179,7 @@ def neighborhood_parks() -> NeighborhoodParks:
         if not is_loaded(cur, "neighborhoods"):
             raise HTTPException(503, "Neighborhoods have not been loaded yet")
         source, _, _ = load_source(cur, KEY, NOT_LOADED, 0)
-        figures = _keep(cur, "neighborhoods", (KEY, "neighborhoods"), _areas)
+        figures = keep(cur, "parks by neighborhood", (KEY, "neighborhoods"), _areas)
     return NeighborhoodParks(source=source, **figures)
 
 

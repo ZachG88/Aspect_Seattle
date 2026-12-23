@@ -1,7 +1,7 @@
 /**
  * Shapes returned by the API. See api/address.py, api/building_permits.py,
  * api/street_conditions.py, api/fire_calls.py, api/fire_stations.py,
- * api/transit.py, api/changes.py, api/parks.py, api/attractions.py,
+ * api/transit.py, api/changes.py, api/parks.py, api/attractions.py, api/businesses.py,
  * api/neighborhoods.py, api/home_sales.py, api/rents.py and
  * api/homes_for_sale.py.
  */
@@ -326,6 +326,36 @@ export const ATTRACTIONS: Record<AttractionKind, { one: string; many: string }> 
   farmers_markets: { one: "Farmers market", many: "Farmers markets" },
 };
 
+export type BusinessKind =
+  | "restaurants"
+  | "coffee_and_bakeries"
+  | "bars"
+  | "groceries"
+  | "shops";
+
+export type Businesses = {
+  source: Source;
+  radius_miles: number;
+  /** All the kinds together. */
+  nearby: number;
+  kinds: Record<BusinessKind, number>;
+  /** The middle sampled address. Null until the city's addresses are loaded. */
+  citywide: {
+    addresses: number;
+    nearby: number;
+    kinds: Record<BusinessKind, number>;
+  } | null;
+};
+
+/** In the order the site shows them. */
+export const BUSINESSES: Record<BusinessKind, string> = {
+  restaurants: "Restaurants",
+  coffee_and_bakeries: "Coffee, snacks and bakeries",
+  bars: "Bars",
+  groceries: "Grocery and convenience stores",
+  shops: "Other shops",
+};
+
 export type Home = "house" | "townhouse" | "condo";
 
 export const HOMES: Record<Home, string> = {
@@ -506,6 +536,7 @@ export type Reports = {
   transit: Loaded<Transit>;
   parks: Loaded<Parks>;
   attractions: Loaded<Attractions>;
+  businesses: Loaded<Businesses>;
   homes: Loaded<HomeSales>;
   rents: Loaded<ApartmentRents>;
   forSale: Loaded<HomesForSale>;
@@ -529,7 +560,7 @@ export async function getReports(
       (data) => ({ data }),
       (reason: Error) => ({ error: reason.message }),
     );
-  const [permits, streets, fire, transit, parks, attractions, homes, rents, forSale] = await Promise.all([
+  const [permits, streets, fire, transit, parks, attractions, businesses, homes, rents, forSale] = await Promise.all([
     load<BuildingPermits>("/v1/building-permits"),
     load<StreetConditions>("/v1/street-conditions"),
     load<FireCalls>("/v1/fire-calls"),
@@ -538,6 +569,7 @@ export async function getReports(
     // So do these: the lists of parks and places have no past.
     load<Parks>("/v1/parks"),
     load<Attractions>("/v1/attractions"),
+    load<Businesses>("/v1/businesses"),
     // And this: a median needs a full year of sales.
     load<HomeSales>("/v1/home-sales"),
     // And this: the city gives rents by year.
@@ -545,7 +577,7 @@ export async function getReports(
     // And this: the counts are by month.
     load<HomesForSale>("/v1/homes-for-sale"),
   ]);
-  return { permits, streets, fire, transit, parks, attractions, homes, rents, forSale };
+  return { permits, streets, fire, transit, parks, attractions, businesses, homes, rents, forSale };
 }
 
 /** What changed near a place, over every period at once. */

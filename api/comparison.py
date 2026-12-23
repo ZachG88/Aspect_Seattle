@@ -1,6 +1,6 @@
 """Count a dataset's records near a point, across the city and in past years."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -61,6 +61,32 @@ def is_loaded(cur: psycopg.Cursor, key: str) -> bool:
         ).fetchone()
         is not None
     )
+
+
+# Comparisons take about a second and change only when data is loaded, so the
+# last ones are kept, with the load times of what they were made from.
+_kept: dict[str, tuple[tuple[datetime | None, ...], Any]] = {}
+
+
+def keep[Figures](
+    cur: psycopg.Cursor,
+    name: str,
+    made_from: tuple[str, ...],
+    make: Callable[[psycopg.Cursor], Figures],
+) -> Figures:
+    """What `make` returns, made again only when a dataset it uses is reloaded."""
+    loaded = {
+        row["key"]: row["last_updated"]
+        for row in cur.execute(
+            "SELECT key, last_updated FROM dataset_status WHERE key = ANY (%s)",
+            [list(made_from)],
+        ).fetchall()
+    }
+    version = tuple(loaded.get(key) for key in made_from)
+    kept = _kept.get(name)
+    if kept is None or kept[0] != version:
+        kept = _kept[name] = (version, make(cur))
+    return kept[1]
 
 
 def load_source(
