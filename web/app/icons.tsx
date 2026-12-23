@@ -6,6 +6,8 @@ const icon = (drawing: ReactNode) =>
     return (
       <svg
         className="icon"
+        width="20"
+        height="20"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
@@ -42,7 +44,7 @@ export const PinIcon = icon(
 /** Mount Rainier over the Sound. */
 export function Mark() {
   return (
-    <svg className="mark" viewBox="0 0 32 32" aria-hidden="true">
+    <svg className="mark" width="34" height="34" viewBox="0 0 32 32" aria-hidden="true">
       <rect width="32" height="32" rx="8" fill="var(--accent)" />
       <path d="m5 20 8-11 3 3 2-2 9 10z" fill="var(--paper)" />
       <path

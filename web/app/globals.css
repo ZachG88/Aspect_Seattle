@@ -384,9 +384,27 @@ button {
 }
 
 fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 1rem 0 0;
+  padding: 0;
   border: 0;
 }
 
+legend {
+  font-weight: 600;
+}
+
+fieldset label {
+  padding: 0.35rem 0;
+}
+
+.hint {
+  margin-top: 0.35rem;
+}
+
+.hint,
 .meta,
 footer {
   color: var(--soft);
