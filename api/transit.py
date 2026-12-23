@@ -3,11 +3,12 @@
 docs/data-sources.md says how each measure is counted.
 """
 
+import json
 from datetime import date, datetime, timedelta
 from typing import Annotated, Any
 
 import psycopg
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel
 
 from api.comparison import METERS_PER_MILE, PACIFIC, Period, Source, snapshot
@@ -74,6 +75,16 @@ class Stop(BaseModel):
     routes: list[str]
 
 
+class RouteLine(BaseModel):
+    name: str
+    agency: str
+    mode: str
+    frequent: bool
+    """Whether it is frequent at any stop near a Seattle address."""
+    line: dict[str, Any]
+    """A GeoJSON MultiLineString with fewer points than the agency's."""
+
+
 class Service(BaseModel):
     """The schedules that every figure comes from."""
 
@@ -92,6 +103,10 @@ class Transit(Service):
     stops: list[Stop]
 
 
+class RouteLines(Service):
+    routes: list[RouteLine]
+
+
 @router.get("/transit")
 def transit(
     latitude: Annotated[float, Query(ge=-90, le=90)],
@@ -106,6 +121,31 @@ def transit(
     point = {"latitude": latitude, "longitude": longitude}
     with snapshot() as cur:
         return _report(cur, point)
+
+
+@router.get("/route-lines")
+def route_lines(response: Response) -> RouteLines:
+    """Where every route that serves Seattle runs, including outside the city.
+
+    A route is left out if its agency publishes no line for it.
+    """
+    with snapshot() as cur:
+        lines = RouteLines(
+            **service(cur).model_dump(),
+            routes=[
+                RouteLine(**row | {"line": json.loads(row["line"])})
+                for row in cur.execute(
+                    """
+                    SELECT route_name AS name, agency, mode, frequent,
+                           ST_AsGeoJSON(line, 5) AS line
+                    FROM transit_route
+                    ORDER BY route_name COLLATE "C", agency, feed, route_id
+                    """
+                )
+            ],
+        )
+    response.headers["Cache-Control"] = "public, max-age=3600"
+    return lines
 
 
 def _report(cur: psycopg.Cursor, point: dict[str, float]) -> Transit:

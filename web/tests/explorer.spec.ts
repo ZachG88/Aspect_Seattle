@@ -117,6 +117,56 @@ const TRANSIT = {
   ],
 };
 
+/** Degrees of latitude in this many miles. */
+const milesNorth = (miles: number) => (miles * 1609.344) / 111_195;
+
+/** A line from west to east, this far north of the address. */
+const line = (name: string, miles: number, more: object = {}) => ({
+  name,
+  agency: "Test Transit",
+  mode: "bus",
+  frequent: false,
+  line: {
+    type: "MultiLineString",
+    coordinates: [
+      [
+        [PINE.longitude - 0.05, PINE.latitude + milesNorth(miles)],
+        [PINE.longitude + 0.05, PINE.latitude + milesNorth(miles)],
+      ],
+    ],
+  },
+  ...more,
+});
+
+const LINES = {
+  routes: [
+    line("D Line", 0.4),
+    line("R10", 0.4, { frequent: true }),
+    line("R2", 0.4),
+    // Not near this address, so it is not on its map.
+    line("Elsewhere", 0.4),
+  ],
+};
+
+const STATIONS = {
+  source: {
+    name: "Fire Stations",
+    publisher: "City of Seattle",
+    url: "https://example.org/stations",
+    last_updated: "2026-12-22T12:00:00Z",
+    source_updated_at: "2023-11-30T00:00:49Z",
+    last_attempt_failed: false,
+  },
+  stations: [
+    {
+      number: 18,
+      address: "1521 NW MARKET ST",
+      latitude: PINE.latitude + milesNorth(0.2),
+      longitude: PINE.longitude,
+    },
+  ],
+};
+
 const topic = (requests: number, past_average: number | null) => ({
   requests,
   past_average,
@@ -353,6 +403,8 @@ type Options = {
   fire?: object;
   fireRoute?: (route: Route) => Promise<void>;
   map?: (route: Route) => Promise<void>;
+  lines?: (route: Route) => Promise<void>;
+  stations?: (route: Route) => Promise<void>;
 };
 
 /** Answer every request the page makes, so no test reaches a live site. */
@@ -386,6 +438,14 @@ async function open(page: Page, options: Options = {}) {
   );
   await page.route("**/v1/neighborhoods/transit", (route) =>
     route.fulfill({ json: HOOD_TRANSIT }),
+  );
+  await page.route(
+    "**/v1/route-lines",
+    options.lines ?? ((route) => route.fulfill({ json: LINES })),
+  );
+  await page.route(
+    "**/v1/fire-stations",
+    options.stations ?? ((route) => route.fulfill({ json: STATIONS })),
   );
   await page.route(
     "**/v1/street-squares?*",
@@ -908,6 +968,8 @@ test("puts living conditions before building permits", async ({ page }) => {
   await expect(page.locator("label", { has: page.getByRole("checkbox") })).toHaveText([
     "Street requests",
     "Fire and medical calls",
+    "Fire stations",
+    "Transit routes",
     "Transit stops",
     "Building permits",
   ]);
@@ -1133,6 +1195,132 @@ test("a stop on top of a street request square answers the click", async ({ page
   await clickAt(page, -0.3);
   await expect(page.locator(".maplibregl-popup")).toHaveCount(1);
   await expect(page.locator(".maplibregl-popup")).toContainText("Test Ave & Pine St");
+});
+
+test("names the routes on a line, by how often they run near the address", async ({ page }) => {
+  await open(page);
+  await search(page);
+  const popup = page.locator(".maplibregl-popup");
+  await clickAt(page, 0.4);
+  // The card decides what is frequent here, not the route as a whole.
+  await expect(popup).toContainText("Frequent near this address: D Line.");
+  await expect(popup).toContainText("Less often: R2, R10.");
+  await expect(popup).not.toContainText("Elsewhere");
+  await expect(page.getByText("Lines are the routes you can board")).toBeVisible();
+
+  await popup.getByRole("button", { name: "Close popup" }).click();
+  await page.getByRole("checkbox", { name: "Transit routes" }).uncheck();
+  await expect(page.getByText("Lines are the routes you can board")).toHaveCount(0);
+  const box = (await mapOf(page).boundingBox())!;
+  await page.waitForTimeout(500);
+  await page.mouse.click(
+    box.x + box.width / 2,
+    box.y + box.height / 2 - (0.4 * (box.height / 2 - 16)) / 0.5,
+  );
+  await page.waitForTimeout(500);
+  await expect(popup).toHaveCount(0);
+});
+
+test("a line on top of a street request square answers the click", async ({ page }) => {
+  const latitude = PINE.latitude + milesNorth(0.4);
+  const square = {
+    south: latitude - 0.0005,
+    north: latitude + 0.0005,
+    west: PINE.longitude - 0.00075,
+    east: PINE.longitude + 0.00075,
+    requests: 7,
+    by_topic: { potholes: 7 },
+  };
+  await open(page, { streets: { squares: [square] } });
+  await search(page);
+  await expect(page.getByRole("checkbox", { name: "Transit routes" })).toBeVisible();
+  await expect(async () => {
+    await clickAt(page, 0.4);
+    await expect(page.locator(".maplibregl-popup")).toHaveText(/Transit routes here/, {
+      timeout: 500,
+    });
+  }).toPass({ timeout: 15_000 });
+  await expect(page.locator(".maplibregl-popup")).toHaveCount(1);
+});
+
+test("shows a fire station with its address and the age of the list", async ({ page }) => {
+  await open(page);
+  await search(page);
+  await clickAt(page, 0.2);
+  await expect(page.locator(".maplibregl-popup")).toContainText("Fire Station 18");
+  await expect(page.locator(".maplibregl-popup")).toContainText("1521 NW MARKET ST");
+  await expect(page.locator(".address-page > footer")).toContainText("Updated by the city Nov 29, 2023");
+});
+
+test("leaves out lines and stations that fail, and keeps the rest", async ({ page }) => {
+  const fail = (route: Route) =>
+    route.fulfill({ status: 503, json: { detail: "Not loaded yet" } });
+  await open(page, { lines: fail, stations: fail });
+  await tab(page, "Transit").click();
+  await expect(page.locator(".legend-box")).toContainText("Route lines: Not loaded yet");
+  await tab(page, "Fire and medical").click();
+  await expect(page.locator(".legend-box")).toContainText("Fire stations: Not loaded yet");
+  await search(page);
+  await expect(page.getByRole("checkbox", { name: "Transit stops" })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Transit routes" })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "Fire stations" })).toHaveCount(0);
+});
+
+test("adds routes and stations to the city map only beside their own figures", async ({
+  page,
+}) => {
+  // Broadway is in the middle of the neighborhoods, so everything here runs through it.
+  const { latitude, longitude } = HOODS.neighborhoods.find(({ name }) => name === "Broadway")!.label;
+  const across = {
+    type: "MultiLineString",
+    coordinates: [
+      [
+        [longitude - 0.01, latitude],
+        [longitude + 0.01, latitude],
+      ],
+    ],
+  };
+  await open(page, {
+    lines: (route) =>
+      route.fulfill({ json: { routes: [line("44", 0, { frequent: true, line: across })] } }),
+    stations: (route) =>
+      route.fulfill({
+        json: { ...STATIONS, stations: [{ ...STATIONS.stations[0], latitude, longitude }] },
+      }),
+  });
+  const legend = page.locator(".legend-box");
+  const tip = page.locator(".maplibregl-popup.tip");
+  const point = async () => {
+    const box = (await cityMap(page).boundingBox())!;
+    // Moving is what makes the map look again.
+    await page.mouse.move(box.x + 5, box.y + box.height / 2);
+    // The middle of what the controls over the map leave free.
+    const left = box.width > 800 ? 200 : 32;
+    await page.mouse.move(
+      box.x + (left + box.width - 32) / 2,
+      box.y + (72 + box.height - 32) / 2,
+    );
+  };
+  await expect(async () => {
+    await point();
+    await expect(tip).toContainText("Broadway", { timeout: 500 });
+  }).toPass({ timeout: 15_000 });
+  await expect(tip).not.toContainText(/Routes here|Fire Station/);
+
+  await tab(page, "Transit").click();
+  await expect(legend).toContainText("Frequent bus");
+  await expect(async () => {
+    await point();
+    await expect(tip).toContainText("Routes here: 44", { timeout: 500 });
+  }).toPass({ timeout: 15_000 });
+
+  await tab(page, "Fire and medical").click();
+  await expect(legend).toContainText("Small houses mark fire stations");
+  await expect(async () => {
+    await point();
+    await expect(tip).toContainText("Fire Station 18", { timeout: 500 });
+  }).toPass({ timeout: 15_000 });
+  await expect(tip).not.toContainText("Routes here");
 });
 
 const NOT_LOADED = "Transit schedules have not been loaded yet";

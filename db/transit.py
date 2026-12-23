@@ -7,6 +7,13 @@ EVENING = 19 * 3600
 FREQUENT_FROM, FREQUENT_TO = 6 * 3600, 19 * 3600
 FREQUENT_DEPARTURES = (FREQUENT_TO - FREQUENT_FROM) // (15 * 60)
 
+_FREQUENT = f"""
+        WHERE day_type = 'weekday'
+          AND departs_at >= {FREQUENT_FROM} AND departs_at < {FREQUENT_TO}
+        GROUP BY feed, route_id, direction, stop_id
+        HAVING count(*) >= {FREQUENT_DEPARTURES}
+"""
+
 # What can be boarded near the point %(longitude)s, %(latitude)s, and which of
 # those routes are frequent. Every query on nearby service starts with these.
 NEARBY_SQL = f"""
@@ -24,10 +31,7 @@ NEARBY_SQL = f"""
     ), frequent AS (
         SELECT DISTINCT feed, route_id
         FROM nearby
-        WHERE day_type = 'weekday'
-          AND departs_at >= {FREQUENT_FROM} AND departs_at < {FREQUENT_TO}
-        GROUP BY feed, route_id, direction, stop_id
-        HAVING count(*) >= {FREQUENT_DEPARTURES}
+        {_FREQUENT}
     )
 """
 
@@ -48,4 +52,11 @@ MEASURES_SQL = f"""
         count(*) FILTER (WHERE day_type = 'sunday') AS sunday,
         (SELECT count(*) FROM frequent) AS frequent_routes
     FROM trips
+"""
+
+# The routes that are frequent at any stop near a Seattle address.
+FREQUENT_ROUTES_SQL = f"""
+    SELECT DISTINCT feed, route_id
+    FROM transit_departure AS d JOIN transit_trip AS t ON t.id = d.trip_id
+    {_FREQUENT}
 """

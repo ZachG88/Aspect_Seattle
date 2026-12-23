@@ -12,6 +12,7 @@ This records what each version 1 source contains and allows. "Last 12 months" me
 | [Customer Service Requests](#customer-service-requests) | 16, confirmed | Street address and point | Daily | Allowed (public domain) | Same |
 | [Real Time Fire 911 Calls](#real-time-fire-911-calls) | 7, confirmed | Street address or intersection, and point | Every 5 minutes | Allowed (public domain) | Same |
 | [Neighborhood outlines](#neighborhoods) | 3 used, confirmed | Outlines | Rarely | Allowed (public domain) | Not required; the city calls them unofficial |
+| [Fire stations](#fire-stations) | 2 used, confirmed | Points | Rarely; last edited in November 2023 | **Gap:** no license stated | None stated |
 | [Transit agency feeds](#replacement-feeds) (7) | Confirmed 2026-12-23 | Stop coordinates | Each agency's own schedule | Not excluded, but conditions apply | Pierce Transit asks for a credit line; agency names and marks restricted |
 | [Consolidated GTFS](#puget-sound-consolidated-gtfs-schedule) | 13 files, confirmed | Stop coordinates | **Retires at the end of 2026** | Same | None required; agency names and marks restricted |
 
@@ -229,6 +230,15 @@ Dates come from `feed_info`, except Washington State Ferries, which has no `feed
 
 **Downloading:** Kitsap Transit's server refuses Python's default name for itself (error 406), so the loader calls itself `transit-schedule-loader`.
 
+**Route lines on the map** (`transit_route`, read from each feed's `shapes` file)
+
+- All seven feeds have `shapes`, and every trip has a `shape_id` (checked 2026-12-23). The columns used are `shape_id`, `shape_pt_lat`, `shape_pt_lon` and `shape_pt_sequence`.
+- A route's line joins every path its stored trips take on the three typical days, in both directions. A path used by a single trip is drawn like any other. In the 2026-12-23 load that made 110 lines, one for every route.
+- Lines are drawn with fewer points than published: points are rounded to a meter and bends under about 5 meters are dropped. No figure is computed from them.
+- On an address's map, only routes with a stop within half a mile are drawn, and "frequent" is the card's own answer for the stops nearby. On the city map, a route is frequent if any stop within reach of a Seattle address meets the same rule, so parts of its line may have less service.
+- If a feed has no line for a route, the route is left off the map and the refresh says so. The figures do not change.
+- **Terms:** this passes on more of the agencies' data than the figures do, in a simplified form. Include it in the question to Sound Transit about "not change the Data as published" before launch.
+
 **What schedules cannot show**
 
 - Lateness, cancellations or crowding. These are planned times.
@@ -287,6 +297,16 @@ We tested this on that load for this year and all five past years, by working ou
 **Limits:** the fire and medical card still gives exact totals within half a mile of any point, as Zach chose, so someone could use it to work out a hidden total exactly where one circle holds all of a neighborhood's calls and no others. Harbor Island is one such place. Comparing these totals from one day to the next can also show how many calls a single day had. And while each figure is protected between periods, two call groups together are not: the total less the medical calls can show that a neighborhood had, say, 4 fire and other calls in the 30 days between two periods, though not how many of each. This happens in 24 to 37 cases a year in the 2026-12-22 load, always for fire and everything else together, never for medical calls.
 
 **Street requests on the map:** the block squares are the same as on the street conditions card, but each counts all of its requests, whatever part of the map is in view.
+
+## Fire stations
+
+Checked 2026-12-23. The maps mark each station with its number and address. They are places only: no figure uses them, and a station's position says nothing about how fast help arrives.
+
+- **Source:** [Fire Stations](https://data.seattle.gov/dataset/Fire-Stations/jt4j-einu), from the city's ArcGIS server. It has 36 rows. The columns used are `STNID`, `ADDRESS` and the point.
+- **Left out:** the department's headquarters (`SFD HQ`), which the city says is not an active station, and Harborview Medical Center (`HMC`). That leaves 34 stations.
+- **Age:** the city last edited it on 2023-11-30 (UTC). The site shows that date. All 34 station numbers match the Fire Department's [own list](https://seattle.gov/fire/about-us/fire-stations), read from a stored copy, and so do the addresses except Station 32's, which the page gives as 4700 38th Ave SW and the dataset as 3715 SW Alaska St.
+- **Gap:** Station 31 is listed at its interim address, 10503 Interlake Ave N. The city planned to finish its new building at 11302 Meridian Ave N by the end of 2025, and we could not confirm whether it has moved.
+- **Terms:** the dataset disclaims accuracy and states no license. *Inference:* the city's Open Data Policy covers it. Confirm before launch, together with the address list.
 
 ## Address search
 
