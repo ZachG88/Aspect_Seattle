@@ -145,6 +145,7 @@ tests/     fixtures and shared tests
   - It shows how many places exist, not how many people visit, so it is not a busyness score.
   - Possible paid addition: ratings and one-line review summaries, from a provider such as Google or Yelp. Confirm the cost and the terms for storing and summarizing reviews first.
 - Saved places and a neighborhood email digest
+- Chart data as tables and data export, with the developer edition
 - Public API, bulk downloads, versioned snapshots and a methods page
 - Labeled local business sponsorships
 - More layers, including crime if location quality and context can be handled well

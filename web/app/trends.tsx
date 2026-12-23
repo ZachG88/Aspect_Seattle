@@ -1,6 +1,6 @@
 "use client";
 
-import { type KeyboardEvent, type PointerEvent, type ReactNode, useState } from "react";
+import { type PointerEvent, type ReactNode, useState } from "react";
 import {
   formatDay,
   formatMonth,
@@ -137,34 +137,14 @@ function Months({ noun, months }: { noun: string; months: Month[] }) {
           />
         ))}
       </Picker>
-      <details>
-        <summary>Show every month as a table</summary>
-        <div className="scroll" tabIndex={0} role="region" aria-label={`Every month of ${noun}`}>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Month</th>
-                <th scope="col">Nearby {noun}</th>
-                <th scope="col">Citywide {noun}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {months.toReversed().map((row) => (
-                <tr key={row.first_day}>
-                  <th scope="row">{formatMonth(row.first_day)}</th>
-                  <td>{number(row.nearby)}</td>
-                  <td>{number(row.citywide)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </details>
     </>
   );
 }
 
-/** Charts that share one picked position, which the arrow keys also move. */
+/**
+ * Charts that share one picked position. A hidden slider lets the arrow keys
+ * and screen readers, including on phones, read every figure.
+ */
 export function Picker({
   label,
   readout,
@@ -180,37 +160,17 @@ export function Picker({
   onPick: (index: number) => void;
   children: ReactNode;
 }) {
-  function move(event: KeyboardEvent) {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const page = Math.max(Math.round(last / 10), 1);
-    const target = {
-      ArrowLeft: index - 1,
-      ArrowDown: index - 1,
-      ArrowRight: index + 1,
-      ArrowUp: index + 1,
-      PageDown: index - page,
-      PageUp: index + page,
-      Home: 0,
-      End: last,
-    }[event.key];
-    if (target === undefined) return;
-    // Otherwise the page would scroll too.
-    event.preventDefault();
-    onPick(Math.min(Math.max(target, 0), last));
-  }
-
   return (
-    <div
-      className="panels"
-      role="slider"
-      tabIndex={0}
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={last}
-      aria-valuenow={index}
-      aria-valuetext={readout}
-      onKeyDown={move}
-    >
+    <div className="panels picker">
+      <input
+        type="range"
+        min={0}
+        max={last}
+        value={index}
+        aria-label={label}
+        aria-valuetext={readout}
+        onChange={(event) => onPick(Number(event.target.value))}
+      />
       {children}
     </div>
   );
@@ -244,7 +204,7 @@ function Line({
   return (
     <figure className="line" role="group" aria-label={`${AREAS[area]} ${noun}, by month`}>
       <figcaption>{AREAS[area]}</figcaption>
-      {/* The arrow keys and table give the same figures without a pointer. */}
+      {/* The hidden slider gives the same figures without a pointer. */}
       <div className="chart" aria-hidden="true">
         <span className="tick" style={{ top: 0 }}>
           {number(top)}

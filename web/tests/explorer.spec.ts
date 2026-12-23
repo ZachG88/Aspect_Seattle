@@ -1021,7 +1021,7 @@ test("shows every bar in high contrast mode", async ({ page }) => {
   expect(new Set(colors).size).toBe(1);
 });
 
-test("reads out any month by keyboard, pointer or table", async ({ page }) => {
+test("reads out any month by keyboard or pointer", async ({ page }) => {
   await open(page);
   await search(page);
   await expect(card(page)).toContainText("January 2026: 5 nearby, 1,200 citywide");
@@ -1035,35 +1035,46 @@ test("reads out any month by keyboard, pointer or table", async ({ page }) => {
   );
   await card(page).locator(".plot").first().hover({ position: { x: 1, y: 40 } });
   await expect(card(page)).toContainText("November 2025: 2 nearby, 400 citywide");
-  await card(page).getByText("Show every month as a table").click();
-  await expect(page.getByRole("row", { name: /December 2025/ })).toHaveText(
-    "December 20250380",
-  );
+  await expect(card(page).getByText("as a table")).toHaveCount(0);
 });
 
-test("reaches the charts with Tab and stops at either end", async ({ page }) => {
+test("reads out every month and hour with only the keyboard", async ({ page }) => {
   await open(page);
   await search(page);
-  await expect(page.locator("input[type=range]")).toHaveCount(0);
+  await expect(card(page)).toContainText("January 2026: 5 nearby, 1,200 citywide");
   const months = card(page).getByRole("slider", { name: "Pick a month of permits" });
-  await card(page).getByText("Show every month as a table").focus();
-  await page.keyboard.press("Shift+Tab");
+  // The slider is hidden, so the charts show the focus.
+  const size = await months.boundingBox();
+  expect(size!.width).toBeLessThanOrEqual(1);
+  const charts = card(page).locator(".picker");
+  await expect(charts).toHaveCSS("outline-style", "none");
+  for (let i = 0; i < 80; i++) {
+    if (await months.evaluate((slider) => slider === document.activeElement)) break;
+    await page.keyboard.press("Tab");
+  }
   await expect(months).toBeFocused();
-  await expect(months).toHaveCSS("outline-style", "solid");
-  await page.keyboard.press("ArrowRight");
-  await expect(card(page)).toContainText("January 2026: 5 nearby, 1,200 citywide");
-  await page.keyboard.press("PageDown");
-  await expect(card(page)).toContainText("December 2025: 0 nearby, 380 citywide");
+  await expect(charts).toHaveCSS("outline-style", "solid");
   await page.keyboard.press("Home");
-  await page.keyboard.press("ArrowLeft");
-  await expect(card(page)).toContainText("November 2025: 2 nearby, 400 citywide");
-  await page.keyboard.press("End");
-  await expect(card(page)).toContainText("January 2026: 5 nearby, 1,200 citywide");
+  for (const readout of [
+    "November 2025: 2 nearby, 400 citywide",
+    "December 2025: 0 nearby, 380 citywide",
+    "January 2026: 5 nearby, 1,200 citywide",
+  ]) {
+    await expect(card(page).locator(".readout")).toHaveText(readout);
+    await expect(months).toHaveAttribute("aria-valuetext", readout);
+    await page.keyboard.press("ArrowRight");
+  }
 
-  const hours = transitCard(page).getByRole("slider", { name: "Pick an hour of transit trips" });
+  const transit = transitCard(page);
+  const hours = transit.getByRole("slider", { name: "Pick an hour of transit trips" });
   await hours.focus();
-  await page.keyboard.press("ArrowLeft");
-  await expect(transitCard(page)).toContainText("4 PM to 5 PM:");
+  await page.keyboard.press("Home");
+  for (const { weekday, weekend } of TRANSIT.hours) {
+    const figures = `: ${weekday.toLocaleString("en-US")} on a weekday, ${weekend.toLocaleString("en-US")} on a weekend day`;
+    await expect(transit.locator(".readout")).toContainText(figures);
+    await expect(hours).toHaveAttribute("aria-valuetext", new RegExp(`${figures}$`));
+    await page.keyboard.press("ArrowRight");
+  }
 });
 
 test("draws the monthly line to scale", async ({ page }) => {
@@ -1190,11 +1201,12 @@ test("draws transit trips by hour, and reads out any hour", async ({ page }) => 
   await expect(transit).toContainText("3 AM to 4 AM: 0 on a weekday");
   await transit.locator(".columns").first().hover({ position: { x: 1, y: 40 } });
   await expect(transit).toContainText("4 AM to 5 AM: 0 on a weekday");
-  await transit.getByText("Show every hour as a table").click();
-  await expect(transit.getByRole("row", { name: "11 PM to midnight" })).toBeVisible();
-  await expect(transit.getByRole("row", { name: "8 AM to 9 AM" })).toHaveText(
-    "8 AM to 9 AM1,0000",
-  );
+  await transit.getByLabel("Pick an hour").focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+  await expect(transit).toContainText("8 AM to 9 AM: 1,000 on a weekday, 0 on a weekend day");
+  for (let i = 0; i < 15; i++) await page.keyboard.press("ArrowRight");
+  await expect(transit).toContainText("11 PM to midnight:");
+  await expect(transit.getByText("as a table")).toHaveCount(0);
 });
 
 for (const { busiest, top, height } of [

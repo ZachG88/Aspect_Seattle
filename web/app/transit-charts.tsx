@@ -115,34 +115,6 @@ function Hours({ hours }: { hours: TransitHour[] }) {
           />
         ))}
       </Picker>
-      <details>
-        <summary>Show every hour as a table</summary>
-        <div
-          className="scroll"
-          tabIndex={0}
-          role="region"
-          aria-label="Every hour of transit trips"
-        >
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Hour</th>
-                <th scope="col">Weekday trips</th>
-                <th scope="col">Trips per weekend day</th>
-              </tr>
-            </thead>
-            <tbody>
-              {hours.map((hour) => (
-                <tr key={hour.hour}>
-                  <th scope="row">{span(hour.hour)}</th>
-                  <td>{number(hour.weekday)}</td>
-                  <td>{number(hour.weekend)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </details>
     </>
   );
 }
@@ -171,7 +143,7 @@ function Columns({
   return (
     <figure role="group" aria-label={`${DAYS[day]} trips by hour`}>
       <figcaption>{DAYS[day]}</figcaption>
-      {/* The arrow keys and table give the same figures without a pointer. */}
+      {/* The hidden slider gives the same figures without a pointer. */}
       <div className="chart" aria-hidden="true">
         <span className="tick" style={{ top: 0 }}>
           {number(top)}

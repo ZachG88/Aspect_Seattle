@@ -292,10 +292,6 @@ figcaption {
 
 .value,
 .tick,
-.scroll td {
-  font-variant-numeric: tabular-nums;
-}
-
 .readout {
   font-weight: 600;
 }
@@ -365,13 +361,22 @@ figcaption {
   border-radius: 50%;
 }
 
-.scroll {
-  max-height: 20rem;
-  overflow-y: auto;
+.picker {
+  position: relative;
 }
 
-.scroll table {
-  margin-top: 0;
+.picker input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.picker:has(:focus-visible) {
+  outline: 3px solid #0072b2;
+  outline-offset: 2px;
 }
 
 @media (forced-colors: active) {
