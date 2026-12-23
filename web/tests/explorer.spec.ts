@@ -2347,6 +2347,42 @@ test("maps fire and medical calls as ranges, in place of the street squares", as
   await expect(popup).toHaveCount(0);
 });
 
+test("keeps the visitor's own view of the map when the page changes size", async ({
+  page,
+}) => {
+  await open(page);
+  await search(page);
+  // How far the address's pin is from the middle of the map.
+  const offset = async () => {
+    const map = (await mapOf(page).boundingBox())!;
+    const pin = (await mapOf(page).locator(".maplibregl-marker").boundingBox())!;
+    return Math.round(pin.x + pin.width / 2) - Math.round(map.x + map.width / 2);
+  };
+  await mapOf(page).scrollIntoViewIfNeeded();
+  await expect.poll(async () => Math.abs(await offset())).toBeLessThanOrEqual(1);
+
+  // Zooming in to the right of the pin pushes it to the left.
+  const box = (await mapOf(page).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2 + 100, box.y + box.height / 2);
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -300);
+  await page.keyboard.up("Control");
+  await expect.poll(offset).toBeLessThan(-20);
+  let moved = 0;
+  await expect(async () => {
+    const before = await offset();
+    await page.waitForTimeout(300);
+    moved = await offset();
+    expect(moved).toBe(before);
+  }).toPass();
+
+  await page.setViewportSize({ width: 1000, height: 720 });
+  await expect.poll(async () => (await mapOf(page).boundingBox())!.width).not.toBe(box.width);
+  // Long enough for the map to redraw at its new size.
+  await page.waitForTimeout(500);
+  expect(Math.abs((await offset()) - moved)).toBeLessThanOrEqual(1);
+});
+
 test("offers the fire and medical map when the other layers fail", async ({ page }) => {
   const down = (route: Route) =>
     route.fulfill({ status: 503, json: { detail: "Database unavailable" } });

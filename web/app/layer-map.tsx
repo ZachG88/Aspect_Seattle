@@ -262,13 +262,17 @@ export default function LayerMap(props: Props) {
     }
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
     // The map changes size as the page fills in. Keep the whole circle in view
-    // until the visitor moves the map.
-    let moved = false;
-    map.on("movestart", (event) => {
-      if (event.originalEvent) moved = true;
-    });
+    // unless the visitor has moved the map. A resize alone keeps the center and
+    // zoom, so any difference is theirs.
+    const view = () => {
+      const { lng, lat } = map.getCenter();
+      return [lng, lat, map.getZoom()];
+    };
+    let fitted = view();
     map.on("resize", () => {
-      if (!moved) map.fitBounds(bounds, { padding: 16, animate: false });
+      if (view().some((value, i) => Math.abs(value - fitted[i]) > 1e-6)) return;
+      map.fitBounds(bounds, { padding: 16, animate: false });
+      fitted = view();
     });
     new maplibregl.Marker({ color: INK })
       .setLngLat([longitude, latitude])
