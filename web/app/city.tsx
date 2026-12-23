@@ -13,15 +13,19 @@ import {
   type AreaFigures,
   formatDay,
   getNeighborhoodCounts,
+  getNeighborhoodHomes,
   getNeighborhoods,
   getNeighborhoodTransit,
   getStreetSquares,
   type LayerCounts,
+  HOMES,
   type Loaded,
   type Neighborhood,
   type NeighborhoodCounts,
+  type NeighborhoodHomeSales,
   type Neighborhoods,
   type NeighborhoodTransit,
+  type Sales,
   type Source,
   type StreetSquares,
   type Topic,
@@ -34,13 +38,17 @@ import {
   CHANGE_COLORS,
   changeColor,
   changeShade,
+  dollars,
   type Measure,
   type Order,
+  PRICE_COLORS,
+  priceShade,
   type Shade,
   slug,
   TRIP_COLORS,
   tripShade,
 } from "./city-figures";
+import { AreaHomes, HOMES_NOTE, KindChoice, pick } from "./homes";
 import { CALLS_CAVEAT, NAMES, number, percent, Strip } from "./what-changed";
 
 // The map library needs a browser, so it is not rendered on the server.
@@ -69,6 +77,12 @@ const MEASURES: Record<
     noun: "weekday trips",
     note: "Planned trips within half a mile of a typical address, whatever period you choose. Schedules have no past to compare with.",
   },
+  homes: {
+    title: "Home prices",
+    tab: "Home prices",
+    noun: "homes sold",
+    note: `${HOMES_NOTE} More condos or more houses among the sales also move the median of all homes, so pick one kind to compare places.`,
+  },
   building_permits: {
     title: "Building permits",
     tab: "Permits",
@@ -78,18 +92,29 @@ const MEASURES: Record<
 };
 const KEYS = Object.keys(MEASURES) as Measure[];
 
+/** What to call the figures on show: the kind picked, or the whole measure. */
+function titleOf(measure: Measure, kind: string | null) {
+  const { title } = MEASURES[measure];
+  if (!kind || measure === "transit") return title;
+  return measure === "homes"
+    ? `${title}: ${HOMES[kind as keyof typeof HOMES].toLowerCase()}`
+    : NAMES[measure][kind];
+}
+
 export type CityData = {
   outlines: Loaded<Neighborhoods> | null;
   counts: Loaded<NeighborhoodCounts> | null;
   /** The period of the counts, which can trail the one just chosen. */
   countedDays: number | null;
   transit: Loaded<NeighborhoodTransit> | null;
+  homes: Loaded<NeighborhoodHomeSales> | null;
 };
 
 /** Kept by the page, so looking up an address does not load it all again. */
 export function useCityData(days: number): CityData {
   const [outlines, setOutlines] = useState<CityData["outlines"]>(null);
   const [transit, setTransit] = useState<CityData["transit"]>(null);
+  const [homes, setHomes] = useState<CityData["homes"]>(null);
   const [counts, setCounts] = useState<Pick<CityData, "counts" | "countedDays">>({
     counts: null,
     countedDays: null,
@@ -99,6 +124,7 @@ export function useCityData(days: number): CityData {
     const { signal } = controller;
     getNeighborhoods(signal).then((found) => signal.aborted || setOutlines(found));
     getNeighborhoodTransit(signal).then((found) => signal.aborted || setTransit(found));
+    getNeighborhoodHomes(signal).then((found) => signal.aborted || setHomes(found));
     return () => controller.abort();
   }, []);
   useEffect(() => {
@@ -110,7 +136,7 @@ export function useCityData(days: number): CityData {
     );
     return () => controller.abort();
   }, [days]);
-  return { outlines, ...counts, transit };
+  return { outlines, ...counts, transit, homes };
 }
 
 const onHashChange = (listener: () => void) => {
@@ -165,6 +191,7 @@ export default function City({
   const panel = useRef<HTMLElement>(null);
 
   const { outlines, counts, transit } = data;
+  const homes = data.homes && "data" in data.homes ? data.homes.data : null;
   const neighborhoods =
     outlines && "data" in outlines ? outlines.data.neighborhoods : null;
   const layers = counts && "data" in counts ? counts.data.layers : [];
@@ -178,10 +205,12 @@ export default function City({
       result[name] =
         measure === "transit"
           ? tripShade(trips?.neighborhoods[name]?.weekday)
-          : changeShade(kind ? figures?.by_kind[kind] : figures);
+          : measure === "homes"
+            ? priceShade(homes ? pick(homes.neighborhoods[name], kind) : undefined)
+            : changeShade(kind ? figures?.by_kind[kind] : figures);
     }
     return result;
-  }, [neighborhoods, layer, trips, measure, kind]);
+  }, [neighborhoods, layer, trips, homes, measure, kind]);
 
   const zoomedIn = view !== null && measure === "service_requests";
   useEffect(() => {
@@ -234,7 +263,9 @@ export default function City({
   if (outlines && "error" in outlines) problem = outlines.error;
   else if (measure === "transit" && transit && "error" in transit)
     problem = transit.error;
-  else if (measure !== "transit" && counts && "error" in counts)
+  else if (measure === "homes") {
+    if (data.homes && "error" in data.homes) problem = data.homes.error;
+  } else if (measure !== "transit" && counts && "error" in counts)
     problem = counts.error;
   else if (measure !== "transit" && counts && !layer)
     problem = `${MEASURES[measure].title}: not loaded yet`;
@@ -306,7 +337,7 @@ export default function City({
         <h2 ref={title} tabIndex={-1}>
           {selected
             ? selected.name
-            : `${kind && measure !== "transit" ? NAMES[measure][kind] : MEASURES[measure].title} across Seattle`}
+            : `${titleOf(measure, kind)} across Seattle`}
         </h2>
         {selected && actions}
         {period}
@@ -315,7 +346,7 @@ export default function City({
             {problem.replace(/\.$/, "")}. You can still search for an address.
           </p>
         )}
-        {problem && !(selected && counts && transit) ? null : !neighborhoods || !counts || !transit ? (
+        {problem && !(selected && counts && transit && data.homes) ? null : !neighborhoods || !counts || !transit || !data.homes ? (
           <p role="status">Loading…</p>
         ) : selected ? (
           <>
@@ -334,6 +365,7 @@ export default function City({
                 name={selected.name}
                 layer={layers.find((l) => l.key === key)}
                 transit={trips}
+                homes={homes}
               />
             ))}
           </>
@@ -344,6 +376,7 @@ export default function City({
             onKind={setKind}
             layer={layer}
             transit={trips}
+            homes={homes}
             neighborhoods={neighborhoods}
             shades={shades}
             onHot={setHot}
@@ -363,6 +396,7 @@ export default function City({
           {sources.map((source) => (
             <SourceNote key={source.name} source={source} />
           ))}
+          {homes && <SourceNote source={homes.source} by="county" />}
           {trips?.source.attribution && <p>{trips.source.attribution}</p>}
           {trips?.schedule_ended && (
             <p className="warning">
@@ -391,12 +425,13 @@ function Legend({
   blockDays: number | null;
   children: ReactNode;
 }) {
-  const what =
-    kind && measure !== "transit" ? NAMES[measure][kind] : MEASURES[measure].title;
+  const what = titleOf(measure, kind);
   const [title, keys] = blockDays
     ? [`${what}: requests per block`, blockColors(blockDays)]
     : measure === "transit"
       ? ["Weekday trips near a typical address", TRIP_COLORS]
+      : measure === "homes"
+        ? [`${what}, median of the last year`, PRICE_COLORS]
       : [`${what}, against past years`, CHANGE_COLORS];
   return (
     <div className="legend-box">
@@ -413,7 +448,8 @@ function Legend({
       {!blockDays && measure !== "transit" && (
         <p>
           <span className="swatch striped" aria-hidden="true" />
-          Striped: too few to judge{measure === "fire_calls" && ", or hidden"}.
+          Striped: {measure === "homes" ? "under 10 sales" : "too few to judge"}
+          {measure === "fire_calls" && ", or hidden"}.
         </p>
       )}
       {children && <p>{children}</p>}
@@ -433,6 +469,7 @@ function Overview({
   onKind,
   layer,
   transit,
+  homes,
   neighborhoods,
   shades,
   onHot,
@@ -442,6 +479,7 @@ function Overview({
   onKind: (kind: string | null) => void;
   layer: LayerCounts | undefined;
   transit: NeighborhoodTransit | null;
+  homes: NeighborhoodHomeSales | null;
   neighborhoods: Neighborhood[];
   shades: Record<string, Shade>;
   onHot: (name: string | null) => void;
@@ -458,6 +496,8 @@ function Overview({
   const [order, setOrder] = useState<Order>("area");
   const figure = (name: string) => {
     if (measure === "transit") return transit?.neighborhoods[name]?.weekday;
+    if (measure === "homes")
+      return homes && pick(homes.neighborhoods[name], kind).median_price;
     const figures = layer?.neighborhoods[name];
     return (kind ? figures?.by_kind[kind] : figures)?.change;
   };
@@ -476,6 +516,13 @@ function Overview({
               Counted on {formatDay(transit.typical_days.weekday)}, a typical weekday
               in schedules for {formatPeriod(transit.schedule)}.
             </p>
+          </>
+        )
+      ) : measure === "homes" ? (
+        homes && (
+          <>
+            <KindChoice kind={kind} onKind={onKind} />
+            <CityPrice homes={homes} kind={kind} />
           </>
         )
       ) : (
@@ -523,10 +570,10 @@ function Overview({
         >
           <option value="area">Part of the city</option>
           <option value="most">
-            {measure === "transit" ? "Most trips" : "Most above the usual"}
+            {ORDERS[measure]?.[0] ?? "Most above the usual"}
           </option>
           <option value="least">
-            {measure === "transit" ? "Fewest trips" : "Most below the usual"}
+            {ORDERS[measure]?.[1] ?? "Most below the usual"}
           </option>
         </select>
       </label>
@@ -558,6 +605,42 @@ function Overview({
           </section>
         ))}
       </div>
+    </>
+  );
+}
+
+/** What sorting by the figure is called, where it is not a change. */
+const ORDERS: Partial<Record<Measure, [string, string]>> = {
+  transit: ["Most trips", "Fewest trips"],
+  homes: ["Highest price", "Lowest price"],
+};
+
+function CityPrice({
+  homes,
+  kind,
+}: {
+  homes: NeighborhoodHomeSales;
+  kind: string | null;
+}) {
+  const city = pick(homes.citywide, kind);
+  const [before] = city.past;
+  const what = kind ? HOMES[kind as keyof typeof HOMES].toLowerCase() : "homes";
+  return (
+    <>
+      <p>
+        {city.median_price === null ? (
+          `Too few ${what} sold to give a median price.`
+        ) : (
+          <>
+            <strong className="big">{dollars(city.median_price)}</strong> median price of{" "}
+            {number(city.sales)} {what} sold citywide.
+          </>
+        )}{" "}
+        {before &&
+          before.median_price !== null &&
+          `A year earlier it was ${dollars(before.median_price)}.`}
+      </p>
+      <p className="meta">{formatPeriod(homes.period)}</p>
     </>
   );
 }
@@ -611,6 +694,11 @@ function Dots({
   );
 }
 
+const homeFigure = ({ median_price, sales }: Sales): [string, string] =>
+  median_price === null
+    ? ["", "Too few sales"]
+    : [dollars(median_price), `Median of ${number(sales)} homes sold in a year`];
+
 function Card({
   measure,
   open,
@@ -620,6 +708,7 @@ function Card({
   name,
   layer,
   transit,
+  homes,
 }: {
   measure: Measure;
   open: boolean;
@@ -629,6 +718,7 @@ function Card({
   name: string;
   layer: LayerCounts | undefined;
   transit: NeighborhoodTransit | null;
+  homes: NeighborhoodHomeSales | null;
 }) {
   const { title, note } = MEASURES[measure];
   const total = layer?.neighborhoods[name];
@@ -638,7 +728,11 @@ function Card({
       ? trips
         ? [number(trips.weekday), "Trips a weekday near a typical address here"]
         : ["", "Not loaded"]
-      : [
+      : measure === "homes"
+        ? homes
+          ? homeFigure(homes.neighborhoods[name])
+          : ["", "Not loaded"]
+        : [
           total && total.count !== null ? number(total.count) : "",
           changeShade(total).text,
         ];
@@ -654,7 +748,11 @@ function Card({
         <div>
           {measure === "transit"
             ? transit && trips && <Trips transit={transit} trips={trips} />
-            : layer &&
+            : measure === "homes"
+              ? homes && (
+                  <AreaHomes data={homes} name={name} kind={kind} onKind={onKind} />
+                )
+              : layer &&
               total && (
                 <Figures
                   layer={layer}

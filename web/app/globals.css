@@ -615,6 +615,22 @@ figcaption {
   align-items: center;
 }
 
+.price-table :is(th, td) {
+  vertical-align: top;
+}
+
+.price-table + .choice {
+  margin-top: 0.75rem;
+}
+
+.price-table .meta {
+  display: block;
+}
+
+.prices.years li {
+  grid-template-columns: 2.5rem 1fr 5.5rem;
+}
+
 .years .now {
   font-weight: 600;
 }

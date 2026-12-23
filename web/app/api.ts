@@ -1,7 +1,7 @@
 /**
  * Shapes returned by the API. See api/address.py, api/building_permits.py,
- * api/street_conditions.py, api/fire_calls.py, api/changes.py and
- * api/neighborhoods.py.
+ * api/street_conditions.py, api/fire_calls.py, api/changes.py,
+ * api/neighborhoods.py and api/home_sales.py.
  */
 
 export type Address = { address: string; latitude: number; longitude: number };
@@ -163,6 +163,38 @@ export type FireCalls = {
   map: { period: Period; squares: CallSquare[] } | null;
 };
 
+export type Home = "house" | "townhouse" | "condo";
+
+export const HOMES: Record<Home, string> = {
+  house: "Houses",
+  townhouse: "Townhouses",
+  condo: "Condos",
+};
+
+/** A null median means too few homes sold to give one. */
+export type Sales = { sales: number; median_price: number | null };
+
+/** Past years are newest first. */
+export type Prices = Sales & { past: (Period & Sales)[] };
+
+export type HomePrices = Prices & { by_home: Record<Home, Prices> };
+
+/** Always the last full year, whatever period the page shows. */
+export type HomeSales = {
+  source: Source;
+  period: Period;
+  radius_miles: number;
+  nearby: HomePrices;
+  citywide: HomePrices;
+};
+
+export type NeighborhoodHomeSales = {
+  source: Source;
+  period: Period;
+  citywide: HomePrices;
+  neighborhoods: Record<string, HomePrices>;
+};
+
 export type LayerKey = "building_permits" | "service_requests" | "fire_calls";
 
 /** One layer over one period. Changes are shares: -0.5 means half as many. */
@@ -278,6 +310,7 @@ export type Reports = {
   streets: Loaded<StreetConditions>;
   fire: Loaded<FireCalls>;
   transit: Loaded<Transit>;
+  homes: Loaded<HomeSales>;
 };
 
 /** Every layer near a place. One that fails does not stop the others. */
@@ -298,14 +331,16 @@ export async function getReports(
       (data) => ({ data }),
       (reason: Error) => ({ error: reason.message }),
     );
-  const [permits, streets, fire, transit] = await Promise.all([
+  const [permits, streets, fire, transit, homes] = await Promise.all([
     load<BuildingPermits>("/v1/building-permits"),
     load<StreetConditions>("/v1/street-conditions"),
     load<FireCalls>("/v1/fire-calls"),
     // It ignores the period and radius: schedules have dates of their own.
     load<Transit>("/v1/transit"),
+    // It ignores the period too: a median needs a full year of sales.
+    load<HomeSales>("/v1/home-sales"),
   ]);
-  return { permits, streets, fire, transit };
+  return { permits, streets, fire, transit, homes };
 }
 
 /** What changed near a place, over every period at once. */
@@ -321,7 +356,11 @@ export function getChanges(place: Address, signal: AbortSignal) {
 }
 
 /** What a comparison shows for one place, over every period at once. */
-export type Figures = { changes: Loaded<Changes>; transit: Loaded<Transit> };
+export type Figures = {
+  changes: Loaded<Changes>;
+  transit: Loaded<Transit>;
+  homes: Loaded<HomeSales>;
+};
 
 export async function getFigures(
   place: Address,
@@ -331,14 +370,15 @@ export async function getFigures(
     latitude: String(place.latitude),
     longitude: String(place.longitude),
   });
-  const [changes, transit] = await Promise.all([
+  const [changes, transit, homes] = await Promise.all([
     getChanges(place, signal),
     fetchJson<Transit>(`/v1/transit?${query}`, { signal }).then(
       (data) => ({ data }),
       (reason: Error) => ({ error: reason.message }),
     ),
+    load<HomeSales>(`/v1/home-sales?${query}`, signal),
   ]);
-  return { changes, transit };
+  return { changes, transit, homes };
 }
 
 const load = <T>(url: string, signal: AbortSignal) =>
@@ -355,6 +395,9 @@ export const getNeighborhoodCounts = (days: number, signal: AbortSignal) =>
 
 export const getNeighborhoodTransit = (signal: AbortSignal) =>
   load<NeighborhoodTransit>("/v1/neighborhoods/transit", signal);
+
+export const getNeighborhoodHomes = (signal: AbortSignal) =>
+  load<NeighborhoodHomeSales>("/v1/neighborhoods/home-sales", signal);
 
 /** Street requests per block. The API limits how large a view it answers. */
 export function getStreetSquares(view: View, days: number, signal: AbortSignal) {

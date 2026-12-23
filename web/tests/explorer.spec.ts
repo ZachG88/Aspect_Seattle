@@ -338,7 +338,72 @@ const HOOD_TRANSIT = {
   },
 };
 
+/** `past` is a year earlier. Two years earlier too few homes sold. */
+const prices = (sales: number, median_price: number | null, past: number | null) => ({
+  sales,
+  median_price,
+  past: [
+    { first_day: "2024-11-20", last_day: "2025-11-19", sales: 30, median_price: past },
+    { first_day: "2023-11-21", last_day: "2024-11-19", sales: 4, median_price: null },
+  ],
+});
+
+const CITY_HOMES = {
+  ...prices(7000, 640_400, 655_000),
+  by_home: {
+    house: prices(3800, 910_000, 920_000),
+    townhouse: prices(1100, 610_000, 620_000),
+    condo: prices(2100, 330_000, 340_000),
+  },
+};
+
+const HOMES = {
+  source: {
+    ...REPORT.source,
+    name: "Real Property Sales",
+    url: "https://example.org/sales",
+  },
+  period: { first_day: "2025-11-20", last_day: "2026-11-19" },
+  radius_miles: 0.5,
+  nearby: {
+    ...prices(75, 700_499, 720_000),
+    by_home: {
+      house: prices(6, null, 1_000_000),
+      townhouse: prices(39, 800_000, 1_000_000),
+      condo: prices(30, 450_000, 475_000),
+    },
+  },
+  citywide: CITY_HOMES,
+};
+
+const HOOD_HOMES = {
+  source: HOMES.source,
+  period: HOMES.period,
+  citywide: CITY_HOMES,
+  neighborhoods: {
+    Ballard: { ...HOMES.nearby, ...prices(163, 540_000, 545_000) },
+    Broadway: {
+      ...prices(90, 1_300_000, 1_200_000),
+      by_home: {
+        house: prices(60, 1_500_000, 1_400_000),
+        townhouse: prices(0, null, null),
+        condo: prices(30, 400_000, 410_000),
+      },
+    },
+    "Madison Park": {
+      ...prices(9, null, null),
+      by_home: {
+        house: prices(9, null, null),
+        townhouse: prices(0, null, null),
+        condo: prices(0, null, null),
+      },
+    },
+  },
+};
+
 type Options = {
+  homes?: (route: Route) => Promise<void>;
+  hoodHomes?: (route: Route) => Promise<void>;
   outlines?: (route: Route) => Promise<void>;
   hoodCounts?: (route: Route) => Promise<void>;
   blocks?: (route: Route) => Promise<void>;
@@ -383,6 +448,14 @@ async function open(page: Page, options: Options = {}) {
   await page.route(
     "**/v1/neighborhoods/counts?*",
     options.hoodCounts ?? ((route) => route.fulfill({ json: HOOD_COUNTS })),
+  );
+  await page.route(
+    "**/v1/home-sales?*",
+    options.homes ?? ((route) => route.fulfill({ json: HOMES })),
+  );
+  await page.route(
+    "**/v1/neighborhoods/home-sales",
+    options.hoodHomes ?? ((route) => route.fulfill({ json: HOOD_HOMES })),
   );
   await page.route("**/v1/neighborhoods/transit", (route) =>
     route.fulfill({ json: HOOD_TRANSIT }),
@@ -903,6 +976,7 @@ test("puts living conditions before building permits", async ({ page }) => {
     "Street conditions",
     "Fire and medical activity",
     "Transit",
+    "Home prices",
     "Building permits",
   ]);
   await expect(page.locator("label", { has: page.getByRole("checkbox") })).toHaveText([
@@ -928,10 +1002,10 @@ test("loads its font from our own site", async ({ page }) => {
 test("shows no figures or map when every layer fails", async ({ page }) => {
   const down = (route: Route) =>
     route.fulfill({ status: 503, json: { detail: "Database unavailable" } });
-  await open(page, { permits: down, streetsRoute: down, fireRoute: down, transit: down });
+  await open(page, { permits: down, streetsRoute: down, fireRoute: down, transit: down, homes: down });
   await search(page);
   await expect(message(page)).toHaveText(
-    "Street conditions: Database unavailable Fire and medical activity: Database unavailable Transit: Database unavailable Building permits: Database unavailable",
+    "Street conditions: Database unavailable Fire and medical activity: Database unavailable Transit: Database unavailable Home prices: Database unavailable Building permits: Database unavailable",
   );
   await expect(card(page)).toHaveCount(0);
   await expect(mapOf(page)).toHaveCount(0);
@@ -1803,6 +1877,7 @@ test("compares addresses side by side, using only the API's figures", async ({ p
     "Fire Calls",
     "Building Permits",
     "Transit agency schedules",
+    "Real Property Sales",
   ]);
   await expect(comparison(page)).toContainText("Transit data provided by Agency B.");
 
@@ -2070,6 +2145,7 @@ test("opens a neighborhood from the list by keyboard, and closes it", async ({ p
     "Street conditions 100 25% more than usual",
     "Fire and medical activity 150 About the same as usual",
     "Transit 630 Trips a weekday near a typical address here",
+    "Home prices $540,000 Median of 163 homes sold in a year",
     "Building permits Not loaded",
   ]);
   const streets = topicCard(page, "Street conditions");
@@ -2374,6 +2450,7 @@ test("compares neighborhoods, using only the figures the map has", async ({ page
     "Customer Service Requests",
     "Fire Calls",
     "Transit agency schedules",
+    "Real Property Sales",
   ]);
   expect(urls.filter((url) => /v1\/(changes|address|transit)/.test(url))).toEqual([]);
 
@@ -2671,6 +2748,7 @@ test("keeps the map beside an address's figures, and jumps between them", async 
     "Streets",
     "Fire and medical",
     "Transit",
+    "Home prices",
     "Permits",
   ]);
   await jump.getByRole("button", { name: "Permits" }).click();
@@ -2815,4 +2893,148 @@ test("drops an old error when an offered place is added", async ({ page }) => {
   await expect(message(page)).toHaveText("Address not found");
   await comparison(page).getByRole("button", { name: "Ballard" }).click();
   await expect(message(page)).toHaveText("Ballard is in the comparison.");
+});
+
+const homeCard = (page: Page) =>
+  page.getByRole("region", { name: "Home prices", exact: true });
+
+test("shows the median home price with its comparisons, dates and source", async ({ page }) => {
+  await open(page);
+  await search(page);
+  const homes = homeCard(page);
+  // 700,499 to the nearest thousand.
+  await expect(homes).toContainText("$700,000 median price of homes sold within 0.5 miles");
+  await expect(homes).toContainText("75 homes sold, Nov 20, 2025 to Nov 19, 2026");
+  await expect(homes.getByRole("row")).toHaveText([
+    "Kind of homeNearbyCitywide",
+    "HousesToo few sales 6 sold. $1,000,000 a year earlier$910,000 3,800 sold. $920,000 a year earlier",
+    "Townhouses$800,000 39 sold. $1,000,000 a year earlier$610,000 1,100 sold. $620,000 a year earlier",
+    "Condos$450,000 30 sold. $475,000 a year earlier$330,000 2,100 sold. $340,000 a year earlier",
+    "All homes$700,000 75 sold. $720,000 a year earlier$640,000 7,000 sold. $655,000 a year earlier",
+  ]);
+  await expect(homes).toContainText("not what any home is worth");
+  await expect(homes).toContainText("Homes for sale now are not included");
+  await expect(homes).toContainText("Updated by the county Dec 21, 2026, 6:00 PM.");
+  await expect(homes.getByRole("link", { name: "Real Property Sales" })).toHaveAttribute(
+    "href",
+    "https://example.org/sales",
+  );
+});
+
+test("charts each year's median home price to scale, for the kind picked", async ({ page }) => {
+  await open(page);
+  await search(page);
+  const homes = homeCard(page);
+  const nearby = homes.getByRole("group", { name: "Nearby median price, by year" });
+  await expect(nearby.getByRole("listitem")).toHaveText([
+    "2026$700,000",
+    "2025$720,000",
+    "2024Too few",
+  ]);
+  await homes.getByLabel("Kind of home").selectOption("Townhouses");
+  await expect(nearby.getByRole("listitem")).toHaveText([
+    "2026$800,000",
+    "2025$1,000,000",
+    "2024Too few",
+  ]);
+  // The highest of either chart is 1,000,000, so 800,000 fills 80% of its track.
+  const width = async (row: Locator, part: string) =>
+    (await row.locator(part).boundingBox())!.width;
+  const now = nearby.getByRole("listitem").first();
+  expect((await width(now, ".bar")) / (await width(now, ".track"))).toBeCloseTo(0.8, 2);
+  await expect(nearby.locator(".bar")).toHaveCount(2);
+});
+
+test("says so when too few homes sold nearby", async ({ page }) => {
+  await open(page, {
+    homes: (route) =>
+      route.fulfill({
+        json: { ...HOMES, nearby: { ...HOMES.nearby, sales: 1, median_price: null } },
+      }),
+  });
+  await search(page);
+  await expect(homeCard(page)).toContainText(
+    "Too few homes sold within 0.5 miles to give a median price",
+  );
+  await expect(homeCard(page)).toContainText("1 home sold");
+});
+
+test("keeps the other cards when home prices fail", async ({ page }) => {
+  await open(page, {
+    homes: (route) =>
+      route.fulfill({
+        status: 503,
+        json: { detail: "Home sales have not been loaded yet" },
+      }),
+  });
+  await search(page);
+  await expect(message(page)).toContainText(
+    "Home prices: Home sales have not been loaded yet",
+  );
+  await expect(card(page)).toBeVisible();
+  await expect(homeCard(page)).toHaveCount(0);
+});
+
+test("maps the median price of each neighborhood, by kind of home", async ({ page }) => {
+  await open(page);
+  await tab(page, "Home prices").click();
+  await expect(panel(page)).toContainText(
+    "$640,000 median price of 7,000 homes sold citywide. A year earlier it was $655,000.",
+  );
+  await expect(panel(page)).toContainText("Nov 20, 2025 to Nov 19, 2026");
+  await expect(page.locator(".legend-box")).toContainText("Striped: under 10 sales.");
+  const areas = panel(page).locator(".areas").getByRole("button");
+  await expect(areas).toHaveText([
+    "Ballard $540,000 median",
+    "Broadway $1,300,000 median",
+    "Madison Park Too few sales",
+  ]);
+  await panel(page).getByLabel("Sort by").selectOption("Highest price");
+  await expect(areas.first()).toHaveText("Broadway $1,300,000 median");
+
+  await panel(page).getByLabel("Kind of home").selectOption("Condos");
+  await expect(page.locator(".legend-box")).toContainText(
+    "Home prices: condos, median of the last year",
+  );
+  await expect(areas).toHaveText([
+    "Ballard $450,000 median",
+    "Broadway $400,000 median",
+    "Madison Park Too few sales",
+  ]);
+  await expect(panel(page)).toContainText("$330,000 median price of 2,100 condos sold");
+
+  await areas.first().click();
+  const homes = topicCard(page, "Home prices");
+  await expect(homes.getByRole("row", { name: /^Townhouses/ })).toHaveText(
+    "Townhouses$800,000 39 sold. $1,000,000 a year earlier$610,000 1,100 sold. $620,000 a year earlier",
+  );
+  await expect(homes.getByRole("group", { name: "Condos median price" })).toBeVisible();
+});
+
+test("keeps the map's other layers when home prices are not loaded", async ({ page }) => {
+  await open(page, {
+    hoodHomes: (route) =>
+      route.fulfill({ status: 503, json: { detail: "Home sales have not been loaded yet" } }),
+  });
+  await expect(panel(page)).toContainText("180 street requests citywide");
+  await tab(page, "Home prices").click();
+  await expect(panel(page)).toContainText("Home sales have not been loaded yet");
+  await tab(page, "Streets").click();
+  await expect(panel(page)).toContainText("180 street requests citywide");
+});
+
+test("compares home prices for an address and a neighborhood", async ({ page }) => {
+  await open(page);
+  await compareAreas(page, "Broadway");
+  await search(page);
+  const homes = row(page, "Home prices");
+  await expect(homes.getByRole("listitem").nth(0)).toHaveText(
+    "ABroadway$1,300,000 median of 90 homes soldHouses: $1,500,000 (60 sold)Townhouses: too few sales (0 sold)Condos: $400,000 (30 sold)",
+  );
+  await expect(homes.getByRole("listitem").nth(1)).toContainText(
+    "$700,000 median of 75 homes soldHouses: too few sales (6 sold)",
+  );
+  await expect(homes).toContainText(
+    "Citywide, the median is $910,000 for houses, $610,000 for townhouses, $330,000 for condos.",
+  );
 });
