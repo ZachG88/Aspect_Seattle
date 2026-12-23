@@ -69,24 +69,26 @@ test("leads with what is unusual, what moved most, and the other periods it hold
   const requests = layer("service_requests", {
     30: RISE,
     // 29 against 20 is 45% more, and dumping's 18 against 10 is part of that rise.
-    90: { ...RISE, biggest_difference: { name: "dumping", count: 18, past_average: 10 } },
+    90: { ...RISE, biggest_difference: { name: "dumping", count: 18, past_average: 10, tied: false } },
     365: RISE,
   });
   expect(near(90, requests, layer("building_permits"))).toEqual([
-    "Street requests are unusually high for Seattle, 45% above their 2024–2025 average. Requests about dumping rose the most. Street requests are also unusually high over 30 days and 1 year. More requests can also mean more people reporting.",
+    "Street requests are unusually high for Seattle, 45% above their 2024–2025 average, with requests about dumping up the most. They are also unusually high over 30 days and 1 year. More requests can also mean more people reporting.",
     "Building permits are not unusual over 90 days.",
   ]);
 });
 
 test("does not name a kind that moved the other way, or that is a mix", () => {
-  const permits = (name: "demolition" | "other", count: number) =>
+  const permits = (name: "demolition" | "other", count: number, tied = false) =>
     near(90, layer("building_permits", {
-      90: { ...DROP, biggest_difference: { name, count, past_average: 6 } },
+      90: { ...DROP, biggest_difference: { name, count, past_average: 6, tied } },
     }));
-  const plain = "Building permits are unusually low for Seattle, 55% below their 2024–2025 average.";
-  expect(permits("demolition", 1)).toEqual([`${plain} Permits for demolition fell the most.`]);
-  expect(permits("demolition", 11)).toEqual([plain]);
-  expect(permits("other", 1)).toEqual([plain]);
+  const plain = "Building permits are unusually low for Seattle, 55% below their 2024–2025 average";
+  expect(permits("demolition", 1)).toEqual([`${plain}, with permits for demolition down the most.`]);
+  expect(permits("demolition", 11)).toEqual([`${plain}.`]);
+  expect(permits("other", 1)).toEqual([`${plain}.`]);
+  // Another kind fell just as far, so neither fell the most.
+  expect(permits("demolition", 1, true)).toEqual([`${plain}.`]);
 });
 
 test("says when a drop in calls may be a change in recording, in any period", () => {
@@ -98,7 +100,7 @@ test("says when a drop in calls may be a change in recording, in any period", ()
     "Over 1 year, fire and medical calls are unusually low. Part of the drop may be a change in how medical calls are recorded.",
   ]);
   expect(near(30, layer("fire_calls", { 30: RISE, 365: DROP }))).toEqual([
-    "Fire and medical calls are unusually high for Seattle, 45% above their 2024–2025 average. Over 1 year, they are unusually low. Part of the drop may be a change in how medical calls are recorded.",
+    "Fire and medical calls are unusually high for Seattle, 45% above their 2024–2025 average. Over 1 year, they are unusually low. More calls can also mean more people in the area. Part of the drop may be a change in how medical calls are recorded.",
   ]);
 });
 
@@ -204,7 +206,7 @@ test("gives nothing away about hidden fire and medical totals", () => {
       }),
     ),
   ).toEqual([
-    "Fire and medical calls are 50% above their 2024–2025 average. Across Seattle, they are 10% above it.",
+    "Fire and medical calls are 50% above their 2024–2025 average. Across Seattle, they are 10% above it. More calls can also mean more people in the area.",
   ]);
   // The same when only one past year of a group is hidden.
   expect(
@@ -235,5 +237,14 @@ test("says when a neighborhood has too few to judge, no past, or no leading kind
       }),
     ),
   ).toEqual(["Building permits are 50% above their 2024–2025 average."]);
+  // Up 9.6 each: 30 against 102 / 5, and 10 against 2 / 5.
+  expect(
+    about(
+      counts("building_permits", null, area(40, [21, 21, 21, 21, 20], 20.8, 0.9231), {
+        new_building: area(30, [21, 21, 20, 20, 20], 20.4, 0.4706),
+        demolition: area(10, [0, 0, 1, 1, 0], 0.4, null),
+      }, 5),
+    ),
+  ).toEqual(["Building permits are 92% above their 2021–2025 average."]);
   expect(about()).toEqual([]);
 });

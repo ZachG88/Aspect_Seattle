@@ -37,8 +37,10 @@ function kindName(layer: LayerKey, kind: string): string | undefined {
 function caution(layer: LayerKey, rose: boolean) {
   if (layer === "service_requests" && rose)
     return "More requests can also mean more people reporting.";
-  if (layer === "fire_calls" && !rose)
-    return "Part of the drop may be a change in how medical calls are recorded.";
+  if (layer === "fire_calls")
+    return rose
+      ? "More calls can also mean more people in the area."
+      : "Part of the drop may be a change in how medical calls are recorded.";
   return "";
 }
 
@@ -55,6 +57,8 @@ function names(layers: LayerKey[]) {
   );
   return text[0].toUpperCase() + text.slice(1);
 }
+
+const lower = (text: string) => text[0].toLowerCase() + text.slice(1);
 
 const sentences = (...parts: string[]) => parts.filter(Boolean).join(" ");
 
@@ -89,18 +93,20 @@ export function summarizeAddress(
       const share = Math.round(Math.abs(now.change!) * 100);
       const than = baseline(now.period, now.past.length);
       const biggest = now.biggest_difference;
+      const kind =
+        biggest && !biggest.tied && biggest.count > biggest.past_average === rose
+          ? kindName(key, biggest.name)
+          : undefined;
       const same = over(now.verdict);
       const other = over(rose ? "unusual_drop" : "unusual_rise");
       paragraphs.push(
         sentences(
-          `${title} are ${level(now.verdict)} for Seattle${share ? `, ${number(share)}% ${rose ? "above" : "below"} their ${than}` : ""}.`,
-          biggest && biggest.count > biggest.past_average === rose
-            ? mostly(kindName(key, biggest.name), rose)
-            : "",
-          same && `${title} are also ${level(now.verdict)} over ${same}.`,
+          `${title} are ${level(now.verdict)} for Seattle${share ? `, ${number(share)}% ${rose ? "above" : "below"} their ${than}` : ""}${kind ? `, with ${lower(kind)} ${rose ? "up" : "down"} the most` : ""}.`,
+          same && `They are also ${level(now.verdict)} over ${same}.`,
           other &&
             `Over ${other}, they are ${level(rose ? "unusual_drop" : "unusual_rise")}.`,
-          caution(key, rose) || (other && caution(key, !rose)),
+          caution(key, rose),
+          other && caution(key, !rose),
         ),
       );
       continue;
@@ -143,9 +149,10 @@ function leadingKind(layer: LayerKey, kinds: Record<string, AreaFigures>, rose: 
   const all = Object.entries(kinds);
   if (all.some(([, one]) => isHidden(one) || one.past_average === null)) return undefined;
   const moves = all
-    .map(([kind, { count, past_average }]) => ({
+    .map(([kind, { count, past }]) => ({
       kind,
-      by: (count! - past_average!) * (rose ? 1 : -1),
+      // In whole records over all the past years, so rounding cannot hide a tie.
+      by: past.reduce<number>((left, year) => left + count! - year!, 0) * (rose ? 1 : -1),
     }))
     .sort((a, b) => b.by - a.by);
   if (!moves.length || moves[0].by <= 0 || moves[0].by === moves[1]?.by) return undefined;

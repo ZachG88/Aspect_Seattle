@@ -350,9 +350,9 @@ A few sentences at the top of "What changed" near an address, and at the top of 
 
 - **Near an address:** each layer with an unusual count comes first, by [the rule above](#what-counts-as-unusual), with its change from the past average. The rest are "not unusual", "too few to judge", or cannot be compared. It also names the other periods in which a layer is unusual.
 - **In a neighborhood:** a layer at least 10% above or more than 10% below its past average gets its own sentences, with the change for the whole city beside it. Those are the same limits as the map's colors. The word "unusual" is never used, because that rule is set for addresses only.
-- **What "rose the most" means:** the topic, permit kind or call group furthest from its own past average, in number of records, in the same direction as the total. None is named when two tie in a neighborhood, or when it is a mixed group such as "Other".
+- **What "rose the most" means:** the topic, permit kind or call group furthest from its own past average, in number of records, in the same direction as the total. None is named when two moved equally far, or when it is a mixed group such as "Other".
 - **Hidden fire and medical totals:** if a neighborhood's total is hidden, this year or in a past year, the summary leaves the layer out and says that some totals are hidden, not that they are small. If any call group is hidden, it does not say which rose or fell the most.
-- **Cautions:** a rise in street requests comes with a note that more people may be reporting. A drop in fire and medical calls comes with a note that part of it may be a [change in recording](#real-time-fire-911-calls).
+- **Cautions:** a rise in street requests comes with a note that more people may be reporting. A rise in fire and medical calls comes with a note that more people may be in the area, and a drop with a note that part of it may be a [change in recording](#real-time-fire-911-calls).
 
 ## Neighborhoods
 
