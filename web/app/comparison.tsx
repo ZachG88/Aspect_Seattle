@@ -229,7 +229,11 @@ export default function Comparison({
           </span>
         ))}
         {areaPlaces && `The middle neighborhood has ${number(areaPlaces.middle)}. `}
-        Counts include places closed for the season or for a while.{" "}
+        {nearPlaces.length > 0 ? "Counts and distances" : "Counts"} include places
+        closed for the season or for a while. Each place is one point, even a
+        large park or a trail
+        {nearPlaces.length > 0 && ", so its nearest edge may be closer than shown"}
+        .{" "}
         {PLACES_CAVEAT} There is no past to compare with.
       </Row>
       <NotLoaded kinds={unique(lists.flatMap((data) => data.not_loaded))} />

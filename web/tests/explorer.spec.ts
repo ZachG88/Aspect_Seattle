@@ -3433,6 +3433,9 @@ test("compares places to visit for an address and neighborhoods", async ({ page 
   ]);
   await expect(places).toContainText("The middle Seattle address has 1 within 0.5 miles.");
   await expect(places).toContainText("The middle neighborhood has 1.");
+  await expect(places).toContainText(
+    "Counts and distances include places closed for the season or for a while. Each place is one point, even a large park or a trail, so its nearest edge may be closer than shown.",
+  );
   // An address and a neighborhood use the same lists, so each is credited once.
   await expect(comparison(page).getByRole("link", { name: "Viewpoints" })).toHaveCount(1);
 });
