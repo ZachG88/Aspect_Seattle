@@ -129,7 +129,7 @@ ID `kzjm-xkqj` · [dataset](https://data.seattle.gov/d/kzjm-xkqj) · [metadata](
 
 - The number of calls recorded drops by about two thirds on a few days, such as 2020-06-21 and 2024-09-19 (92 calls each). *Inference:* some calls are missing on those days.
 
-**What we store:** each call's number, time, point and broad group, from January 1 six years back through the last finished day. We never ask for `address` or `report_location`, and we drop the exact type after grouping. The site shows exact totals within half a mile, never a single call, its address or its point.
+**What we store:** each call's number, time, point and broad group, from January 1 six years back through the last finished day. We never ask for `address` or `report_location`, and we drop the exact type after grouping. The site shows exact totals within half a mile, never a single call, its address or its point. The API accepts no smaller distance and no period under 30 days.
 
 - **Medical:** types that name aid, medics, patients, a nurse line or an ambulance company ("AMR"), plus poison control, the crisis center and "Triaged Incident" (*inference*).
 - **Fires and fire alarms:** types that name a fire, burning or a fire alarm, including false alarms.
@@ -236,7 +236,7 @@ Checked 2026-12-23. Search runs on our own server, so a typed address is never s
 
 **Map background:** [OpenFreeMap](https://openfreemap.org/tos/), free with no key. It comes "as-is" and may stop without notice. A visitor's browser contacts it directly, so OpenFreeMap can see their IP address and which part of the map they view, but not the address they typed. If it fails, the site still shows the card and the list. The map credits OpenFreeMap, OpenMapTiles and OpenStreetMap.
 
-**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits` and `/v1/street-conditions` take coordinates in their URLs. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
+**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits`, `/v1/street-conditions` and `/v1/fire-calls` take coordinates in their URLs. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
 
 ## How this was checked
 
