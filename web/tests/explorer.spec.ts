@@ -586,12 +586,43 @@ const HOOD_HOMES = {
   },
 };
 
+const RENTS = {
+  source: { ...REPORT.source, name: "Apartment Rents" },
+  tract: {
+    name: "Census Tract 1.01",
+    years: [
+      {
+        year: 2025,
+        figures: {
+          rent: 1500,
+          rent_per_square_foot: 2.5,
+          vacancy: 0.074,
+          apartments: 1200,
+          buildings: 14,
+        },
+      },
+      { year: 2024, figures: null },
+    ],
+  },
+  citywide: [
+    {
+      year: 2025,
+      figures: { rent: 2000, rent_per_square_foot: 3, vacancy: 0.06, tracts: 160 },
+    },
+    {
+      year: 2024,
+      figures: { rent: 1900, rent_per_square_foot: 2.9, vacancy: 0, tracts: 159 },
+    },
+  ],
+};
+
 type Options = {
   hoodAttractions?: (route: Route) => Promise<void>;
   parks?: (route: Route) => Promise<void>;
   hoodParks?: (route: Route) => Promise<void>;
   attractions?: (route: Route) => Promise<void>;
   homes?: (route: Route) => Promise<void>;
+  rents?: (route: Route) => Promise<void>;
   hoodHomes?: (route: Route) => Promise<void>;
   outlines?: (route: Route) => Promise<void>;
   hoodCounts?: (route: Route) => Promise<void>;
@@ -659,6 +690,10 @@ async function open(page: Page, options: Options = {}) {
   await page.route(
     "**/v1/home-sales?*",
     options.homes ?? ((route) => route.fulfill({ json: HOMES })),
+  );
+  await page.route(
+    "**/v1/rents?*",
+    options.rents ?? ((route) => route.fulfill({ json: RENTS })),
   );
   await page.route(
     "**/v1/neighborhoods/home-sales",
@@ -1150,6 +1185,7 @@ test("shows the fire card alone, without a map, when the others fail", async ({
     parks: down,
     attractions: down,
     homes: down,
+    rents: down,
     fire: {
       nearby: { ...FIRE.nearby, calls: 1 },
       citywide_without_location: 0,
@@ -1197,6 +1233,7 @@ test("puts living conditions before building permits", async ({ page }) => {
     "Parks",
     "Places to visit",
     "Home prices",
+    "Apartment rents",
     "Building permits",
   ]);
   await expect(page.locator("label", { has: page.getByRole("checkbox") })).toHaveText([
@@ -1234,10 +1271,11 @@ test("shows no figures or map when every layer fails", async ({ page }) => {
     parks: down,
     attractions: down,
     homes: down,
+    rents: down,
   });
   await search(page);
   await expect(message(page)).toHaveText(
-    "Street conditions: Database unavailable Fire and medical activity: Database unavailable Transit: Database unavailable Parks: Database unavailable Places to visit: Database unavailable Home prices: Database unavailable Building permits: Database unavailable",
+    "Street conditions: Database unavailable Fire and medical activity: Database unavailable Transit: Database unavailable Parks: Database unavailable Places to visit: Database unavailable Home prices: Database unavailable Apartment rents: Database unavailable Building permits: Database unavailable",
   );
   await expect(card(page)).toHaveCount(0);
   await expect(mapOf(page)).toHaveCount(0);
@@ -2294,6 +2332,7 @@ test("offers the fire and medical map when the other layers fail", async ({ page
     parks: down,
     attractions: down,
     homes: down,
+    rents: down,
     fire: { map: CALL_MAP },
   });
   await search(page);
@@ -3463,6 +3502,7 @@ test("keeps the map beside an address's figures, and jumps between them", async 
     "Parks",
     "Places to visit",
     "Home prices",
+    "Apartment rents",
     "Permits",
   ]);
   await jump.getByRole("button", { name: "Permits" }).click();
@@ -3521,6 +3561,7 @@ test("uses the whole page when an address has no figures", async ({ page }) => {
     parks: fail,
     attractions: fail,
     homes: fail,
+    rents: fail,
     changes: fail,
   });
   await search(page);
@@ -4081,4 +4122,51 @@ test("compares home prices for an address and a neighborhood", async ({ page }) 
   await expect(homes).toContainText(
     "Citywide, the median is $910,000 for houses, $610,000 for townhouses, $330,000 for condos.",
   );
+});
+
+const rentCard = (page: Page) =>
+  page.getByRole("region", { name: "Apartment rents", exact: true });
+
+test("shows the tract's apartment rent beside the middle tract, by year", async ({ page }) => {
+  await open(page);
+  await search(page);
+  const rents = rentCard(page);
+  await expect(rents.locator(".headline")).toHaveText(
+    "$1,500 typical monthly rent for an apartment in Census Tract 1.01, the area around this address, in 2025",
+  );
+  await expect(rents).toContainText("From 14 buildings with 1,200 apartments");
+  await expect(rents.getByRole("row")).toHaveText([
+    "MeasureThis tractMiddle Seattle tract",
+    "Typical monthly rent$1,500$2,000",
+    "Rent per square foot$2.50$3.00",
+    "Apartments that are empty7.4%6%",
+  ]);
+  const here = rents.getByRole("group", { name: "This tract, rent by year" });
+  await expect(here.getByRole("listitem")).toHaveText(["2025$1,500", "2024No data"]);
+  // The highest of either chart is 2,000, so 1,500 fills 75% of its track.
+  const width = async (part: string) =>
+    (await here.getByRole("listitem").first().locator(part).boundingBox())!.width;
+  expect((await width(".bar")) / (await width(".track"))).toBeCloseTo(0.75, 2);
+  await expect(here.locator(".bar")).toHaveCount(1);
+  await expect(rents).toContainText("Not adjusted for inflation");
+  await expect(rents).toContainText("both a median and an average");
+  await expect(rents).toContainText("homes with rents limited by income");
+  await expect(rents.getByRole("link", { name: "Apartment Rents" })).toBeVisible();
+});
+
+test("says when the city gives no rent around an address", async ({ page }) => {
+  const [first] = RENTS.tract.years;
+  for (const tract of [null, { ...RENTS.tract, years: [{ ...first, figures: null }] }]) {
+    await open(page, {
+      rents: (route) =>
+        route.fulfill({ json: { ...RENTS, tract, citywide: RENTS.citywide.slice(0, 1) } }),
+    });
+    await search(page);
+    await expect(rentCard(page).locator(".headline")).toHaveText(
+      "The city gives no apartment rent for the area around this address in 2025",
+    );
+    await expect(rentCard(page).getByRole("row").nth(1)).toHaveText(
+      "Typical monthly rentNo data$2,000",
+    );
+  }
 });

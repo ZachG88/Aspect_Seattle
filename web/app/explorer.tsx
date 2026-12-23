@@ -22,6 +22,7 @@ import { findNeighborhoods, neighborhoodAt, slug } from "./city-figures";
 import Comparison, { MAX_PLACES, PlaceList } from "./comparison";
 import FireCard from "./fire-card";
 import { HomeCard } from "./homes";
+import RentsCard from "./rents-card";
 import { CompareIcon, MapIcon, Mark, PinIcon } from "./icons";
 import type { Shown } from "./layer-map";
 import { linesNear } from "./map-extras";
@@ -318,6 +319,7 @@ export default function Explorer() {
   const parks = reports && "data" in reports.parks ? reports.parks.data : null;
   const attractions =
     reports && "data" in reports.attractions ? reports.attractions.data : null;
+  const rents = reports && "data" in reports.rents ? reports.rents.data : null;
   const homes = reports && "data" in reports.homes ? reports.homes.data : null;
 
   const choosing = areas.length > 0 || (matches.length > 1 && !matches.includes(place!));
@@ -337,7 +339,7 @@ export default function Explorer() {
         : "";
   else if (current && reports)
     status = [
-      (permits || streets || fire || transit || parks || attractions || homes) && `Showing results near ${current.address}.`,
+      (permits || streets || fire || transit || parks || attractions || homes || rents) && `Showing results near ${current.address}.`,
       "error" in reports.streets && `Street conditions: ${reports.streets.error}`,
       "error" in reports.fire && `Fire and medical activity: ${reports.fire.error}`,
       "error" in reports.transit && `Transit: ${reports.transit.error}`,
@@ -345,6 +347,7 @@ export default function Explorer() {
       "error" in reports.attractions &&
         `Places to visit: ${reports.attractions.error}`,
       "error" in reports.homes && `Home prices: ${reports.homes.error}`,
+      "error" in reports.rents && `Apartment rents: ${reports.rents.error}`,
       "error" in reports.permits && `Building permits: ${reports.permits.error}`,
       changes && "error" in changes && `What changed: ${changes.error}`,
     ]
@@ -505,6 +508,7 @@ export default function Explorer() {
     parks && ["parks-title", "Parks"],
     attractions && ["attractions-title", "Places to visit"],
     homes && ["homes-title", "Home prices"],
+    rents && ["rents-title", "Apartment rents"],
     permits && ["change-title", "Permits"],
   ].filter((one) => Array.isArray(one));
 
@@ -740,6 +744,7 @@ export default function Explorer() {
             {current && parks && <ParksCard data={parks} />}
             {current && attractions && <AttractionsCard data={attractions} />}
             {current && homes && <HomeCard data={homes} />}
+            {current && rents && <RentsCard data={rents} />}
             {current && permits && <ChangeCard data={permits} radiusMiles={RADIUS_MILES} />}
             <footer>
               {stations && <SourceNote source={stations.source} />}

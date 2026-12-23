@@ -12,6 +12,7 @@ This records what each version 1 source contains and allows. "Last 12 months" me
 | [Customer Service Requests](#customer-service-requests) | 16, confirmed | Street address and point | Daily | Allowed (public domain) | Same |
 | [Real Time Fire 911 Calls](#real-time-fire-911-calls) | 7, confirmed | Street address or intersection, and point | Every 5 minutes | Allowed (public domain) | Same |
 | [Home sales](#home-sales) | 24, confirmed | Joined by parcel number | Weekly, it seems | **Needs King County's permission** | Asked, no answer yet |
+| [Apartment rents and vacancy](#apartment-rents-and-vacancy) (2 lists) | Used ones confirmed 2026-12-23 | Census tract | Yearly, it seems | Allowed (public domain) | Not required; the city names CoStar Group as its source |
 | [Neighborhood outlines](#neighborhoods) | 3 used, confirmed | Outlines | Rarely | Allowed (public domain) | Not required; the city calls them unofficial |
 | [Fire stations](#fire-stations) | 2 used, confirmed | Points | Rarely; last edited in November 2023 | **Gap:** no license stated | None stated |
 | [Parks](#parks) (5 lists) | Used ones confirmed 2026-12-23 | Outlines and points | Edited December 2026; the city says weekly for some | **Gap:** no license stated | None stated; credit Seattle Parks and Recreation |
@@ -282,6 +283,31 @@ Checked 2026-12-23. This is a phase 2 layer. It gives the median price of homes 
 - **Homes replaced since they sold are missing or misfiled,** because the city's map has only today's parcels. An old house whose lot now holds townhouses may be absent, or count as a townhouse. In parts of the county's numbering that lie in Seattle, about 1 to 3% of past house sales have no parcel on the map.
 - **Homes for sale** are not here. The file has only finished sales.
 
+## Apartment rents and vacancy
+
+Checked 2026-12-23. This is a phase 2 layer. It gives the rent and vacancy of apartments in the census tract around an address.
+
+- **Source:** two lists from the City of Seattle's Office of Planning and Community Development, [Apartment Market Rent Prices by Census Tract](https://data-seattlecitygis.opendata.arcgis.com/datasets/d4e6fde8b2684a4cb9d9fda25014a76c) and [Apartment Market Vacancy by Census Tract](https://data-seattlecitygis.opendata.arcgis.com/datasets/51f542fa322a49289ec193750f0c22d6). Both are made from CoStar Group's list of apartment buildings. The license of each is public domain ([PDDL](https://opendatacommons.org/licenses/pddl/1-0/)).
+- **Columns used:** `GEOID`, `TRACT_NAME`, `YEAR`, `PRICE_NOM` (rent per apartment), `PRICE_SQFT` (rent per square foot), `VACANCY_RATE`, `UNIT_COUNT` and `PROPERTIES`.
+- **Coverage:** 180 census tracts in every year from 2001 to 2025, on the same outlines throughout. Of 20,000 random Seattle addresses, 20 are in no tract.
+- **Which apartments:** buildings with 5 or more, at market rent or with some income-restricted homes. The city leaves out student, senior, corporate and military housing. Rented houses, condos and smaller buildings are not here.
+- **No figures:** the city writes zeros for rent, vacancy, apartments and buildings together. In 2025 that is 20 tracts, holding about 11% of addresses. We return null, never zero. No tract with figures has fewer than 2 buildings.
+
+**The measures** (the code is in `api/rents.py`)
+
+- **Rent:** the tract's figure as the city gives it, for the latest year and five before. It is not adjusted for inflation. **Vacancy:** the share of apartments that are empty.
+- **Comparison:** the middle value among the tracts with figures in the same year. Each measure has its own middle. With an even number of tracts, it is the lower of the two in the middle. It is not the citywide median rent, which cannot be worked out from tract figures.
+- **No distance:** a tract is one figure, so it cannot be measured within half a mile. An address near a tract's edge can be close to a different figure.
+
+**Limits**
+
+- **Median or average is unclear.** The column names say "median", and the list's description says "average". **Gap:** ask the city which it is. The card says so too.
+- **The vacancy list's labels name a larger area.** Its column is called "Community Reporting Area Vacancy Rate". But tracts in the same reporting area have different rates, and each rate times the tract's apartments gives a whole number of homes, so the figures are by tract. *Inference.* Ask the city to confirm.
+- **The time of year is not stated.** The lists say only the year. The 2025 figures were last edited on 2026-02-04.
+- **Advertised or paid is unclear.** The column name says "contract rent", which usually means the rent in the lease. The lists do not say how it is collected.
+- **New buildings raise vacancy** while they fill up, and change the mix of rents, so a jump in one tract may be one building. In 2025 the highest vacancy is 33%, in a tract with 416 apartments. *Inference.*
+- **Neighborhoods have no figure yet.** Tract lines and neighborhood lines differ, and medians cannot be combined.
+
 ## What counts as unusual
 
 Zach approved this rule on 2026-12-22 (Pacific). It covers permits, street requests, and fire and medical calls, for the last 30, 60, 90 and 365 days. Transit has no past data. The code is in `api/changes.py` and `ingest/change_ranges.py`.
@@ -436,8 +462,7 @@ Checked 2026-12-23. Search runs on our own server, so a typed address is never s
 
 **Map background:** [OpenFreeMap](https://openfreemap.org/tos/), free with no key. It comes "as-is" and may stop without notice. A visitor's browser contacts it directly, so OpenFreeMap can see their IP address and which part of the map they view, but not the address they typed. If it fails, the site still shows the card and the list. The map credits OpenFreeMap, OpenMapTiles and OpenStreetMap.
 
-**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits`, `/v1/street-conditions`, `/v1/fire-calls`, `/v1/transit`, `/v1/changes` and `/v1/parks` take coordinates in their URLs. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
-**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits`, `/v1/street-conditions`, `/v1/fire-calls`, `/v1/transit`, `/v1/changes` and `/v1/attractions` take coordinates in their URLs. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
+**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits`, `/v1/street-conditions`, `/v1/fire-calls`, `/v1/transit`, `/v1/changes`, `/v1/parks`, `/v1/attractions`, `/v1/home-sales` and `/v1/rents` take coordinates in their URLs. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
 
 ## How this was checked
 
