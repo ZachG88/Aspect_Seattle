@@ -1,4 +1,4 @@
-import { expect, type Page, type Route, test } from "@playwright/test";
+import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
 
 /** Made-up API replies. Every number on the page must come from these. */
 const PINE = {
@@ -249,7 +249,100 @@ const CHANGES = {
   not_loaded: [] as string[],
 };
 
+const box = (west: number, south: number, east: number, north: number) => ({
+  type: "MultiPolygon",
+  coordinates: [
+    [[[west, south], [east, south], [east, north], [west, north], [west, south]]],
+  ],
+});
+
+/** Made-up areas in a row from west to east, each 0.05 degrees wide. */
+const HOODS = {
+  source: { ...REPORT.source, name: "Neighborhood lines" },
+  neighborhoods: [
+    { name: "Ballard", district: "Ballard", other_names: ["Adams"], west: -122.4 },
+    { name: "Broadway", district: "Capitol Hill", other_names: [], west: -122.35 },
+    { name: "Madison Park", district: "Capitol Hill", other_names: [], west: -122.3 },
+  ].map(({ west, ...area }) => ({
+    ...area,
+    square_miles: 1.25,
+    label: { latitude: 47.6, longitude: west + 0.025 },
+    outline: box(west, 47.55, west + 0.05, 47.65),
+  })),
+};
+
+const area = (count: number | null, past: (number | null)[], past_average: number | null, change: number | null) =>
+  ({ count, past, past_average, change });
+const HIDDEN = area(null, [null, null], null, null);
+
+const hoodLayer = (key: string, name: string, citywide: object, neighborhoods: object) => ({
+  key,
+  source: { ...REPORT.source, name },
+  period: { first_day: "2026-09-23", last_day: "2026-12-21" },
+  past_periods: [
+    { first_day: "2025-09-23", last_day: "2025-12-21" },
+    { first_day: "2024-09-23", last_day: "2024-12-21" },
+  ],
+  citywide,
+  neighborhoods,
+});
+
+const HOOD_COUNTS = {
+  layers: [
+    hoodLayer(
+      "service_requests",
+      "Customer Service Requests",
+      { ...area(180, [160, 140], 150, 0.2), by_kind: { graffiti: area(60, [80, 80], 80, -0.25) } },
+      {
+        Ballard: {
+          ...area(100, [80, 80], 80, 0.25),
+          per_square_mile: 80,
+          by_kind: { graffiti: area(30, [50, 50], 50, -0.4), dumping: area(70, [30, 30], 30, 1.3333) },
+        },
+        Broadway: {
+          ...area(75, [76, 56], 66, -0.3485),
+          per_square_mile: 60,
+          by_kind: { graffiti: area(30, [28, 28], 28, 0.0714), dumping: area(45, [48, 28], 38, 0.1842) },
+        },
+        "Madison Park": {
+          ...area(5, [4, 4], 4, null),
+          per_square_mile: 4,
+          by_kind: { graffiti: area(0, [2, 2], 2, null), dumping: area(5, [2, 2], 2, null) },
+        },
+      },
+    ),
+    hoodLayer(
+      "fire_calls",
+      "Fire Calls",
+      { ...area(300, [300, 300], 300, 0), by_kind: { medical: area(200, [200, 200], 200, 0) } },
+      {
+        Ballard: { ...area(150, [150, 150], 150, 0), per_square_mile: 120, by_kind: { medical: area(100, [100, 100], 100, 0), fire: HIDDEN } },
+        Broadway: { ...area(140, [140, 140], 140, 0), per_square_mile: 112, by_kind: { medical: area(100, [100, 100], 100, 0), fire: HIDDEN } },
+        "Madison Park": { ...area(null, [null, 24], null, null), per_square_mile: null, by_kind: { medical: HIDDEN, fire: HIDDEN } },
+      },
+    ),
+  ],
+  not_loaded: ["building_permits"],
+};
+
+const HOOD_TRANSIT = {
+  source: TRANSIT.source,
+  schedule: TRANSIT.schedule,
+  schedule_ended: false,
+  typical_days: TRANSIT.typical_days,
+  citywide: { weekday: 537, weekday_evening: 129, weekend: 420.5, frequent_routes: 2, addresses: 2000 },
+  neighborhoods: {
+    Ballard: { weekday: 630, weekday_evening: 160, weekend: 444, frequent_routes: 3, addresses: 15 },
+    Broadway: { weekday: 1638, weekday_evening: 387, weekend: 1342.5, frequent_routes: 7, addresses: 15 },
+    "Madison Park": { weekday: 90, weekday_evening: 10, weekend: 50, frequent_routes: 0, addresses: 15 },
+  },
+};
+
 type Options = {
+  outlines?: (route: Route) => Promise<void>;
+  hoodCounts?: (route: Route) => Promise<void>;
+  blocks?: (route: Route) => Promise<void>;
+  path?: string;
   changes?: (route: Route) => Promise<void>;
   transit?: (route: Route) => Promise<void>;
   address?: (route: Route) => Promise<void>;
@@ -283,6 +376,25 @@ async function open(page: Page, options: Options = {}) {
     "**/v1/transit?*",
     options.transit ?? ((route) => route.fulfill({ json: TRANSIT })),
   );
+  await page.route(
+    "**/v1/neighborhoods",
+    options.outlines ?? ((route) => route.fulfill({ json: HOODS })),
+  );
+  await page.route(
+    "**/v1/neighborhoods/counts?*",
+    options.hoodCounts ?? ((route) => route.fulfill({ json: HOOD_COUNTS })),
+  );
+  await page.route("**/v1/neighborhoods/transit", (route) =>
+    route.fulfill({ json: HOOD_TRANSIT }),
+  );
+  await page.route(
+    "**/v1/street-squares?*",
+    options.blocks ??
+      ((route) =>
+        route.fulfill({
+          json: { source: STREETS.source, period: STREETS.period, squares: [] },
+        })),
+  );
   await page.route("**/v1/building-permits?*", (route) => {
     const query = new URL(route.request().url()).searchParams;
     asked.push(Object.fromEntries(query));
@@ -301,7 +413,7 @@ async function open(page: Page, options: Options = {}) {
     options.fireRoute ??
       ((route) => route.fulfill({ json: { ...FIRE, ...options.fire } })),
   );
-  await page.goto("/");
+  await page.goto(options.path ?? "/");
   return asked;
 }
 
@@ -1891,4 +2003,307 @@ test("moves the keyboard to the search box when the last address goes", async ({
   await page.getByRole("button", { name: "Remove 1 PINE ST" }).click();
   await expect(comparison(page)).toHaveCount(0);
   await expect(page.getByLabel("Seattle address")).toBeFocused();
+});
+
+const panel = (page: Page) => page.getByRole("complementary", { name: "Figures" });
+const cityMap = (page: Page) =>
+  page.getByRole("region", { name: /^Map of Seattle neighborhoods/ });
+const tab = (page: Page, name: string) =>
+  page.getByRole("group", { name: "Show on the map" }).getByRole("button", { name });
+const topicCard = (page: Page, name: string) =>
+  panel(page).getByRole("region", { name, exact: true });
+
+test("starts from the whole city, with no address needed", async ({ page }) => {
+  const asked = await open(page);
+  await expect(cityMap(page)).toBeVisible();
+  await expect(panel(page)).toContainText(
+    "180 street requests citywide. Usually about 150 (20% more).",
+  );
+  await expect(panel(page)).toContainText("Sep 23, 2026 to Dec 21, 2026");
+  // Ballard is up 25%, Broadway down 35%, and Madison Park usually has only 4.
+  await expect(panel(page)).toContainText(
+    "Of 3 neighborhoods, 1 is at least 10% above the usual and 1 is more than 10% below. 1 has too few to judge.",
+  );
+  await expect(panel(page).locator(".areas").getByRole("button")).toHaveText([
+    "Ballard 25% more than usual",
+    "Broadway 35% fewer than usual",
+    "Madison Park Too few to judge",
+  ]);
+  await expect(panel(page).locator(".dots circle")).toHaveCount(2);
+
+  await panel(page).getByLabel("Topic").selectOption("Graffiti");
+  await expect(panel(page)).toContainText("60 street requests citywide");
+  await expect(panel(page).locator(".areas").getByRole("button")).toHaveText([
+    "Ballard 40% fewer than usual",
+    "Broadway 7% more than usual",
+    "Madison Park Too few to judge",
+  ]);
+
+  await tab(page, "Transit").click();
+  await expect(panel(page).locator(".areas").getByRole("button").nth(1)).toHaveText(
+    "Broadway 1,638 trips a weekday",
+  );
+  await expect(panel(page)).toContainText(
+    "Counted on Dec 28, 2026, a typical weekday in schedules for",
+  );
+  await tab(page, "Permits").click();
+  await expect(panel(page)).toContainText("Building permits: not loaded yet");
+  expect(asked).toEqual([]);
+});
+
+test("opens a neighborhood from the list by keyboard, and closes it", async ({ page }) => {
+  await open(page);
+  await panel(page).getByRole("button", { name: /^Ballard/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#ballard$/);
+  await expect(panel(page).getByRole("heading", { name: "Ballard" })).toBeFocused();
+  await expect(panel(page)).toContainText("Part of the Ballard area. 1.3 square miles.");
+  await expect(panel(page).getByRole("heading", { level: 3 })).toHaveText([
+    "Street conditions 100 25% more than usual",
+    "Fire and medical activity 150 About the same as usual",
+    "Transit 630 Trips a weekday near a typical address here",
+    "Building permits Not loaded",
+  ]);
+  const streets = topicCard(page, "Street conditions");
+  await expect(streets).toContainText("Usually about 80. 80 per square mile.");
+  await expect(streets.getByRole("group").getByRole("listitem")).toHaveText([
+    "2026100",
+    "202580",
+    "202480",
+  ]);
+  await streets.getByRole("button", { name: /^Graffiti/ }).click();
+  await expect(streets.getByRole("button", { name: /^Graffiti/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator(".legend-box")).toContainText("Graffiti");
+
+  await topicCard(page, "Transit").getByRole("button").click();
+  await expect(topicCard(page, "Transit").getByRole("row").nth(1)).toHaveText(
+    "Weekday trips630537",
+  );
+  await panel(page).getByRole("button", { name: "All of Seattle" }).click();
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText(
+    "Transit across Seattle",
+  );
+  await page.goBack();
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Ballard");
+});
+
+test("says a small fire and medical total is hidden, and never calls it zero", async ({
+  page,
+}) => {
+  await open(page, { path: "/#madison-park" });
+  await tab(page, "Fire and medical").click();
+  const fire = topicCard(page, "Fire and medical activity");
+  // It may be hidden only to protect another total, so the page cannot say why.
+  await expect(fire.getByRole("heading", { level: 3 })).toHaveText(
+    "Fire and medical activity Hidden",
+  );
+  await expect(fire).not.toContainText("Too few");
+  await expect(fire.getByRole("group").getByRole("listitem")).toHaveText([
+    "2026Hidden",
+    "2025Hidden",
+    "202424",
+  ]);
+  await expect(fire.getByRole("button", { name: /^Medical/ })).toContainText("Hidden");
+  await expect(fire).not.toContainText("per square mile");
+  await expect(fire).not.toContainText("Usually");
+  await panel(page).getByRole("button", { name: "All of Seattle" }).click();
+  await expect(panel(page)).toContainText("1 has too few to judge, or is hidden.");
+});
+
+test("asks for the chosen period, and keeps the old dates until it arrives", async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  let answer = () => {};
+  await open(page, {
+    hoodCounts: async (route) => {
+      const days = new URL(route.request().url()).searchParams.get("days")!;
+      asked.push(days);
+      if (days === "30") await new Promise<void>((resolve) => (answer = resolve));
+      const layers = HOOD_COUNTS.layers.map((l) => ({
+        ...l,
+        period: days === "30" ? { first_day: "2026-11-22", last_day: "2026-12-21" } : l.period,
+      }));
+      await route.fulfill({ json: { ...HOOD_COUNTS, layers } });
+    },
+  });
+  await expect(panel(page)).toContainText("Sep 23, 2026 to Dec 21, 2026");
+  await page.getByLabel("30 days").check();
+  await expect.poll(() => asked).toEqual(["90", "30"]);
+  await expect(panel(page)).toContainText("Sep 23, 2026 to Dec 21, 2026");
+  answer();
+  await expect(panel(page)).toContainText("Nov 22, 2026 to Dec 21, 2026");
+});
+
+test("finds a neighborhood by any of its names without an address lookup", async ({
+  page,
+}) => {
+  const lookups: string[] = [];
+  await open(page, {
+    address: (route) => {
+      lookups.push(route.request().postData()!);
+      return route.fulfill({ json: { matches: [PINE] } });
+    },
+  });
+  await expect(panel(page)).toContainText("All neighborhoods");
+  await search(page, "adams");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Ballard");
+  await search(page, "Capitol Hill");
+  const choices = page.getByRole("list", { name: "Matching neighborhoods" });
+  await expect(choices.getByRole("button")).toHaveText(["Broadway", "Madison Park"]);
+  await choices.getByRole("button", { name: "Broadway" }).click();
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Broadway");
+  await expect(choices).toHaveCount(0);
+  // Choosing the one already open changes nothing else, but still moves there.
+  await search(page, "Capitol Hill");
+  await choices.getByRole("button", { name: "Broadway" }).click();
+  await expect(panel(page).getByRole("heading", { level: 2 })).toBeFocused();
+  expect(lookups).toEqual([]);
+});
+
+test("moves between the map and an address, which never enters the URL", async ({
+  page,
+}) => {
+  await open(page, { path: "/#broadway" });
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Broadway");
+  await search(page);
+  await expect(streetCard(page)).toBeVisible();
+  await expect(cityMap(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/#broadway$/);
+  await page.getByRole("button", { name: "Add to comparison" }).click();
+  await page.getByRole("button", { name: "Back to the map of Seattle" }).click();
+  await expect(cityMap(page)).toBeVisible();
+  await expect(panel(page).getByRole("heading", { name: "Broadway" })).toBeFocused();
+  await expect(panel(page).getByRole("list", { name: "Addresses to compare" })).toHaveText(
+    /1 PINE ST/,
+  );
+  await panel(page).getByRole("button", { name: "Add another address" }).click();
+  await page.getByRole("button", { name: "Back to the map of Seattle" }).click();
+  await expect(cityMap(page)).toBeVisible();
+});
+
+test("opens a neighborhood from the map, then shows its blocks", async ({ page }) => {
+  const asked: URLSearchParams[] = [];
+  await open(page, {
+    blocks: (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      asked.push(query);
+      const [south, west, north, east] = ["south", "west", "north", "east"].map((side) =>
+        Number(query.get(side)),
+      );
+      // One square over the middle of the view.
+      const [lat, lon] = [(south + north) / 2, (west + east) / 2];
+      const square = { south: lat - 0.002, north: lat + 0.002, west: lon - 0.003, east: lon + 0.003 };
+      return route.fulfill({
+        json: {
+          source: STREETS.source,
+          period: STREETS.period,
+          squares: [{ ...square, requests: 9, by_topic: { graffiti: 7, dumping: 2 } }],
+        },
+      });
+    },
+  });
+  const legend = page.locator(".legend-box");
+  await expect(legend).toContainText("against past years");
+  const heading = panel(page).getByRole("heading", { level: 2 });
+  const middle = async () => {
+    const box = (await cityMap(page).boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  // Broadway is the middle one of three, all in a row.
+  await expect(async () => {
+    const { x, y } = await middle();
+    await page.mouse.click(x, y);
+    await expect(heading).toHaveText("Broadway", { timeout: 500 });
+  }).toPass({ timeout: 15_000 });
+  expect(asked).toEqual([]);
+
+  await expect(async () => {
+    if (!asked.length)
+      await cityMap(page).getByRole("button", { name: "Zoom in" }).click();
+    await expect(legend).toContainText("requests per block", { timeout: 700 });
+  }).toPass({ timeout: 15_000 });
+  for (const query of asked) {
+    expect(Number(query.get("north")) - Number(query.get("south"))).toBeLessThanOrEqual(0.06);
+    expect(Number(query.get("east")) - Number(query.get("west"))).toBeLessThanOrEqual(0.1);
+    expect(query.get("days")).toBe("90");
+  }
+  await expect(async () => {
+    const { x, y } = await middle();
+    await page.mouse.click(x, y);
+    await expect(page.locator(".maplibregl-popup:not(.tip)")).toContainText(
+      "9 street requests in this square",
+      { timeout: 500 },
+    );
+  }).toPass({ timeout: 15_000 });
+
+  // Fire and medical calls have no blocks, however far in the map is.
+  const before = asked.length;
+  await tab(page, "Fire and medical").click();
+  await expect(legend).toContainText("against past years");
+  await cityMap(page).getByRole("button", { name: "Zoom in" }).click();
+  await page.waitForTimeout(700);
+  expect(asked).toHaveLength(before);
+});
+
+test("still finds addresses when the neighborhoods are not loaded", async ({ page }) => {
+  await open(page, {
+    outlines: (route) =>
+      route.fulfill({
+        status: 503,
+        json: { detail: "Neighborhoods have not been loaded yet" },
+      }),
+  });
+  await expect(panel(page)).toContainText(
+    "Neighborhoods have not been loaded yet. You can still search for an address.",
+  );
+  await search(page);
+  await expect(streetCard(page)).toBeVisible();
+});
+
+test("keeps a neighborhood's other layers when one is not loaded", async ({ page }) => {
+  await open(page, { path: "/#ballard" });
+  await tab(page, "Permits").click();
+  await expect(panel(page)).toContainText("Building permits: not loaded yet.");
+  await expect(topicCard(page, "Street conditions")).toContainText("100");
+  await expect(topicCard(page, "Building permits")).toContainText("Not loaded");
+});
+
+test("shows which tab and topic are picked in high contrast mode", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await open(page, { path: "/#ballard" });
+  const graffiti = panel(page).getByRole("button", { name: /^Graffiti/ });
+  await graffiti.click();
+  const color = (button: Locator) =>
+    button.evaluate((element) => getComputedStyle(element).backgroundColor);
+  expect(await color(tab(page, "Streets"))).not.toBe(await color(tab(page, "Transit")));
+  await page.mouse.move(0, 0);
+  expect(await color(graffiti)).not.toBe(
+    await color(panel(page).getByRole("button", { name: /^Dumping/ })),
+  );
+});
+
+test("lists the neighborhoods when the map cannot be drawn", async ({ page }) => {
+  await open(page, { map: (route) => route.abort() });
+  await expect(page.getByText("The map could not be loaded.")).toBeVisible();
+  await panel(page).getByRole("button", { name: /^Broadway/ }).click();
+  await expect(topicCard(page, "Street conditions")).toContainText("75");
+});
+
+test("fits a phone, where the panel can cover the map", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 700 });
+  await open(page, { path: "/#ballard" });
+  await expect(topicCard(page, "Street conditions")).toContainText("100");
+  const size = await page.evaluate(() => {
+    const { scrollWidth, scrollHeight } = document.documentElement;
+    return [scrollWidth, scrollHeight];
+  });
+  expect(size).toEqual([360, 700]);
+  await page.getByRole("button", { name: "Show more" }).click();
+  await expect(cityMap(page)).toBeHidden();
+  await page.getByRole("button", { name: "Show the map" }).click();
+  await expect(cityMap(page)).toBeVisible();
 });

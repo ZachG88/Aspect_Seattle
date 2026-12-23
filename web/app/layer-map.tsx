@@ -14,16 +14,17 @@ import {
   type Square,
   type Stop,
   type Topic,
+  type View,
   TOPICS,
 } from "./api";
 
-const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
+export const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
 // The bundler moves the library, so it cannot find its own worker file.
 maplibregl.setWorkerUrl(
   new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href,
 );
 
-const LOAD_TIMEOUT_MS = 10_000;
+export const LOAD_TIMEOUT_MS = 10_000;
 const METERS_PER_MILE = 1609.344;
 const METERS_PER_DEGREE = 111_195;
 
@@ -52,7 +53,7 @@ type Layer = keyof typeof LAYERS;
 export type Shown = Record<Layer, boolean>;
 
 // The map cannot read the page's color variables. This one is --ink.
-const INK = "#12303a";
+export const INK = "#12303a";
 const SQUARE_COLOR = "#0f4635";
 const CALL_COLOR = "#9a3412";
 /** How dark each range is, by its lowest count. */
@@ -73,7 +74,7 @@ function toggle(shown: Shown, layer: Layer): Shown {
 }
 
 /** Corners of a square, as the map library wants them. */
-const outline = ({ south, west, north, east }: Omit<CallSquare, "calls">) => [
+export const outline = ({ south, west, north, east }: View) => [
   [
     [west, south],
     [east, south],
@@ -84,7 +85,7 @@ const outline = ({ south, west, north, east }: Omit<CallSquare, "calls">) => [
 ];
 
 /** Diagonal lines, so a blank square cannot be mistaken for a low count. */
-function stripes() {
+export function stripes() {
   const size = 16;
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++)
@@ -107,7 +108,7 @@ function circle({ latitude, longitude, radiusMiles }: Pick<Props, "latitude" | "
 }
 
 /** Built from text nodes, so nothing in the source data can run as HTML. */
-function squareContent(square: Square) {
+export function squareContent(square: Square) {
   const root = document.createElement("div");
   const title = document.createElement("strong");
   title.textContent = `${square.requests.toLocaleString("en-US")} street ${square.requests === 1 ? "request" : "requests"} in this square`;

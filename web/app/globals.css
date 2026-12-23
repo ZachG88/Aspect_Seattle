@@ -730,3 +730,436 @@ td .verdict {
     border: 1px solid CanvasText;
   }
 }
+
+/* The main page: a map of the city beside a panel, filling the window. */
+main:has(.city) {
+  display: grid;
+  grid-template-columns: auto minmax(16rem, 28rem) 1fr;
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 1.5rem;
+  max-width: none;
+  height: 100dvh;
+  padding: 0;
+  background: var(--paper);
+}
+
+main:has(.city) > :is(h1, form, fieldset, p, ul) {
+  margin: 0.6rem 1rem;
+}
+
+main:has(.city) > h1 {
+  margin-right: 0;
+  font-size: 1.35rem;
+}
+
+main:has(.city) > form {
+  margin-inline: 0;
+}
+
+main:has(.city) > fieldset {
+  justify-self: end;
+}
+
+main:has(.city) .hint {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+}
+
+/* The panel says what the page is for. */
+main:has(.city) > h1 + p,
+main:has(.city) > p:empty {
+  display: none;
+}
+
+main:has(.city) > :is(p[role="status"], .matches) {
+  grid-column: 1 / -1;
+  margin-block: 0 0.6rem;
+}
+
+main:has(.city) > .matches {
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  max-height: 30dvh;
+  overflow: auto;
+}
+
+.city {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-row: 4;
+  grid-template-columns: minmax(0, 1fr) 26rem;
+  align-self: stretch;
+  min-height: 0;
+  border-top: 1px solid var(--line);
+}
+
+.city-map {
+  position: relative;
+  min-height: 0;
+}
+
+.city-map .map {
+  height: 100%;
+  border-radius: 0;
+}
+
+.city-map .map-failed {
+  border-radius: 0;
+}
+
+.city-map .maplibregl-popup-content {
+  font-size: 0.9rem;
+}
+
+.tip {
+  pointer-events: none;
+}
+
+.tabs,
+.legend-box {
+  position: absolute;
+  left: 0.75rem;
+  background: var(--paper);
+  border-radius: 10px;
+  box-shadow: 0 2px 10px rgb(18 48 58 / 20%);
+}
+
+.tabs {
+  top: 0.75rem;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+}
+
+.tabs button {
+  min-height: 2.75rem;
+  color: var(--ink);
+  background: none;
+  border-color: transparent;
+}
+
+:is(.tabs, .topics) button[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--accent);
+}
+
+.legend-box {
+  bottom: 0.75rem;
+  max-width: min(25rem, calc(100% - 1.5rem));
+  padding: 0.6rem 0.8rem;
+  font-size: 0.85rem;
+}
+
+.legend-box ul {
+  display: flex;
+  gap: 2px;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legend-box li {
+  flex: 1;
+  font-size: 0.75rem;
+  line-height: 1.25;
+}
+
+.legend-box li span {
+  display: block;
+  height: 0.7rem;
+  margin-bottom: 0.2rem;
+  border: 1px solid var(--edge);
+}
+
+.legend-box p {
+  margin: 0.4rem 0 0;
+  color: var(--soft);
+}
+
+.panel {
+  padding: 1rem 1.25rem 2rem;
+  overflow: auto;
+  border-left: 1px solid var(--line);
+  overscroll-behavior: contain;
+}
+
+.panel h2 {
+  font-size: 1.6rem;
+}
+
+.panel h2:focus {
+  outline: 0;
+}
+
+.panel h4 {
+  margin: 1rem 0 0.25rem;
+}
+
+.panel p {
+  margin: 0.5rem 0;
+}
+
+.panel .big {
+  font-size: 1.75rem;
+}
+
+.panel .card {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+}
+
+.panel .card h2 {
+  font-size: 1rem;
+}
+
+.panel .sheet {
+  display: none;
+}
+
+.panel ul:is(.topics, .areas ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel :is(.topics, .areas, .area-card h3) button {
+  display: grid;
+  gap: 0 0.6rem;
+  align-items: center;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.25rem;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  text-align: left;
+}
+
+.panel .areas button {
+  grid-template-columns: auto 1fr auto;
+}
+
+.panel .topics button {
+  grid-template-columns: 1fr auto minmax(3rem, auto);
+  padding-inline: 0.5rem;
+}
+
+.topics strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel .topics button[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--accent);
+}
+
+.topics button[aria-pressed="true"] .meta {
+  color: inherit;
+}
+
+.panel :is(.areas, .area-card h3) button:hover,
+.topics button[aria-pressed="false"]:hover {
+  background: var(--tint);
+}
+
+.areas .swatch {
+  width: 0.9rem;
+  height: 0.9rem;
+  margin: 0;
+  border: 1px solid var(--edge);
+}
+
+.swatch.striped {
+  border: 1px dashed var(--soft);
+  background: repeating-linear-gradient(45deg, var(--paper) 0 3px, var(--edge) 3px 4px);
+}
+
+.area-card h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.panel .area-card h3 button {
+  grid-template-columns: 1fr auto;
+  padding: 0.7rem 0;
+}
+
+.area-card h3 .meta {
+  grid-column: 1 / -1;
+  font-weight: 400;
+}
+
+.area-card > div {
+  padding-bottom: 1rem;
+}
+
+.topic select {
+  min-height: 2.5rem;
+  max-width: 100%;
+  padding: 0 0.5rem;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.dots svg {
+  display: block;
+  width: 100%;
+  margin-top: 1rem;
+}
+
+.dots circle {
+  stroke: var(--edge);
+  cursor: pointer;
+}
+
+.dots line {
+  stroke: var(--edge);
+}
+
+.dots .scale {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  margin: 0.2rem 0;
+  color: var(--soft);
+  font-size: 0.8rem;
+}
+
+.dots .scale :last-child {
+  text-align: right;
+}
+
+/* A pale color needs an edge to show on white. */
+.strip .here[data-colored] {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 3px var(--ink);
+}
+
+.strip .line:has([data-colored]) {
+  background:
+    linear-gradient(var(--soft), var(--soft)) center / 2px 100% no-repeat,
+    linear-gradient(var(--line), var(--line)) center / 100% 2px no-repeat;
+}
+
+/* On a phone the panel is a sheet under the map, which can be pulled up. */
+@media (max-width: 52rem) {
+  main:has(.city) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
+  }
+
+  main:has(.city) > :is(h1, form, fieldset) {
+    grid-column: 1;
+    justify-self: stretch;
+    margin: 0.35rem 0.75rem;
+  }
+
+  main:has(.city) > fieldset {
+    gap: 0 0.9rem;
+  }
+
+  main:has(.city) > fieldset legend,
+  main:has(.city) > form label {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .city {
+    grid-row: 6;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 36%;
+  }
+
+  .city.opened {
+    grid-template-rows: minmax(0, 1fr) 40%;
+  }
+
+  .city.expanded {
+    grid-template-rows: 0 100%;
+  }
+
+  .city.expanded .city-map {
+    visibility: hidden;
+  }
+
+  .tabs {
+    right: 0.5rem;
+    left: 0.5rem;
+    justify-content: space-between;
+  }
+
+  .tabs button {
+    padding: 0 0.5rem;
+    font-size: 0.9rem;
+  }
+
+  .city-map .maplibregl-ctrl-top-right {
+    top: 4rem;
+  }
+
+  /* One line below the legend. */
+  .city-map .maplibregl-ctrl-attrib {
+    margin: 0;
+    padding: 0 0.4rem;
+    border-radius: 0;
+    font-size: 0.6rem;
+    white-space: nowrap;
+  }
+
+  .legend-box {
+    left: 0.5rem;
+    bottom: 1.6rem;
+    max-width: calc(100% - 1rem);
+    padding: 0.4rem 0.6rem;
+  }
+
+  .legend-box li {
+    font-size: 0.7rem;
+  }
+
+  .panel {
+    padding: 0 1rem 2rem;
+    border: 0;
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -4px 16px rgb(18 48 58 / 14%);
+  }
+
+  .panel .card .places {
+    display: none;
+  }
+
+  .panel .sheet {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    min-height: 2.75rem;
+    background: var(--paper);
+  }
+}
+
+@media (forced-colors: active) {
+  :is(.tabs, .topics) button[aria-pressed="true"] {
+    color: HighlightText;
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .panel .topics button[aria-pressed="true"] {
+    color: HighlightText;
+    background: Highlight;
+  }
+
+  .legend-box li span,
+  .areas .swatch,
+  .dots circle {
+    forced-color-adjust: none;
+  }
+}

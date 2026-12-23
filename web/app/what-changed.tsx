@@ -15,7 +15,7 @@ export const LAYERS: Record<LayerKey, { title: string; noun: string }> = {
 };
 
 // "Other" is a permit kind and a call group, so names depend on the layer.
-const NAMES: Record<LayerKey, Record<string, string>> = {
+export const NAMES: Record<LayerKey, Record<string, string>> = {
   building_permits: Object.fromEntries(
     Object.entries(KINDS).map(([kind, { label }]) => [kind, label]),
   ),
@@ -35,7 +35,7 @@ const VERDICTS = {
 
 export const number = (value: number) => value.toLocaleString("en-US");
 
-function percent(change: number) {
+export function percent(change: number) {
   const share = Math.round(Math.abs(change) * 100);
   if (share === 0) return "about the same";
   return `${number(share)}% ${change > 0 ? "more" : "fewer"}`;
@@ -208,7 +208,16 @@ function Layer({ layer, change }: { layer: LayerKey; change: Change }) {
 }
 
 /** From none to double the usual count. The text beside it says the same. */
-export function Strip({ change, at }: { change: Change; at: number }) {
+export function Strip({
+  change,
+  at,
+  color,
+}: {
+  change: Pick<Change, "citywide" | "verdict">;
+  at: number;
+  /** The place's color on the map, if it has one. */
+  color?: string;
+}) {
   const { citywide, verdict } = change;
   const x = (value: number) => 50 + 50 * Math.min(Math.max(value, -1), 1);
   return (
@@ -228,7 +237,8 @@ export function Strip({ change, at }: { change: Change; at: number }) {
         )}
         <span
           className={verdict?.startsWith("unusual") ? "here unusual" : "here"}
-          style={{ left: `${x(at)}%` }}
+          data-colored={color ? "" : undefined}
+          style={{ left: `${x(at)}%`, background: color }}
         />
       </div>
       <div className="scale">

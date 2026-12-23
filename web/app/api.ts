@@ -1,6 +1,7 @@
 /**
  * Shapes returned by the API. See api/address.py, api/building_permits.py,
- * api/street_conditions.py, api/fire_calls.py and api/changes.py.
+ * api/street_conditions.py, api/fire_calls.py, api/changes.py and
+ * api/neighborhoods.py.
  */
 
 export type Address = { address: string; latitude: number; longitude: number };
@@ -211,6 +212,49 @@ export const KINDS: Record<Kind, { label: string; color: string }> = {
   other: { label: "Other", color: "#5f6b76" },
 };
 
+export type Neighborhood = {
+  /** Unique, and what the other neighborhood figures are listed under. */
+  name: string;
+  district: string;
+  other_names: string[];
+  square_miles: number;
+  label: { latitude: number; longitude: number };
+  outline: { type: "MultiPolygon"; coordinates: number[][][][] };
+};
+
+export type Neighborhoods = { source: Source; neighborhoods: Neighborhood[] };
+
+/** A null count means hidden, because the total is small. A real zero is 0. */
+export type AreaFigures = {
+  count: number | null;
+  past: (number | null)[];
+  past_average: number | null;
+  change: number | null;
+};
+
+export type AreaTotal = AreaFigures & { by_kind: Record<string, AreaFigures> };
+
+export type LayerCounts = {
+  key: LayerKey;
+  source: Source;
+  period: Period;
+  /** Newest first, in the same order as `past`. */
+  past_periods: Period[];
+  citywide: AreaTotal;
+  neighborhoods: Record<string, AreaTotal & { per_square_mile: number | null }>;
+};
+
+export type NeighborhoodCounts = { layers: LayerCounts[]; not_loaded: LayerKey[] };
+
+export type NeighborhoodTransit = Pick<
+  Transit,
+  "source" | "schedule" | "schedule_ended" | "typical_days" | "citywide"
+> & { neighborhoods: Record<string, TransitMeasures & { addresses: number }> };
+
+export type View = { south: number; west: number; north: number; east: number };
+
+export type StreetSquares = { source: Source; period: Period; squares: Square[] };
+
 /** Sent as a POST body, so the address stays out of URLs and server logs. */
 export function findAddress(address: string, signal: AbortSignal) {
   return fetchJson<{ matches: Address[] }>("/v1/address", {
@@ -289,6 +333,29 @@ export async function getFigures(
     ),
   ]);
   return { changes, transit };
+}
+
+const load = <T>(url: string, signal: AbortSignal) =>
+  fetchJson<T>(url, { signal }).then(
+    (data): Loaded<T> => ({ data }),
+    (reason: Error): Loaded<T> => ({ error: reason.message }),
+  );
+
+export const getNeighborhoods = (signal: AbortSignal) =>
+  load<Neighborhoods>("/v1/neighborhoods", signal);
+
+export const getNeighborhoodCounts = (days: number, signal: AbortSignal) =>
+  load<NeighborhoodCounts>(`/v1/neighborhoods/counts?days=${days}`, signal);
+
+export const getNeighborhoodTransit = (signal: AbortSignal) =>
+  load<NeighborhoodTransit>("/v1/neighborhoods/transit", signal);
+
+/** Street requests per block. The API limits how large a view it answers. */
+export function getStreetSquares(view: View, days: number, signal: AbortSignal) {
+  const query = new URLSearchParams({ days: String(days) });
+  for (const [side, degrees] of Object.entries(view))
+    query.set(side, degrees.toFixed(5));
+  return load<StreetSquares>(`/v1/street-squares?${query}`, signal);
 }
 
 /** Fetch JSON, or throw an error whose message can be shown to the reader. */
