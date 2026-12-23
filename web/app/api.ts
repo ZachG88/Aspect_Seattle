@@ -222,6 +222,12 @@ export type Neighborhood = {
   outline: { type: "MultiPolygon"; coordinates: number[][][][] };
 };
 
+/** What can be put side by side. */
+export type Place = Address | Neighborhood;
+
+export const nameOf = (place: Place) =>
+  "address" in place ? place.address : place.name;
+
 export type Neighborhoods = { source: Source; neighborhoods: Neighborhood[] };
 
 /** A null count means hidden, because the total is small. A real zero is 0. */
