@@ -2,12 +2,14 @@
 
 import psycopg
 from fastapi import APIRouter, FastAPI, HTTPException
+from fastapi.middleware.gzip import GZipMiddleware
 
 from api import (
     address,
     building_permits,
     changes,
     fire_calls,
+    neighborhoods,
     street_conditions,
     transit,
 )
@@ -33,6 +35,8 @@ v1.include_router(street_conditions.router)
 v1.include_router(fire_calls.router)
 v1.include_router(transit.router)
 v1.include_router(changes.router)
+v1.include_router(neighborhoods.router)
 
 app = FastAPI(title="Aspect Seattle", version="0.1.0")
+app.add_middleware(GZipMiddleware)
 app.include_router(v1)
