@@ -20,15 +20,28 @@ class Reply(io.BytesIO):
 class Publisher(ThreadingHTTPServer):
     """A server on this computer that drops the connection after some bytes."""
 
-    def __init__(self, drops, *, etag='"one"', resumes=True, content=FILE):
+    def __init__(
+        self,
+        drops,
+        *,
+        etag='"one"',
+        resumes=True,
+        content=FILE,
+        chunked=False,
+        part=None,
+    ):
         super().__init__(("127.0.0.1", 0), Handler)
         self.drops = list(drops)
         self.etag, self.resumes, self.content = etag, resumes, content
+        self.chunked = chunked  # Gives no length at first, as some lists do.
+        self.part = part  # Wrong headers for the rest of the file.
         self.asked = []
         self.url = f"http://127.0.0.1:{self.server_port}/file.zip"
 
 
 class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
     def do_GET(self):
         site = self.server
         site.asked.append((self.headers["Range"], self.headers["If-Range"]))
@@ -40,22 +53,39 @@ class Handler(BaseHTTPRequestHandler):
             return
         body = site.content
         asked = self.headers["Range"]
+        etag, chunked = site.etag, site.chunked
         if asked and site.resumes and self.headers["If-Range"] == site.etag:
-            start = int(asked.removeprefix("bytes=").removesuffix("-"))
+            start, chunked = int(asked.removeprefix("bytes=").removesuffix("-")), False
+            if start == len(body):
+                self.send_error(416)
+                return
+            sent = f"bytes {start}-{len(body) - 1}/{len(body)}"
+            if site.part:
+                sent, etag = site.part.get("range", sent), site.part.get("etag", etag)
             self.send_response(206)
-            self.send_header(
-                "Content-Range", f"bytes {start}-{len(body) - 1}/{len(body)}"
-            )
+            self.send_header("Content-Range", sent)
             body = body[start:]
         else:
             self.send_response(200)
-        if site.etag:
-            self.send_header("ETag", site.etag)
-        self.send_header("Content-Length", str(len(body)))
+        if etag:
+            self.send_header("ETag", etag)
+        if chunked:
+            self.send_header("Transfer-Encoding", "chunked")
+        else:
+            self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(body[:step])
+        if chunked:
+            parts = [body[i : i + 100_000] for i in range(0, len(body), 100_000)]
+            kept = parts if step is None else parts[: -(-step // 100_000)]
+            for part in kept:
+                self.wfile.write(f"{len(part):x}\r\n".encode() + part + b"\r\n")
+            if step is None:
+                self.wfile.write(b"0\r\n\r\n")
+        else:
+            self.wfile.write(body[:step])
         self.wfile.flush()
         self.connection.shutdown(socket.SHUT_RDWR)
+        self.close_connection = True
 
     def log_message(self, *_):
         pass
@@ -158,8 +188,70 @@ def test_a_download_that_keeps_dropping_says_what_to_do(publish):
     assert len(site.asked) == 5
 
 
+def test_a_short_reply_without_a_length_at_first_is_not_complete(publish):
+    site = publish([2_000_000, 1_000_000], chunked=True)
+    assert source.fetch_bytes(site.url) == FILE
+    # The bytes before each drop are kept.
+    assert [asked for asked, _ in site.asked] == [
+        None,
+        "bytes=2000000-",
+        "bytes=3000000-",
+    ]
+
+
+def test_a_download_that_drops_after_its_last_byte_starts_over(publish):
+    site = publish([len(FILE)], chunked=True)
+    assert source.fetch_bytes(site.url) == FILE
+    assert [asked for asked, _ in site.asked] == [None, f"bytes={len(FILE)}-", None]
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        {"etag": '"two"'},
+        {"range": f"bytes 1000000-{len(FILE) - 1}/{len(FILE)}"},
+        {"range": f"bytes 2000000-{len(FILE)}/{len(FILE) + 1}"},
+        {"range": ""},
+    ],
+    ids=["another version", "wrong start", "another size", "no range"],
+)
+def test_only_the_rest_of_the_same_file_is_joined(publish, part):
+    site = publish([2_000_000], part=part)
+    assert source.fetch_bytes(site.url) == FILE
+    assert [asked for asked, _ in site.asked] == [None, "bytes=2000000-", None]
+
+
+@pytest.mark.parametrize(
+    "error", [ConnectionResetError("reset by peer"), TimeoutError("timed out")]
+)
+def test_a_reset_or_a_timeout_is_tried_again(monkeypatch, publish, error):
+    site = publish([])
+    urlopen = source.urlopen
+    replies = []
+
+    class Failing(Reply):
+        headers = Message()
+        headers["ETag"] = '"one"'
+        headers["Content-Length"] = str(len(FILE))
+
+        def read(self, size=-1):
+            if self.tell() == 2_000_000:
+                raise error
+            return super().read(size)
+
+    def first_fails(request, **kwargs):
+        replies.append(request)
+        if len(replies) == 1:
+            return Failing(FILE[:2_000_000])
+        return urlopen(request, **kwargs)
+
+    monkeypatch.setattr(source, "urlopen", first_fails)
+    assert source.fetch_bytes(site.url) == FILE
+    assert site.asked == [("bytes=2000000-", '"one"')]
+
+
 def test_lists_survive_a_dropped_connection_too(publish):
-    site = publish([10, (503,)], content=b'{"features": [1, 2, 3]}')
+    site = publish([10, (503,), (429,)], content=b'{"features": [1, 2, 3]}')
     assert source.fetch_json(site.url) == {"features": [1, 2, 3]}
 
 

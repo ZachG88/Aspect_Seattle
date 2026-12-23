@@ -1,10 +1,12 @@
 """Read from a publisher's web service."""
 
 import json
+import re
 import ssl
 import sys
 import time
 from collections.abc import Callable
+from email.message import Message
 from http.client import HTTPException, IncompleteRead
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -21,6 +23,10 @@ CHUNK = 1024 * 1024
 
 class DownloadError(Exception):
     """The connection kept failing."""
+
+
+class WrongPart(Exception):
+    """The server sent something other than the rest of the same file."""
 
 
 def fetch_json(url: str) -> Any:
@@ -56,9 +62,7 @@ def _download(request: Request) -> bytes:
                 request, timeout=120, context=trusted_certificates()
             ) as response:
                 if response.status == 206:
-                    sent = response.headers["Content-Range"] or ""
-                    if not sent.startswith(f"bytes {len(data)}-"):
-                        raise ValueError(f"asked for the rest of a file but got {sent}")
+                    size = _whole_size(response.headers, len(data), version, size)
                 else:
                     data.clear()
                     length = response.headers["Content-Length"]
@@ -69,8 +73,15 @@ def _download(request: Request) -> bytes:
             if size is None or len(data) == size:
                 return bytes(data)
             reason = "the connection closed early"
+        except WrongPart as error:
+            data.clear()
+            size = version = None
+            reason = str(error)
         except HTTPError as error:
-            if error.code < 500:
+            if error.code == 416 and data:  # There is no rest to send.
+                data.clear()
+                size = version = None
+            elif error.code < 500 and error.code != 429:  # 429 asks us to wait.
                 raise
             reason = str(error)
         except IncompleteRead as error:
@@ -93,6 +104,21 @@ def _download(request: Request) -> bytes:
         f"{problem}. Gave up after {TRIES} tries."
         " Check your internet connection, then run this again."
     )
+
+
+def _whole_size(
+    headers: Message, have: int, version: str | None, size: int | None
+) -> int:
+    """The size of the whole file, if this reply is the rest of the one we have."""
+    sent = re.fullmatch(r"bytes (\d+)-\d+/(\d+)", headers["Content-Range"] or "")
+    if (
+        not sent
+        or int(sent[1]) != have
+        or headers["ETag"] != version
+        or size not in (None, int(sent[2]))
+    ):
+        raise WrongPart("the server did not send the rest of the same file")
+    return int(sent[2])
 
 
 def _version(etag: str | None) -> str | None:
