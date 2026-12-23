@@ -1,23 +1,28 @@
 """Building permits issued near a point, compared with the city and the past."""
 
-from datetime import date, datetime, timedelta
+from datetime import date
 from typing import Annotated, Any, Literal
-from zoneinfo import ZoneInfo
 
 import psycopg
-from fastapi import APIRouter, HTTPException, Query
-from psycopg.rows import dict_row
+from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
+from api.comparison import (
+    NEARBY_SQL,
+    Period,
+    Source,
+    area,
+    average,
+    bounds,
+    count,
+    load_source,
+    snapshot,
+)
 from api.trend import Month, monthly_counts
-from db import connect
 
 router = APIRouter()
 
 KEY = "building_permits"
-PACIFIC = ZoneInfo("America/Los_Angeles")
-METERS_PER_MILE = 1609.344
-PAST_YEARS = 5
 
 Kind = Literal["new_building", "alteration", "demolition", "other"]
 
@@ -34,21 +39,6 @@ KIND_SQL = """
     END
 """
 
-NEARBY_SQL = """
-    ST_DWithin(
-        location,
-        ST_SetSRID(ST_MakePoint(%(longitude)s, %(latitude)s), 4326)::geography,
-        %(meters)s
-    )
-"""
-
-
-class Period(BaseModel):
-    """Whole days in Seattle, including both the first and the last."""
-
-    first_day: date
-    last_day: date
-
 
 class PastPeriod(Period):
     issued: int
@@ -62,15 +52,6 @@ class Counts(BaseModel):
 
 class NearbyCounts(Counts):
     by_kind: dict[Kind, int]
-
-
-class Source(BaseModel):
-    name: str
-    publisher: str
-    url: str
-    last_updated: datetime
-    source_updated_at: datetime | None
-    last_attempt_failed: bool
 
 
 class Permit(BaseModel):
@@ -109,41 +90,21 @@ def building_permits(
     `citywide_without_location` permits cannot appear in any nearby count.
     `months` holds the last 60 full months, whatever `days` is.
     """
-    try:
-        # One transaction, so a refresh cannot land between two queries.
-        with connect() as conn, conn.transaction():
-            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-            return _report(conn, latitude, longitude, radius_miles, days)
-    except psycopg.Error as error:
-        raise HTTPException(503, "Database unavailable") from error
+    with snapshot() as cur:
+        return _report(cur, latitude, longitude, radius_miles, days)
 
 
 def _report(
-    conn: psycopg.Connection,
+    cur: psycopg.Cursor,
     latitude: float,
     longitude: float,
     radius_miles: float,
     days: int,
 ) -> BuildingPermits:
-    cur = conn.cursor(row_factory=dict_row)
-    source = cur.execute(
-        "SELECT * FROM dataset_status WHERE key = %s", [KEY]
-    ).fetchone()
-    if source is None or source["last_updated"] is None:
-        raise HTTPException(503, "Building permits have not been loaded yet")
-
-    covered_from = source["covers_from"].astimezone(PACIFIC).date()
-    end = source["covers_to"].astimezone(PACIFIC).date()
-    current, *past = [
-        period
-        for years in range(PAST_YEARS + 1)
-        if (period := _period(end, days, years)).first_day >= covered_from
-    ]
-    area = {
-        "latitude": latitude,
-        "longitude": longitude,
-        "meters": radius_miles * METERS_PER_MILE,
-    }
+    source, current, past = load_source(
+        cur, KEY, "Building permits have not been loaded yet", days
+    )
+    here = area(latitude, longitude, radius_miles)
 
     permits = cur.execute(
         f"""
@@ -164,7 +125,7 @@ def _report(
           AND {NEARBY_SQL}
         ORDER BY occurred_at DESC, source_id
         """,
-        area | _bounds(current),
+        here | bounds(KEY, current),
     ).fetchall()
 
     by_kind: dict[Kind, int] = {
@@ -177,73 +138,29 @@ def _report(
         by_kind[permit["kind"]] += 1
 
     return BuildingPermits(
-        source=Source(
-            name=source["name"],
-            publisher=source["publisher"],
-            url=source["source_url"],
-            last_updated=source["last_updated"],
-            source_updated_at=source["source_updated_at"],
-            last_attempt_failed=source["last_attempt_status"] == "failed",
-        ),
+        source=source,
         period=current,
         radius_miles=radius_miles,
         nearby=NearbyCounts(
             issued=len(permits),
             by_kind=by_kind,
-            **_past(cur, past, NEARBY_SQL, area),
+            **_past(cur, past, NEARBY_SQL, here),
         ),
         citywide=Counts(
-            issued=_count(cur, current, "true", {}),
+            issued=count(cur, KEY, current, "true", {}),
             **_past(cur, past, "true", {}),
         ),
-        citywide_without_location=_count(cur, current, "location IS NULL", {}),
-        months=monthly_counts(cur, KEY, covered_from, end, NEARBY_SQL, area),
+        citywide_without_location=count(cur, KEY, current, "location IS NULL", {}),
+        months=monthly_counts(cur, KEY, here),
         permits=[Permit(**permit) for permit in permits],
     )
-
-
-def _period(end: date, days: int, years_ago: int) -> Period:
-    """The `days` days before `end`, moved back by whole years."""
-    try:
-        end = end.replace(year=end.year - years_ago)
-    except ValueError:  # 29 February in a year without one
-        end = end.replace(year=end.year - years_ago, day=28)
-    return Period(
-        first_day=end - timedelta(days=days), last_day=end - timedelta(days=1)
-    )
-
-
-def _bounds(period: Period) -> dict[str, Any]:
-    def midnight(day: date) -> datetime:
-        return datetime(day.year, day.month, day.day, tzinfo=PACIFIC)
-
-    return {
-        "key": KEY,
-        "start": midnight(period.first_day),
-        "end": midnight(period.last_day + timedelta(days=1)),
-    }
-
-
-def _count(
-    cur: psycopg.Cursor, period: Period, where: str, params: dict[str, Any]
-) -> int:
-    return cur.execute(
-        f"""
-        SELECT count(*) AS n FROM source_record
-        WHERE dataset_key = %(key)s
-          AND occurred_at >= %(start)s AND occurred_at < %(end)s
-          AND {where}
-        """,
-        params | _bounds(period),
-    ).fetchone()["n"]
 
 
 def _past(
     cur: psycopg.Cursor, periods: list[Period], where: str, params: dict[str, Any]
 ) -> dict[str, Any]:
     past = [
-        PastPeriod(**p.model_dump(), issued=_count(cur, p, where, params))
+        PastPeriod(**p.model_dump(), issued=count(cur, KEY, p, where, params))
         for p in periods
     ]
-    average = round(sum(p.issued for p in past) / len(past), 1) if past else None
-    return {"past": past, "past_average": average}
+    return {"past": past, "past_average": average([p.issued for p in past])}

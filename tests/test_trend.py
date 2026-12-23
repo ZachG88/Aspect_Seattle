@@ -9,7 +9,8 @@ from datetime import date
 
 import pytest
 
-from api.trend import _months_before
+from api.comparison import area, snapshot
+from api.trend import _months_before, monthly_counts
 from ingest.refresh import Record, refresh
 from tests.test_building_permits_api import (
     INSIDE,
@@ -93,6 +94,16 @@ def test_other_datasets_are_not_counted_by_month():
         r.covers_from, r.covers_to = pacific("2006-01-01"), pacific("2026-12-21")
         r.save([Record("other", pacific("2026-03-05"), 47.6070, -122.33)])
     assert get().json()["months"] == before
+
+
+def test_a_filter_limits_both_counts():
+    load()
+    with snapshot() as cur:
+        here = area(47.60, -122.33, 0.5)
+        only = "source_id = 'march-1' OR source_id = 'march-far'"
+        months = monthly_counts(cur, "building_permits", here, only)
+    assert months[51].model_dump(mode="json") == month("2026-03-01", 1, 2)
+    assert sum(m.citywide for m in months) == 2
 
 
 def test_60_days():

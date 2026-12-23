@@ -1,13 +1,13 @@
 """Monthly counts for the last five years, for the trend chart on each card."""
 
-from datetime import date, datetime
+from datetime import date, timedelta
 from typing import Any
-from zoneinfo import ZoneInfo
 
 import psycopg
 from pydantic import BaseModel
 
-PACIFIC = ZoneInfo("America/Los_Angeles")
+from api.comparison import NEARBY_SQL, PACIFIC, Period, bounds
+
 MONTHS = 60
 
 
@@ -18,21 +18,20 @@ class Month(BaseModel):
 
 
 def monthly_counts(
-    cur: psycopg.Cursor,
-    key: str,
-    covered_from: date,
-    covered_to: date,
-    nearby_sql: str,
-    area: dict[str, Any],
-    where: str = "true",
+    cur: psycopg.Cursor, key: str, here: dict[str, float], where: str = "true"
 ) -> list[Month]:
     """The last 60 calendar months, oldest first, that the source fully covers.
 
-    `covered_to` is the first day not covered, so the month it falls in is left
-    out. A covered month with no records is a real zero. `where` limits which of
-    the dataset's records count, and `cur` must return rows as dictionaries.
+    The unfinished month is left out. A covered month with no records is a real
+    zero. `here` comes from `area`, `where` limits which of the dataset's
+    records count, and `cur` must return rows as dictionaries.
     """
-    end = covered_to.replace(day=1)
+    covered = cur.execute(
+        "SELECT covers_from, covers_to FROM dataset_status WHERE key = %s", [key]
+    ).fetchone()
+    covered_from = covered["covers_from"].astimezone(PACIFIC).date()
+    # covers_to is the first moment not covered, so its month is unfinished.
+    end = covered["covers_to"].astimezone(PACIFIC).date().replace(day=1)
     months = [
         month
         for back in range(MONTHS, 0, -1)
@@ -40,32 +39,41 @@ def monthly_counts(
     ]
     if not months:
         return []
+    period = Period(first_day=months[0], last_day=end - timedelta(days=1))
+    params = here | bounds(key, period)
+    citywide = _by_month(cur, where, params)
+    # A query of its own, so the location index saves measuring every distance.
+    nearby = _by_month(cur, f"({where}) AND {NEARBY_SQL}", params)
+    return [
+        Month(
+            first_day=month,
+            nearby=nearby.get(month, 0),
+            citywide=citywide.get(month, 0),
+        )
+        for month in months
+    ]
+
+
+def _by_month(
+    cur: psycopg.Cursor, where: str, params: dict[str, Any]
+) -> dict[date, int]:
     rows = cur.execute(
         f"""
         SELECT
             date_trunc('month', occurred_at AT TIME ZONE 'America/Los_Angeles')::date
                 AS first_day,
-            count(*) AS citywide,
-            count(*) FILTER (WHERE {nearby_sql}) AS nearby
+            count(*) AS n
         FROM source_record
         WHERE dataset_key = %(key)s
           AND occurred_at >= %(start)s AND occurred_at < %(end)s
-          AND {where}
+          AND ({where})
         GROUP BY 1
         """,
-        area | {"key": key, "start": _midnight(months[0]), "end": _midnight(end)},
+        params,
     ).fetchall()
-    counted = {row["first_day"]: Month(**row) for row in rows}
-    return [
-        counted.get(month, Month(first_day=month, nearby=0, citywide=0))
-        for month in months
-    ]
+    return {row["first_day"]: row["n"] for row in rows}
 
 
 def _months_before(month: date, count: int) -> date:
     years, index = divmod(month.year * 12 + month.month - 1 - count, 12)
     return date(years, index + 1, 1)
-
-
-def _midnight(day: date) -> datetime:
-    return datetime(day.year, day.month, day.day, tzinfo=PACIFIC)

@@ -1,10 +1,10 @@
 import {
   type BuildingPermits,
   formatDay,
-  formatTime,
   KINDS,
   type Kind,
 } from "./api";
+import { Comparison, formatPeriod, SourceNote } from "./card-parts";
 import Trends from "./trends";
 
 const SHOWN = 10;
@@ -17,8 +17,6 @@ export default function ChangeCard({
   radiusMiles: number;
 }) {
   const { nearby, citywide, period, source, permits } = data;
-  const years = nearby.past.length;
-  const dates = `${formatDay(period.first_day)} to ${formatDay(period.last_day)}`;
   return (
     <section className="card" aria-labelledby="change-title">
       <h2 id="change-title">Change</h2>
@@ -27,38 +25,17 @@ export default function ChangeCard({
         {nearby.issued === 1 ? "permit" : "permits"} issued within {radiusMiles}{" "}
         miles
       </p>
-      <p>{dates}</p>
+      <p>{formatPeriod(period)}</p>
 
-      <table>
-        <caption>Is that unusual?</caption>
-        <thead>
-          <tr>
-            <th scope="col">Area</th>
-            <th scope="col">This period</th>
-            <th scope="col">
-              {years > 0
-                ? `Same time of year, average of past ${years} ${years === 1 ? "year" : "years"}`
-                : "Same time of year in the past"}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {(
-            [
-              ["Nearby", nearby],
-              ["Citywide", citywide],
-            ] as const
-          ).map(([label, counts]) => (
-            <tr key={label}>
-              <th scope="row">{label}</th>
-              <td>{counts.issued.toLocaleString("en-US")}</td>
-              <td>
-                {counts.past_average?.toLocaleString("en-US") ?? "No data"}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <Comparison
+        caption="Is that unusual?"
+        heading="Area"
+        years={nearby.past.length}
+        rows={[
+          ["Nearby", { ...nearby, now: nearby.issued }],
+          ["Citywide", { ...citywide, now: citywide.issued }],
+        ]}
+      />
 
       <Trends
         noun="permits"
@@ -103,18 +80,7 @@ export default function ChangeCard({
           {data.citywide_without_location > 0 &&
             `Nearby counts leave out permits with no location: ${data.citywide_without_location} citywide in this period.`}
         </p>
-        <p>
-          Source: <a href={source.url}>{source.name}</a>, {source.publisher}.{" "}
-          {source.source_updated_at &&
-            `Updated by the city ${formatTime(source.source_updated_at)}. `}
-          Downloaded {formatTime(source.last_updated)}. Times are Seattle time.
-        </p>
-        {source.last_attempt_failed && (
-          <p className="warning">
-            The latest update failed, so these are the last figures we could
-            confirm.
-          </p>
-        )}
+        <SourceNote source={source} />
       </footer>
     </section>
   );

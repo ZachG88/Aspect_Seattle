@@ -224,7 +224,9 @@ test("clears old figures while new ones load, and says when they fail", async ({
   await expect(page.getByRole("status")).toHaveText("Loading…");
   await expect.poll(() => answer).toBeDefined();
   answer!();
-  await expect(page.getByRole("status")).toHaveText("Database unavailable");
+  await expect(page.getByRole("status")).toHaveText(
+    "Building permits: Database unavailable",
+  );
   await expect(card(page)).toHaveCount(0);
 });
 
@@ -387,10 +389,35 @@ test("keeps the map when a background tile fails after it has loaded", async ({
   await expect(page.getByText("The map could not be loaded")).toHaveCount(0);
 });
 
+test("hides and shows a layer without losing the map", async ({ page }) => {
+  await open(page, { report: { permits: [NORTH] } });
+  await search(page);
+  await expect(mapOf(page).locator("canvas")).toBeVisible();
+  const popup = page.locator(".maplibregl-popup");
+  await clickNorth(page);
+  await popup.getByRole("button", { name: "Close popup" }).click();
+
+  const box = (await mapOf(page).boundingBox())!;
+  const clickAgain = () =>
+    page.mouse.click(
+      box.x + box.width / 2,
+      box.y + box.height / 2 - (0.3 * (box.height / 2 - 16)) / 0.5,
+    );
+  await page.getByLabel("Building permits").uncheck();
+  await page.waitForTimeout(500);
+  await clickAgain();
+  await page.waitForTimeout(500);
+  await expect(popup).toHaveCount(0);
+
+  await page.getByLabel("Building permits").check();
+  await clickNorth(page);
+  await expect(popup).toContainText("Addition or alteration");
+});
+
 test("draws each year's count to scale, with the past average", async ({ page }) => {
   await open(page);
   await search(page);
-  const years = card(page).getByRole("group", { name: "Nearby, by year" });
+  const years = card(page).getByRole("group", { name: "Nearby permits, by year" });
   await expect(card(page)).toContainText("90 days ending Dec 20 of each year");
   await expect(years.getByRole("listitem")).toHaveText(["202612", "20257", "20248"]);
   await expect(years).toContainText("Past average: 7.5");
@@ -400,6 +427,26 @@ test("draws each year's count to scale, with the past average", async ({ page })
     .evaluateAll((bars) => bars.map((bar) => bar.getBoundingClientRect().width));
   expect(widths[1] / widths[0]).toBeCloseTo(7 / 12, 2);
   expect(widths[2] / widths[0]).toBeCloseTo(8 / 12, 2);
+});
+
+test("shows every bar in high contrast mode", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await open(page);
+  await search(page);
+  const years = card(page).getByRole("group", { name: "Nearby permits, by year" });
+  await expect(years.getByRole("listitem")).toHaveCount(3);
+  // The browser swaps other colors for the page's own, which hides the bar.
+  const colors = await years.locator(".bar").evaluateAll((bars) => {
+    const text = document.createElement("span");
+    text.style.color = "CanvasText";
+    document.body.append(text);
+    return [text, ...bars].map((element, i) =>
+      i === 0
+        ? getComputedStyle(element).color
+        : getComputedStyle(element).backgroundColor,
+    );
+  });
+  expect(new Set(colors).size).toBe(1);
 });
 
 test("reads out any month by keyboard, pointer or table", async ({ page }) => {

@@ -252,7 +252,7 @@ figcaption {
 .bar {
   position: absolute;
   inset: 4px auto 4px 0;
-  background: #8b98a5;
+  background: #7b8794;
   border-radius: 0 4px 4px 0;
 }
 
@@ -267,6 +267,9 @@ figcaption {
 .track .average {
   position: absolute;
   inset: 0 auto;
+  /* A light edge, so the line shows on top of a bar. */
+  background: #fff;
+  box-shadow: 0 0 0 1px #fff;
 }
 
 .key .average {
@@ -367,6 +370,7 @@ figcaption {
 
 @media (forced-colors: active) {
   .bar,
+  .now .bar,
   .point {
     background: CanvasText;
   }

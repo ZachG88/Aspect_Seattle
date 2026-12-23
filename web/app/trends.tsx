@@ -1,10 +1,15 @@
 "use client";
 
 import { type PointerEvent, useState } from "react";
-import { type Counts, formatDay, formatMonth, type Month } from "./api";
+import {
+  type Counts,
+  formatDay,
+  formatMonth,
+  type Month,
+  type Period,
+} from "./api";
 
 type Area = "nearby" | "citywide";
-type Period = { first_day: string; last_day: string };
 
 const AREAS: Record<Area, string> = { nearby: "Nearby", citywide: "Citywide" };
 const number = (value: number) => value.toLocaleString("en-US");
@@ -36,8 +41,8 @@ export default function Trends({
             {number(days)} days ending {lastDay} of each year
           </p>
           <div className="panels">
-            <Years title="Nearby" period={period} counts={nearby} />
-            <Years title="Citywide" period={period} counts={citywide} />
+            <Years title="Nearby" noun={noun} period={period} counts={nearby} />
+            <Years title="Citywide" noun={noun} period={period} counts={citywide} />
           </div>
         </>
       )}
@@ -49,10 +54,12 @@ export default function Trends({
 /** One bar per year, newest first, with a line at the past average. */
 function Years({
   title,
+  noun,
   period,
   counts,
 }: {
   title: string;
+  noun: string;
   period: Period;
   counts: Counts;
 }) {
@@ -60,7 +67,7 @@ function Years({
   const most = Math.max(...years.map((year) => year.issued), 1);
   const share = (value: number) => `${(100 * value) / most}%`;
   return (
-    <figure className="years" role="group" aria-label={`${title}, by year`}>
+    <figure className="years" role="group" aria-label={`${title} ${noun}, by year`}>
       <figcaption>{title}</figcaption>
       <ul>
         {years.map((year, i) => (
@@ -110,6 +117,7 @@ function Months({ noun, months }: { noun: string; months: Month[] }) {
           <Line
             key={area}
             area={area}
+            noun={noun}
             months={months}
             index={index}
             onPick={setPicked}
@@ -120,6 +128,7 @@ function Months({ noun, months }: { noun: string; months: Month[] }) {
         Pick a month
         <input
           type="range"
+          aria-label={`Pick a month of ${noun}`}
           min={0}
           max={last}
           value={index}
@@ -129,7 +138,7 @@ function Months({ noun, months }: { noun: string; months: Month[] }) {
       </label>
       <details>
         <summary>Show every month as a table</summary>
-        <div className="scroll" tabIndex={0} role="region" aria-label="Every month">
+        <div className="scroll" tabIndex={0} role="region" aria-label={`Every month of ${noun}`}>
           <table>
             <thead>
               <tr>
@@ -156,11 +165,13 @@ function Months({ noun, months }: { noun: string; months: Month[] }) {
 
 function Line({
   area,
+  noun,
   months,
   index,
   onPick,
 }: {
   area: Area;
+  noun: string;
   months: Month[];
   index: number;
   onPick: (index: number) => void;
@@ -178,7 +189,7 @@ function Line({
   }
 
   return (
-    <figure className="line" role="group" aria-label={`${AREAS[area]}, by month`}>
+    <figure className="line" role="group" aria-label={`${AREAS[area]} ${noun}, by month`}>
       <figcaption>{AREAS[area]}</figcaption>
       {/* The slider and table give the same figures without a pointer. */}
       <div className="chart" aria-hidden="true">
