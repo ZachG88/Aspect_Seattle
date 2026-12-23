@@ -49,14 +49,21 @@ export default function TransitCard({ data }: { data: Transit }) {
       </table>
       <p className="meta">
         A weekend day is the average of the Saturday and the Sunday. A frequent
-        route averages a departure every 15 minutes or better from 6 AM to 7 PM on a weekday, at one nearby stop in one direction. The middle
-        address comes from a sample of {count(citywide.addresses)}: about half
-        have more, and about half have less.
+        route averages a departure every 15 minutes or better from 6 AM to 7 PM
+        on a weekday, at one nearby stop in one direction. The middle address
+        comes from a sample of {count(citywide.addresses)}: at least half have
+        this many or fewer.
       </p>
 
       {routes.length > 0 && (
         <>
           <h3>Routes nearby</h3>
+          {routes.some((route) => route.mode === "ferry") && (
+            <p className="meta">
+              A ferry sailing to two destinations is listed under both, but
+              counts once in the totals above.
+            </p>
+          )}
           <RouteList routes={routes.slice(0, SHOWN)} />
           {routes.length > SHOWN && (
             <details>

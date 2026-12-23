@@ -665,7 +665,7 @@ test("shows each transit measure beside the middle address, with its dates and s
     await expect(transitCard(page).getByRole("row").filter({ hasText: text })).toHaveCount(1);
   for (const text of [
     "Counted on Dec 28, 2026 (weekday), Jan 2, 2027 (Saturday) and Dec 27, 2026 (Sunday)",
-    "a sample of 2,000",
+    "a sample of 2,000: at least half have this many or fewer",
     "A weekend day is the average of the Saturday and the Sunday.",
     "do not show late, canceled or crowded trips",
     "cannot be compared with past years",
@@ -710,6 +710,20 @@ test("gives both days for a route whose Saturday and Sunday differ a lot", async
   await expect(transitCard(page).getByRole("listitem").first()).toContainText(
     "Per weekend day: 127 (Saturday 166, Sunday 88).",
   );
+});
+
+test("explains why ferry routes can add up to more than the total", async ({ page }) => {
+  const note = "A ferry sailing to two destinations is listed under both";
+  let routes: object[] = [route("Bus", 5)];
+  await open(page, {
+    transit: (r) => r.fulfill({ json: { ...TRANSIT, routes } }),
+  });
+  await search(page);
+  await expect(transitCard(page)).toContainText("Routes nearby");
+  await expect(transitCard(page)).not.toContainText(note);
+  routes = [{ ...route("Fauntleroy - Southworth", 22), mode: "ferry" }];
+  await search(page);
+  await expect(transitCard(page)).toContainText(note);
 });
 
 test("shows transit stops on the map, and hides them on request", async ({ page }) => {
