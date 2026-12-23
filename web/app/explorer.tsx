@@ -62,7 +62,7 @@ export default function Explorer() {
   const [comparing, setComparing] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const title = useRef<HTMLHeadingElement>(null);
+  const title = useRef<HTMLHeadingElement & HTMLParagraphElement>(null);
   const compareButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -255,11 +255,13 @@ export default function Explorer() {
   else if (search || place) status = "Loading…";
 
   const onMap = exploring && !comparing;
+  // On the map, the panel's own title is the only heading of its level.
+  const CompareTitle = onMap ? "p" : "h2";
   const compareCard = (open || compared.length > 0) && (
     <section className="card compared" aria-labelledby="compare-title">
-      <h2 id="compare-title" ref={title} tabIndex={-1}>
+      <CompareTitle id="compare-title" ref={title} tabIndex={-1}>
         Compare places
-      </h2>
+      </CompareTitle>
       {compared.length > 0 && <PlaceList places={compared} onRemove={remove} />}
       {open && !compared.some((p) => nameOf(p) === nameOf(open)) && (
         compared.length < MAX_PLACES ? (

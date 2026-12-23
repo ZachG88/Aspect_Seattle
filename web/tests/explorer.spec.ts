@@ -2168,7 +2168,7 @@ test("moves between the map and an address, which never enters the URL", async (
   page,
 }) => {
   await open(page, { path: "/#broadway" });
-  await expect(panel(page).getByRole("heading", { level: 2 }).first()).toHaveText("Broadway");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Broadway");
   await search(page);
   await expect(streetCard(page)).toBeVisible();
   await expect(cityMap(page)).toHaveCount(0);
