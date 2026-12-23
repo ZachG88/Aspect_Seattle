@@ -5,7 +5,7 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 8:25 PM Pacific, in [PR 35](https://github.com/ZachG88/Aspect_Seattle/pull/35)
+**Last updated:** December 22, 2026, 8:14 PM Pacific, in [PR 36](https://github.com/ZachG88/Aspect_Seattle/pull/36)
 
 **Now:** all four layers work from start to finish: building permits, street conditions, fire and medical activity, and transit. All four are on `main` ([PR 31](https://github.com/ZachG88/Aspect_Seattle/pull/31)). Run the site locally and search a Seattle address. It shows permits, street requests and transit stops on a map, and a card for each layer. Fire and medical calls appear only as area totals: exact on their card, and as ranges for quarter-mile squares on the map. The first three cards compare with past years and the whole city, and chart each past year and the last 60 months. The transit card compares with the middle Seattle address and charts trips by hour, because schedules have no past data. On `dev`, a "What changed" view above the map also shows how each of the first three layers changed over 30, 60 and 90 days and a year, and whether that is unusual for Seattle. It is not online yet.
 
