@@ -153,6 +153,7 @@ uv run --env-file .env python -m ingest.addresses          # about two minutes
 uv run --env-file .env pytest
 uv run --env-file .env uvicorn api.main:app --reload   # http://localhost:8000/v1/health
 cd web && npm ci && npm run dev                        # http://localhost:3000
+cd web && npm run build && npm test                    # first time: npx playwright install chromium
 ```
 
 Schema changes go in a new numbered file in `db/migrations/`. Never edit one that has been merged.
