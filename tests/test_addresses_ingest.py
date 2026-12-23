@@ -119,3 +119,14 @@ def test_bad_source_changes_nothing(conn, source, problem):
     status, *_, error = last_run(conn)
     assert status == "failed"
     assert problem in error
+
+
+def test_shows_progress_at_intervals_and_at_the_end(conn, monkeypatch, capsys):
+    monkeypatch.setattr(addresses, "PAGE_SIZE", 1)
+    monkeypatch.setattr(addresses, "PROGRESS_EVERY", 2)
+    run(Source(*(feature(i, f"{i} TEST ST") for i in range(1, 6))))
+    assert capsys.readouterr().out.splitlines() == [
+        "Read 2 of 5 addresses.",
+        "Read 4 of 5 addresses.",
+        "Read 5 of 5 addresses.",
+    ]

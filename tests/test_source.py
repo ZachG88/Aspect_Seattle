@@ -16,7 +16,12 @@ def test_an_error_sent_as_success_is_an_error(monkeypatch):
         def read(self):
             return b'{"error": {"code": 400, "message": "Invalid query"}}'
 
-    monkeypatch.setattr(source, "urlopen", lambda url, *, timeout, context: Reply())
+    def urlopen(url, *, timeout, context):
+        assert context.verify_mode == ssl.CERT_REQUIRED
+        assert context.get_ca_certs()
+        return Reply()
+
+    monkeypatch.setattr(source, "urlopen", urlopen)
     with pytest.raises(ValueError, match="Invalid query"):
         source.fetch_json("https://example.org")
 

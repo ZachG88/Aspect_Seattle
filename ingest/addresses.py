@@ -25,6 +25,7 @@ DISTRICTS_URL = (
 )
 DISTRICTS = 7
 PAGE_SIZE = 2000  # The most the source returns at once.
+PROGRESS_EVERY = 50_000
 
 
 def to_record(feature: dict[str, Any]) -> Record:
@@ -84,7 +85,7 @@ def run(fetch: Fetch = fetch_json) -> int:
                 )
             )
             r.save(to_record(feature) for feature in page["features"])
-            if r.records_saved % 50_000 == 0 or r.records_saved == expected:
+            if r.records_saved % PROGRESS_EVERY == 0 or r.records_saved == expected:
                 print(f"Read {r.records_saved} of {expected} addresses.", flush=True)
 
         # Pages read either side of a source update may skip or repeat rows.
@@ -131,4 +132,4 @@ def _query(url: str, **params: Any) -> str:
 
 
 if __name__ == "__main__":
-    print(f"Saved {run()} addresses.")
+    print(f"Saved {run()} addresses inside the city limits.")
