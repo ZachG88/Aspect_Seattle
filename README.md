@@ -1,7 +1,7 @@
 # Aspect Seattle
 See what is actually happening around any Seattle address, with a source for every number.
 
-> Status: planning. Nothing below is built yet.
+> Status: early build. The repository, database schema and tests are set up. No data layer exists yet.
 
 ## Why
 
@@ -61,6 +61,7 @@ Public datasets -> Python ingestion -> Postgres + PostGIS -> API -> Website
 ingest/    one module per dataset
 api/       metrics and endpoints
 web/       resident site
+db/        connection and schema migrations, shared by ingest/ and api/
 docs/      data sources and methods
 tests/     fixtures and shared tests
 ```
@@ -90,6 +91,21 @@ tests/     fixtures and shared tests
 - Public API, bulk downloads, versioned snapshots and a methods page
 - Labeled local business sponsorships
 - More layers, including crime if location quality and context can be handled well
+
+## Development
+
+Needs Docker, [uv](https://docs.astral.sh/uv/) and Node 22.
+
+```
+cp .env.example .env
+docker compose up -d --wait
+uv run --env-file .env python -m db.migrate
+uv run --env-file .env pytest
+uv run --env-file .env uvicorn api.main:app --reload   # http://localhost:8000/v1/health
+cd web && npm ci && npm run dev                        # http://localhost:3000
+```
+
+Schema changes go in a new numbered file in `db/migrations/`. Never edit one that has been merged.
 
 ## Secrets
 
