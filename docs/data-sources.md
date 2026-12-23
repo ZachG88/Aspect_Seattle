@@ -11,7 +11,8 @@ This records what each version 1 source contains and allows. "Last 12 months" me
 | [Building Permits](#building-permits) | 41, confirmed | Street address and point | Daily | Allowed (public domain) | Not required by the dataset; credit City of Seattle |
 | [Customer Service Requests](#customer-service-requests) | 16, confirmed | Street address and point | Daily | Allowed (public domain) | Same |
 | [Real Time Fire 911 Calls](#real-time-fire-911-calls) | 7, confirmed | Street address or intersection, and point | Every 5 minutes | Allowed (public domain) | Same |
-| [Consolidated GTFS](#puget-sound-consolidated-gtfs-schedule) | 13 files, confirmed | Stop coordinates | **Retires at the end of 2026** | Not excluded, but conditions apply | None required; agency names and marks restricted |
+| [Transit agency feeds](#replacement-feeds) (7) | Confirmed 2026-12-23 | Stop coordinates | Each agency's own schedule | Not excluded, but conditions apply | Pierce Transit asks for a credit line; agency names and marks restricted |
+| [Consolidated GTFS](#puget-sound-consolidated-gtfs-schedule) | 13 files, confirmed | Stop coordinates | **Retires at the end of 2026** | Same | None required; agency names and marks restricted |
 
 ## What this changes in the version 1 plan
 
@@ -137,27 +138,54 @@ Small totals are shown exactly, so someone who compares many overlapping searche
 - **Attribution:** not required. We may name the listed agencies as the source on an "AS IS" basis. We may not use their marks, or put an agency's name in the name of a business or app.
 - **Passing data on:** we must give the same terms to anyone who receives the data from us.
 - **Other duties:** provide an email address, share usage figures on request, use the most current data, "not change the Data as published", and indemnify the agencies.
-- **Gap:** the terms do not say whether computing measures from the data counts as changing it. Ask open_transit_data@soundtransit.org before launch.
+- **Gap:** the terms do not say whether computing measures from the data counts as changing it. They were read again on 2026-12-23 and this is still unclear. Ask open_transit_data@soundtransit.org before launch.
 - **Gap:** Kitsap Transit and the monorail are not named in the terms. Their own terms were not checked.
 
 ### Replacement feeds
 
-Which agencies serve Seattle was worked out from the 2026-12-11 consolidated file, using a rough rectangle around the city. Feed contents are from Sound Transit's [migration guide](https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/consolidated-schedule-decommissioning).
+Checked 2026-12-23. All seven feeds were downloaded from the links on Sound Transit's [downloads page](https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/otd-downloads) and opened. No key is needed. "Seattle stops" are stops with departures inside a rough rectangle around the city (latitude 47.48 to 47.745, longitude -122.45 to -122.22), so a few are just outside it.
 
-| Feed | Why it matters in Seattle |
-|---|---|
-| [King County Metro](https://www.soundtransit.org/GTFS-KCM/google_transit.zip) | Most service: Metro buses, Seattle Streetcar, Water Taxi, and some ST Express |
-| [Sound Transit](https://www.soundtransit.org/GTFS-rail/40_gtfs.zip) | Link light rail and Sounder |
-| [Community Transit](https://www.soundtransit.org/GTFS-CT/current.zip) and [Pierce Transit](https://www.soundtransit.org/GTFS-PT/gtfs.zip) | Only for the ST Express routes they operate |
-| [Washington State Ferries](https://business.wsdot.wa.gov/Transit/csv_files/wsf/google_transit.zip) | Two Seattle terminals |
-| [Seattle Center Monorail](https://raw.githubusercontent.com/Seattle-Monorail-Services/gtfs/main/96_gtfs.zip) | Two stations |
-| [Kitsap Transit](https://pride.kitsaptransit.com/gtfs/google_transit.zip) | One Seattle stop |
+| Feed | What it runs in Seattle | Seattle stops | Schedule dates | Last changed |
+|---|---|---|---|---|
+| [King County Metro](https://www.soundtransit.org/GTFS-KCM/google_transit.zip) | Metro buses, Seattle Streetcar, Water Taxi, ST Express 522, 542, 545, 547 | 2,976 | 2026-12-17 to 2027-03-26 | 2026-12-17 |
+| [Sound Transit](https://www.soundtransit.org/GTFS-rail/40_gtfs.zip) | 1 and 2 Lines, Sounder N and S Lines, replacement shuttles | 48 | 2026-12-22 to 2027-03-26 | 2026-12-22 |
+| [Pierce Transit](https://www.soundtransit.org/GTFS-PT/gtfs.zip) | ST Express 560, 577, 578, 590, 592, 594, 595, 597 | 45 | 2026-12-13 to 2027-03-27 | 2026-11-30 |
+| [Community Transit](https://www.soundtransit.org/GTFS-CT/current.zip) | ST Express 510, 512 | 18 | 2026-11-30 to 2027-03-26 | 2026-12-02 |
+| [Washington State Ferries](https://business.wsdot.wa.gov/Transit/csv_files/wsf/google_transit.zip) | Seattle and Fauntleroy terminals | 2 | 2026-12-22 to 2027-02-14 | 2026-12-22 |
+| [Seattle Center Monorail](https://raw.githubusercontent.com/Seattle-Monorail-Services/gtfs/main/96_gtfs.zip) | Westlake Center and Seattle Center | 2 | 2026-12-17 to 2027-05-27 | Not given |
+| [Kitsap Transit](https://pride.kitsaptransit.com/gtfs/google_transit.zip) | Fast ferries from Pier 50 | 1 | 2026-12-06 to 2027-03-13 | 2026-11-25 |
 
-Everett Transit and Intercity Transit had no stops in Seattle.
+Dates come from `feed_info`, except Washington State Ferries, which has no `feed_info` file and whose dates come from `calendar`. "Last changed" is the date the download reported, in Pacific time. Everett Transit and Intercity Transit had no stops in Seattle. **Gap:** Amtrak Cascades stops in Seattle and is in the consolidated file (8 trips), but in none of these seven feeds, so the transit layer will leave it out and should say so.
 
-**What merging needs:** the guide warns that agencies reuse the same stop and trip IDs, so prefix every ID by feed. The same station also appears once per feed, so nearby stops must be matched to avoid double counting.
+**Files and columns we need.** Every feed has `agency`, `stops`, `routes`, `trips`, `stop_times` and `calendar` with these columns:
 
-**Gap:** the agency feeds were not opened. The King County Metro and Sound Transit links redirect to `metro.kingcounty.gov` and `feeds.soundtransit.org`, which were blocked from the environment used for this check.
+- `stops`: `stop_id`, `stop_name`, `stop_lat`, `stop_lon`
+- `routes`: `route_id`, `agency_id`, `route_short_name`, `route_long_name`, `route_type`
+- `trips`: `trip_id`, `route_id`, `service_id`, `direction_id`
+- `stop_times`: `trip_id`, `stop_id`, `departure_time`, `stop_sequence`; `pickup_type` in every feed but the monorail's
+- `calendar`: `service_id`, `monday` to `sunday`, `start_date`, `end_date`
+- `calendar_dates`: `service_id`, `date`, `exception_type`; missing from Washington State Ferries
+
+**What we found**
+
+- **No route is in two feeds.** Each ST Express route is only in the feed of the agency that operates it, so adding feeds together does not count a trip twice.
+- **One ferry sailing can be two trips.** Washington State Ferries lists a Fauntleroy sailing that serves both Vashon and Southworth once for each destination. On 2027-01-12, Fauntleroy has 59 trips but 37 departure times; in all 22 pairs, the part of `block_id` after the last `_` matches. *Inference:* that part is the vessel. Count trips of this feed as one sailing when the terminal, departure time and vessel all match. Time alone is not enough: at 06:10 one boat leaves Seattle for Bainbridge Island and another for Bremerton. No other feed has trips that share a stop, time and block.
+- **`direction_id` is blank on every Washington State Ferries trip.** Each direction has its own `route_id`, so use that instead.
+- **IDs do repeat.** 3 Community Transit and 5 Pierce Transit stop IDs in the Seattle area match unrelated King County Metro ones. Prefix every ID by feed.
+- **Stops do repeat.** 60 pairs of stops from different feeds are within 15 m of each other, mostly King County Metro with Pierce Transit (31) or Community Transit (12). Count trips (or ferry sailings, as above), not stops, or one place looks like two.
+- **Departure times run past 24:00** for trips after midnight that belong to the day before. No departure time is blank.
+- **The last stop of a trip is an arrival**, not a departure anyone can board, though it has a departure time.
+- **`calendar` alone is not enough.** The King County Metro feed has 732 dated exceptions. Holidays run less: 6,615 of its trips serve the Seattle area on December 25, against 9,118 on most January weekdays.
+- **One day is not every day.** Sound Transit adds shuttles only on January 19 to 21, 2027, and runs slightly fewer trips on January 26 to 28. The monorail's trips vary from weekday to weekday. Choose an ordinary day for a "typical weekday" and show its date.
+- **`route_type` for the monorail** is 12 in its own feed but 2 (rail) in the consolidated file.
+- Some text files begin with a byte order mark, which must be skipped when reading column names.
+
+**What schedules cannot show**
+
+- Lateness, cancellations or crowding. These are planned times.
+- The past. Each feed holds only current and coming service, so a comparison with earlier years is not possible from this source.
+
+**Terms.** The [terms above](#puget-sound-consolidated-gtfs-schedule) cover data offered through Sound Transit's portal, which links to all seven feeds. Pierce Transit's feed adds its own `license.txt`: copying and use in applications are allowed if the source is credited, it suggests the words "Transit data provided by Pierce Transit via GTFS.", and we may not imply its endorsement. The other six feeds contain no license file. **Gap:** Kitsap Transit, the monorail and Washington State Ferries may publish separate terms on their own sites; these were not checked.
 
 ## Address search
 
@@ -176,5 +204,5 @@ Checked 2026-12-23. Search runs on our own server, so a typed address is never s
 ## How this was checked
 
 - City datasets: read the live metadata and ran count queries through the portal's API. The Open Data Policy PDF was read from a stored copy, not the live file.
-- Transit: downloaded and opened the consolidated file, and read the live Sound Transit pages.
+- Transit: downloaded and opened the consolidated file and, on 2026-12-23, the seven agency feeds. Read the live Sound Transit pages.
 - To repeat a count, use for example: `https://data.seattle.gov/resource/kzjm-xkqj.json?$select=count(*),count(latitude)`
