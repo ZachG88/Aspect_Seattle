@@ -427,7 +427,7 @@ function areaCell(
             ? past_average !== null && `The ${years} is about ${about(past_average)}`
             : `${number(count)} ${LAYERS[key].noun}${against(past_average, null, years)}`}
         </Figure>
-        {rate !== null && <p>{number(rate)} per square mile</p>}
+        {rate !== null && <p>{about(rate)} per square mile</p>}
         {change !== null && (
           // No map color, because its strip marks the average with the line
           // that means the middle Seattle address here.
