@@ -5,7 +5,7 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 6:57 PM Pacific, in [PR 24](https://github.com/ZachG88/Aspect_Seattle/pull/24)
+**Last updated:** December 22, 2026, 6:59 PM Pacific, in [PR 24](https://github.com/ZachG88/Aspect_Seattle/pull/24)
 
 **Now:** two of the four layers work from start to finish: building permits, which are on `main` ([PR 13](https://github.com/ZachG88/Aspect_Seattle/pull/13)), and street conditions, which are on `dev`. Run the site locally and search a Seattle address. It shows permits and street requests on a map, with a card for each that compares them to past years and the whole city. It is not online yet. Fire and medical activity has data but does not appear on the site yet.
 
@@ -45,10 +45,11 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 ### Known gaps
 
 - Before launch, keep search locations out of the server logs and limit how often one visitor can search. See [what we keep about searches](docs/data-sources.md#address-search).
+- The map's street request squares cannot be reached by keyboard. The card gives the totals, but not each square's.
 - The city's address list states no license. Confirm its terms with the city before launch.
 - Nothing refreshes the data nightly yet. That needs a choice of host.
 - Permit data is treated as complete through the day before the city's last update. That rests on one observed update, so check more before showing the latest days as complete.
-- Fire and medical call groups go by what each type's name says, because the city publishes no list. Ask the Fire Department to confirm them before launch.
+- Fire and medical call groups go by what each type's name says, because the city publishes no list. Ask the Fire Department to confirm them before launch. If the city renames a common type, the load stops until we add the new name.
 - The transit terms do not say whether computing measures counts as changing the data. Ask Sound Transit before launch.
 - Transit schedules cover only current and coming service, so the transit card cannot compare with past years. The agency feeds also leave out Amtrak.
 

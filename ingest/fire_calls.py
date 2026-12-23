@@ -5,7 +5,7 @@ totals, so we store just what counting needs: each call's number, time, point
 and broad group. The address and the exact type are not stored.
 """
 
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
@@ -26,6 +26,10 @@ PACIFIC = ZoneInfo("America/Los_Angeles")
 
 # A year is compared with the five years before it, so older calls are not kept.
 YEARS = 6
+
+# A few calls of a new type count as other. More than this share of the last 30
+# days suggests that a common type was renamed, which would skew the groups.
+NEW_TYPE_LIMIT = 0.01
 
 # The city publishes no list of call types, so these groups go by what each name
 # says. Every type seen since January 2020 is listed.
@@ -211,6 +215,7 @@ OTHER = {
     "Wires Down",
 }
 TESTS = {"TEST - MIS TEST", "Testing Only"}
+KNOWN = MEDICAL | FIRE | OTHER
 
 
 def group(call_type: str | None) -> str:
@@ -254,7 +259,8 @@ def run(fetch: Fetch = fetch_json) -> int:
         before = r.count()
         updated = datetime.fromtimestamp(fetch(METADATA_URL)["rowsUpdatedAt"], UTC)
         # The source changes every few minutes, so read only days that are over.
-        end = updated.astimezone(PACIFIC).date()
+        # The hour lets the last calls before midnight arrive.
+        end = (updated - timedelta(hours=1)).astimezone(PACIFIC).date()
         start = date(end.year - YEARS, 1, 1)
         where = f"datetime >= '{start}' AND datetime < '{end}'"
         expected = _count(fetch, where)
@@ -263,6 +269,8 @@ def run(fetch: Fetch = fetch_json) -> int:
         tests = 0
         days: set[str] = set()
         unknown: set[str] = set()
+        recent = recent_unknown = 0
+        recent_start = str(end - timedelta(days=30))
         for offset in range(0, expected, PAGE_SIZE):
             page = fetch(
                 _url(
@@ -280,9 +288,13 @@ def run(fetch: Fetch = fetch_json) -> int:
             read += len(page)
             tests += len(page) - len(calls)
             days |= {row["datetime"][:10] for row in calls}
-            unknown |= {row.get("type") or "(blank)" for row in calls} - (
-                MEDICAL | FIRE | OTHER
-            )
+            for row in calls:
+                is_unknown = row.get("type") not in KNOWN
+                if is_unknown:
+                    unknown.add(row.get("type") or "(blank)")
+                if row["datetime"] >= recent_start:
+                    recent += 1
+                    recent_unknown += is_unknown
             print(f"Read {read} of {expected} calls.", flush=True)
 
         # Pages read either side of a source change may skip or repeat rows.
@@ -297,8 +309,11 @@ def run(fetch: Fetch = fetch_json) -> int:
         missing = (end - start).days - len(days)
         if missing:
             raise ValueError(f"{missing} days have no calls")
+        names = ", ".join(sorted(unknown))
+        if recent_unknown > recent * NEW_TYPE_LIMIT:
+            raise ValueError(f"too many calls of new types, so add them: {names}")
         if unknown:
-            print(f"New call types, counted as other: {', '.join(sorted(unknown))}")
+            print(f"New call types, counted as other: {names}")
 
         r.source_updated_at = updated
         r.covers_from = datetime.combine(start, time(), PACIFIC)
