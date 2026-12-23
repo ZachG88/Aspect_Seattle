@@ -15,6 +15,9 @@ import { number } from "./what-changed";
 export const HOMES_NOTE =
   "What homes sold for, not what any home is worth. The figures always cover a full year, whatever period you choose, because fewer sales give a shaky median.";
 
+export const HOMES_LEFT_OUT =
+  "Left out: the last few weeks, because sales take time to reach the county’s file, and sales that were not at an open-market price, such as those between relatives.";
+
 const HOME_KEYS = Object.keys(HOMES) as Home[];
 const TOO_FEW = "Too few sales";
 
@@ -193,10 +196,8 @@ export function HomeCard({ data }: { data: HomeSales }) {
 
       <footer>
         <p>
-          {HOMES_NOTE} A median needs at least 10 sales. Left out: the last few
-          weeks, because sales take time to reach the county’s file, and sales
-          that were not at an open-market price, such as those between relatives.
-          Homes for sale now are not included.
+          {HOMES_NOTE} A median needs at least 10 sales. {HOMES_LEFT_OUT} Homes for
+          sale now are not included.
         </p>
         <SourceNote source={source} by="county" />
       </footer>

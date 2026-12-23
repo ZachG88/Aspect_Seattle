@@ -3289,6 +3289,26 @@ test("keeps the map's other layers when home prices are not loaded", async ({ pa
   await expect(panel(page)).toContainText("180 street requests citywide");
 });
 
+test("shows the map's other layers while home prices are still loading", async ({ page }) => {
+  let answer = () => {};
+  const wait = new Promise<void>((done) => (answer = done));
+  await open(page, {
+    hoodHomes: async (route) => {
+      await wait;
+      await route.fulfill({ json: HOOD_HOMES });
+    },
+  });
+  await expect(panel(page)).toContainText("180 street requests citywide");
+  await panel(page).locator(".areas").getByRole("button", { name: "Ballard" }).click();
+  await expect(topicCard(page, "Home prices")).toContainText("Loading…");
+  await tab(page, "Home prices").click();
+  await expect(panel(page).getByRole("status")).toHaveText("Loading…");
+  answer();
+  await expect(topicCard(page, "Home prices")).toContainText("$540,000");
+  await expect(topicCard(page, "Home prices")).toContainText("not adjusted for inflation");
+  await expect(topicCard(page, "Home prices")).toContainText("Left out: the last few weeks");
+});
+
 test("compares home prices for an address and a neighborhood", async ({ page }) => {
   await open(page);
   await compareAreas(page, "Broadway");

@@ -54,7 +54,7 @@ import {
   TRIP_COLORS,
   tripShade,
 } from "./city-figures";
-import { AreaHomes, HOMES_NOTE, KindChoice, pick } from "./homes";
+import { AreaHomes, HOMES_LEFT_OUT, HOMES_NOTE, KindChoice, pick } from "./homes";
 import { PARK_ROWS, PARKS_CAVEAT } from "./parks-card";
 import { CALLS_CAVEAT, NAMES, number, percent, Strip } from "./what-changed";
 
@@ -94,7 +94,7 @@ const MEASURES: Record<
     title: "Home prices",
     tab: "Home prices",
     noun: "homes sold",
-    note: `${HOMES_NOTE} More condos or more houses among the sales also move the median of all homes, so pick one kind to compare places.`,
+    note: `${HOMES_NOTE} Prices are not adjusted for inflation. ${HOMES_LEFT_OUT} More condos or more houses among the sales also move the median of all homes, so pick one kind to compare places.`,
   },
   building_permits: {
     title: "Building permits",
@@ -373,11 +373,11 @@ export default function City({
             {problem.replace(/\.$/, "")}. You can still search for an address.
           </p>
         )}
-        {problem && !(selected && counts && transit && parks && data.homes) ? null : !neighborhoods ||
+        {problem && !(selected && counts && transit && parks && (data.homes || measure !== "homes")) ? null : !neighborhoods ||
           !counts ||
           !transit ||
           !parks ||
-          !data.homes ? (
+          (measure === "homes" && !data.homes) ? (
           <p role="status">Loading…</p>
         ) : selected ? (
           <>
@@ -398,6 +398,7 @@ export default function City({
                 transit={trips}
                 parks={green}
                 homes={homes}
+                loading={key === "homes" && !data.homes}
               />
             ))}
           </>
@@ -750,6 +751,7 @@ function Card({
   transit,
   parks,
   homes,
+  loading,
 }: {
   measure: Measure;
   open: boolean;
@@ -761,6 +763,7 @@ function Card({
   transit: NeighborhoodTransit | null;
   parks: NeighborhoodParks | null;
   homes: NeighborhoodHomeSales | null;
+  loading: boolean;
 }) {
   const { title, note } = MEASURES[measure];
   const total = layer?.neighborhoods[name];
@@ -778,7 +781,7 @@ function Card({
       : measure === "homes"
         ? homes
           ? homeFigure(homes.neighborhoods[name])
-          : ["", "Not loaded"]
+          : ["", loading ? "Loading…" : "Not loaded"]
         : [
             total && total.count !== null ? number(total.count) : "",
             changeShade(total).text,
