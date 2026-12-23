@@ -5,7 +5,7 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 6:31 PM Pacific, in [PR 15](https://github.com/ZachG88/Aspect_Seattle/pull/15)
+**Last updated:** December 22, 2026, 6:37 PM Pacific, in [PR 18](https://github.com/ZachG88/Aspect_Seattle/pull/18)
 
 **Now:** building permits, the first of four layers, work from start to finish and are on `main` ([PR 13](https://github.com/ZachG88/Aspect_Seattle/pull/13)). Run the site locally, search a Seattle address, and it shows nearby permits on a map with a card comparing them to past years and the whole city. It is not online yet.
 
@@ -17,7 +17,7 @@ This section describes the `dev` branch and changes when a pull request merges. 
 |---|---|
 | 1. Repo setup, schema and tests | ✅ Done ([PR 1](https://github.com/ZachG88/Aspect_Seattle/pull/1)) |
 | 2. Building permits, start to finish | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12) added the card and map) |
-| 3. Remaining three layers | In progress: transit feeds checked ([PR 15](https://github.com/ZachG88/Aspect_Seattle/pull/15)) |
+| 3. Remaining three layers | In progress: transit schedules load ([PR 18](https://github.com/ZachG88/Aspect_Seattle/pull/18)) |
 | 4. "What changed" view and citywide comparisons | Not started, except permit comparisons on the card |
 | 5. Plain-English summary | Not started |
 | 6. Public launch and feedback | Not started |
@@ -29,7 +29,7 @@ This section describes the `dev` branch and changes when a pull request merges. 
 | Building permits | ✅ Done | ✅ Done ([PR 4](https://github.com/ZachG88/Aspect_Seattle/pull/4)) | ✅ Done ([PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6), more tests in [PR 11](https://github.com/ZachG88/Aspect_Seattle/pull/11)) | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12)) |
 | Street conditions | ✅ Done | Not started | Not started | Not started |
 | Fire and medical activity | ✅ Done | Not started | Not started | Not started |
-| Transit | ✅ Done ([what we found](docs/data-sources.md#replacement-feeds)) | Not started | Not started | Not started |
+| Transit | ✅ Done ([what we found](docs/data-sources.md#replacement-feeds)) | ✅ Done ([PR 18](https://github.com/ZachG88/Aspect_Seattle/pull/18)) | Not started | Not started |
 
 Address search, which every card needs, is ready in the API ([PR 10](https://github.com/ZachG88/Aspect_Seattle/pull/10)). It uses the city's own address list, stored in our database, so typed addresses never leave our server.
 
@@ -39,7 +39,7 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 
 ### Up next
 
-1. Build the remaining three layers. For transit, loading the agency schedules is next.
+1. Build the remaining three layers. For transit, the API is next.
 
 ### Known gaps
 
