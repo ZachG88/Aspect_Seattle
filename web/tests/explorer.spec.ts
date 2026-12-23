@@ -1090,6 +1090,9 @@ test("shows the fire card alone, without a map, when the others fail", async ({
     permits: down,
     streetsRoute: down,
     transit: down,
+    parks: down,
+    attractions: down,
+    homes: down,
     fire: {
       nearby: { ...FIRE.nearby, calls: 1 },
       citywide_without_location: 0,
@@ -1917,6 +1920,9 @@ test("offers the fire and medical map when the other layers fail", async ({ page
     permits: down,
     streetsRoute: down,
     transit: down,
+    parks: down,
+    attractions: down,
+    homes: down,
     fire: { map: CALL_MAP },
   });
   await search(page);
@@ -2522,6 +2528,30 @@ test("asks for the chosen period, and keeps the old dates until it arrives", asy
   await expect(panel(page)).toContainText("Nov 22, 2026 to Dec 21, 2026");
 });
 
+test("keeps a search made before the browser reports the last move", async ({ page }) => {
+  // Opening a neighborhood changes the address bar, and the event for that can
+  // come after the next search. Make it always come late.
+  await page.addInitScript(() => {
+    const add = window.addEventListener.bind(window) as (...args: unknown[]) => void;
+    window.addEventListener = ((type: string, listener: (event: Event) => void, more: unknown) =>
+      add(
+        type,
+        type === "hashchange" ? (event: Event) => setTimeout(() => listener(event), 300) : listener,
+        more,
+      )) as typeof window.addEventListener;
+  });
+  await open(page);
+  await expect(panel(page)).toContainText("All neighborhoods");
+  await search(page, "adams");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Ballard");
+  await search(page, "Capitol Hill");
+  // Past the late event.
+  await page.waitForTimeout(600);
+  await expect(
+    page.getByRole("list", { name: "Matching neighborhoods" }).getByRole("button"),
+  ).toHaveText(["Broadway", "Madison Park"]);
+});
+
 test("finds a neighborhood by any of its names without an address lookup", async ({
   page,
 }) => {
@@ -3113,6 +3143,7 @@ test("uses the whole page when an address has no figures", async ({ page }) => {
     transit: fail,
     parks: fail,
     attractions: fail,
+    homes: fail,
     changes: fail,
   });
   await search(page);
