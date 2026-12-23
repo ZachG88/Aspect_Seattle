@@ -131,7 +131,7 @@ ID `kzjm-xkqj` · [dataset](https://data.seattle.gov/d/kzjm-xkqj) · [metadata](
 
 ### Replacement feeds
 
-Checked 2026-12-23. All seven feeds were downloaded from the links on Sound Transit's [downloads page](https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/otd-downloads) and opened. No key is needed. "Seattle stops" are stops with departures inside a rough rectangle around the city, so a few are just outside it.
+Checked 2026-12-23. All seven feeds were downloaded from the links on Sound Transit's [downloads page](https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/otd-downloads) and opened. No key is needed. "Seattle stops" are stops with departures inside a rough rectangle around the city (latitude 47.48 to 47.745, longitude -122.45 to -122.22), so a few are just outside it.
 
 | Feed | What it runs in Seattle | Seattle stops | Schedule dates | Last changed |
 |---|---|---|---|---|
@@ -143,7 +143,7 @@ Checked 2026-12-23. All seven feeds were downloaded from the links on Sound Tran
 | [Seattle Center Monorail](https://raw.githubusercontent.com/Seattle-Monorail-Services/gtfs/main/96_gtfs.zip) | Westlake Center and Seattle Center | 2 | 2026-12-17 to 2027-05-27 | Not given |
 | [Kitsap Transit](https://pride.kitsaptransit.com/gtfs/google_transit.zip) | Fast ferries from Pier 50 | 1 | 2026-12-06 to 2027-03-13 | 2026-11-25 |
 
-Dates come from `feed_info`, except Washington State Ferries, which has no `feed_info` file and whose dates come from `calendar`. "Last changed" is the date the download reported, in Pacific time. Everett Transit and Intercity Transit had no stops in Seattle.
+Dates come from `feed_info`, except Washington State Ferries, which has no `feed_info` file and whose dates come from `calendar`. "Last changed" is the date the download reported, in Pacific time. Everett Transit and Intercity Transit had no stops in Seattle. **Gap:** Amtrak Cascades stops in Seattle and is in the consolidated file (8 trips), but in none of these seven feeds, so the transit layer will leave it out and should say so.
 
 **Files and columns we need.** Every feed has `agency`, `stops`, `routes`, `trips`, `stop_times` and `calendar` with these columns:
 
@@ -157,12 +157,14 @@ Dates come from `feed_info`, except Washington State Ferries, which has no `feed
 **What we found**
 
 - **No route is in two feeds.** Each ST Express route is only in the feed of the agency that operates it, so adding feeds together does not count a trip twice.
+- **One ferry sailing can be two trips.** Washington State Ferries lists a Fauntleroy sailing that serves both Vashon and Southworth once for each destination. On 2027-01-12, Fauntleroy has 59 trips but 37 departure times; in all 22 pairs, the part of `block_id` after the last `_` matches. *Inference:* that part is the vessel. Count trips of this feed as one sailing when the terminal, departure time and vessel all match. Time alone is not enough: at 06:10 one boat leaves Seattle for Bainbridge Island and another for Bremerton. No other feed has trips that share a stop, time and block.
+- **`direction_id` is blank on every Washington State Ferries trip.** Each direction has its own `route_id`, so use that instead.
 - **IDs do repeat.** 3 Community Transit and 5 Pierce Transit stop IDs in the Seattle area match unrelated King County Metro ones. Prefix every ID by feed.
-- **Stops do repeat.** 60 pairs of stops from different feeds are within 15 m of each other, mostly King County Metro with Pierce Transit (31) or Community Transit (12). Count trips, not stops, or one place looks like two.
+- **Stops do repeat.** 60 pairs of stops from different feeds are within 15 m of each other, mostly King County Metro with Pierce Transit (31) or Community Transit (12). Count trips (or ferry sailings, as above), not stops, or one place looks like two.
 - **Departure times run past 24:00** for trips after midnight that belong to the day before. No departure time is blank.
 - **The last stop of a trip is an arrival**, not a departure anyone can board, though it has a departure time.
 - **`calendar` alone is not enough.** The King County Metro feed has 732 dated exceptions. Holidays run less: 6,615 of its trips serve the Seattle area on December 25, against 9,118 on most January weekdays.
-- **One day is not every day.** Sound Transit adds shuttles only on January 19 to 21, 2027, and the monorail's trips vary from weekday to weekday. Choose an ordinary day for a "typical weekday" and show its date.
+- **One day is not every day.** Sound Transit adds shuttles only on January 19 to 21, 2027, and runs slightly fewer trips on January 26 to 28. The monorail's trips vary from weekday to weekday. Choose an ordinary day for a "typical weekday" and show its date.
 - **`route_type` for the monorail** is 12 in its own feed but 2 (rail) in the consolidated file.
 - Some text files begin with a byte order mark, which must be skipped when reading column names.
 

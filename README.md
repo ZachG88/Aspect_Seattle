@@ -5,7 +5,7 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 6:26 PM Pacific, in [PR 15](https://github.com/ZachG88/Aspect_Seattle/pull/15)
+**Last updated:** December 22, 2026, 6:31 PM Pacific, in [PR 15](https://github.com/ZachG88/Aspect_Seattle/pull/15)
 
 **Now:** building permits, the first of four layers, work from start to finish and are on `main` ([PR 13](https://github.com/ZachG88/Aspect_Seattle/pull/13)). Run the site locally, search a Seattle address, and it shows nearby permits on a map with a card comparing them to past years and the whole city. It is not online yet.
 
@@ -48,7 +48,7 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 - Nothing refreshes the data nightly yet. That needs a choice of host.
 - Permit data is treated as complete through the day before the city's last update. That rests on one observed update, so check more before showing the latest days as complete.
 - The transit terms do not say whether computing measures counts as changing the data. Ask Sound Transit before launch.
-- Transit schedules cover only current and coming service, so the transit card cannot compare with past years.
+- Transit schedules cover only current and coming service, so the transit card cannot compare with past years. The agency feeds also leave out Amtrak.
 
 ## Why
 
