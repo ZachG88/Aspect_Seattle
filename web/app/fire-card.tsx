@@ -39,6 +39,7 @@ export default function FireCard({
       <Comparison
         caption="Is that unusual?"
         heading="Area"
+        period={period}
         years={years}
         rows={[
           ["Nearby", { ...nearby, now: nearby.calls }],
@@ -60,6 +61,7 @@ export default function FireCard({
       <Comparison
         caption="Nearby calls by group"
         heading="Group"
+        period={period}
         years={years}
         rows={(Object.keys(GROUPS) as CallGroup[]).map((group) => [
           GROUPS[group],

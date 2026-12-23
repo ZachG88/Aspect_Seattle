@@ -6,7 +6,7 @@ import {
   type LayerKey,
   TOPICS,
 } from "./api";
-import { formatPeriod, SourceNote } from "./card-parts";
+import { about, against, baseline, formatPeriod, SourceNote } from "./card-parts";
 
 export const LAYERS: Record<LayerKey, { title: string; noun: string }> = {
   building_permits: { title: "Building permits", noun: "permits" },
@@ -22,6 +22,9 @@ export const NAMES: Record<LayerKey, Record<string, string>> = {
   service_requests: TOPICS,
   fire_calls: GROUPS,
 };
+
+export const REQUESTS_NOTE =
+  "More requests don’t always mean worse streets. They can also mean more people reporting.";
 
 export const CALLS_CAVEAT =
   "Two common types of medical call stop appearing after May 31, 2025, so fewer calls may be a change in how they are recorded.";
@@ -57,7 +60,8 @@ export default function WhatChanged({
     <section className="card what-changed" aria-labelledby="what-changed-title">
       <h2 id="what-changed-title">What changed near {address}</h2>
       <p className="meta">
-        Within 0.5 miles, compared with the same dates in past years.
+        Within 0.5 miles, compared with the average for the same dates in the
+        years named beside each count.
       </p>
       <StripLegend />
 
@@ -83,7 +87,7 @@ export default function WhatChanged({
       <details>
         <summary>See all four periods at once</summary>
         <table>
-          <caption>Every period, compared with past years</caption>
+          <caption>Every period, compared with the same dates in earlier years</caption>
           <thead>
             <tr>
               <th scope="col">Period</th>
@@ -117,8 +121,7 @@ export default function WhatChanged({
 
       <footer>
         <p>
-          Unusual does not mean good or bad. More street requests can mean more
-          neighbors reporting, not worse streets.
+          Unusual does not mean good or bad. {REQUESTS_NOTE}
           {data.layers.some(({ key }) => key === "fire_calls") &&
             ` ${CALLS_CAVEAT}`}
         </p>
@@ -170,10 +173,10 @@ export function UnusualRule() {
         <li>
           It rose more, or dropped more, against its past average than at 9 in
           10 of the Seattle addresses we can compare. We measure the same
-          2,000 addresses each time and leave out those that usually have fewer
-          than 10.
+          2,000 addresses each time and leave out those that average fewer than
+          10.
         </li>
-        <li>This address usually has at least 10.</li>
+        <li>This address averages at least 10.</li>
       </ul>
       <p>
         If fewer than 1 in 10 of the measured addresses are left, or they have
@@ -192,14 +195,6 @@ export function Verdict({ change }: { change: Change }) {
   );
 }
 
-/** Follows a count, such as ", usually about 12 (50% more)". */
-export const againstUsual = ({
-  past_average,
-  change,
-}: Pick<Change, "past_average" | "change">) =>
-  (past_average === null ? "" : `, usually about ${number(past_average)}`) +
-  (change === null ? "" : ` (${percent(change)})`);
-
 function Layer({ layer, change }: { layer: LayerKey; change: Change }) {
   const { title, noun } = LAYERS[layer];
   const { count, biggest_difference: biggest } = change;
@@ -211,20 +206,24 @@ function Layer({ layer, change }: { layer: LayerKey; change: Change }) {
       </div>
       <p>
         <strong>{number(count)}</strong> {noun}
-        {againstUsual(change)}
+        {against(
+          change.past_average,
+          change.change,
+          baseline(change.period, change.past.length),
+        )}
       </p>
       {change.change !== null && <Strip change={change} at={change.change} />}
       <p className="meta">
         {explain(change, noun)}{" "}
         {biggest &&
-          `Biggest difference: ${NAMES[layer][biggest.name].toLowerCase()}, ${number(biggest.count)} (usually about ${number(biggest.past_average)}).`}
+          `Biggest difference: ${NAMES[layer][biggest.name].toLowerCase()}, ${number(biggest.count)} against an average of about ${about(biggest.past_average)}.`}
       </p>
       <p className="meta">{formatPeriod(change.period)}</p>
     </li>
   );
 }
 
-/** From none to double the usual count. The text beside it says the same. */
+/** From none to double the average count. The text beside it says the same. */
 export function Strip({
   change,
   at,
@@ -260,18 +259,21 @@ export function Strip({
       </div>
       <div className="scale">
         <span>None</span>
-        <span>Same as usual</span>
+        <span>Same as average</span>
         <span>Double or more</span>
       </div>
     </div>
   );
 }
 
-export function explain({ change, citywide, verdict, past }: Change, noun: string) {
+export function explain(
+  { change, citywide, verdict, past, period }: Change,
+  noun: string,
+) {
   const years = past.length + 1;
   if (past.length === 0) return "There are no past years to compare with.";
   if (change === null)
-    return `Usually fewer than 10 ${noun}, so a small difference would look like a big change.`;
+    return `The ${baseline(period, past.length)} is under 10 ${noun}, so a small difference would look like a big change.`;
   if (!citywide)
     return "We have no citywide range for this period, so we cannot say whether this is unusual.";
   if (verdict === "unusual_rise")

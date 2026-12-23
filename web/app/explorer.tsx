@@ -21,7 +21,7 @@ import { findNeighborhoods, neighborhoodAt, slug } from "./city-figures";
 import Comparison, { MAX_PLACES, PlaceList } from "./comparison";
 import FireCard from "./fire-card";
 import { HomeCard } from "./homes";
-import { CompareIcon, MapIcon, Mark, PinIcon } from "./icons";
+import { CompareIcon, MapIcon, Mark } from "./icons";
 import type { Shown } from "./layer-map";
 import ParksCard from "./parks-card";
 import SearchBox from "./search-box";
@@ -71,6 +71,8 @@ export default function Explorer() {
   /** Until something is opened, the page says how to begin. */
   const [started, setStarted] = useState(false);
   if (hash && !started) setStarted(true);
+  /** Closed by hand. Starting over does not bring it back, but a reload does. */
+  const [dismissed, setDismissed] = useState(false);
   /** Goes up to start the map again. */
   const [round, setRound] = useState(0);
   const [mapFocus, setMapFocus] = useState(0);
@@ -326,7 +328,7 @@ export default function Explorer() {
   else if (current && reports)
     status = [
       (permits || streets || fire || transit || parks || attractions || homes) && `Showing results near ${current.address}.`,
-      "error" in reports.streets && `Street conditions: ${reports.streets.error}`,
+      "error" in reports.streets && `Street requests: ${reports.streets.error}`,
       "error" in reports.fire && `Fire and medical activity: ${reports.fire.error}`,
       "error" in reports.transit && `Transit: ${reports.transit.error}`,
       "error" in reports.parks && `Parks: ${reports.parks.error}`,
@@ -487,7 +489,7 @@ export default function Explorer() {
 
   const sections = [
     changes && "data" in changes && ["what-changed-title", "What changed"],
-    streets && ["street-title", "Streets"],
+    streets && ["street-title", "Street requests"],
     fire && ["fire-title", "Fire and medical"],
     transit && ["transit-title", "Transit"],
     parks && ["parks-title", "Parks"],
@@ -505,41 +507,23 @@ export default function Explorer() {
     heading.scrollIntoView();
   }
 
-  const welcome = !started && (
-    <section className="welcome" aria-labelledby="welcome-title">
-      <h2 id="welcome-title">What is changing around Seattle?</h2>
+  const welcome = !started && !dismissed && (
+    <section className="welcome" aria-label="About this site">
       <p>
-        See street conditions, emergency calls, transit, parks, home prices and
-        building permits, compared with past years or the rest of the city. Every
-        number has a source.
+        Click a neighborhood to see what is changing there, or search for an
+        address.
       </p>
-      <ul>
-        <li>
-          <MapIcon />
-          <div>
-            <strong>Just exploring?</strong>
-            <p>Click a neighborhood on the map, or pick one from the list below.</p>
-          </div>
-        </li>
-        <li>
-          <PinIcon />
-          <div>
-            <strong>Have an address in mind?</strong>
-            <p>
-              See what is within half a mile of it, then compare it with other
-              places.
-            </p>
-            <div className="actions">
-              <button type="button" onClick={() => input.current?.focus()}>
-                Look it up
-              </button>
-              <a className="button quiet-button" href={`#${COMPARE}`}>
-                Compare places
-              </a>
-            </div>
-          </div>
-        </li>
-      </ul>
+      <button
+        type="button"
+        className="plain"
+        aria-label="Hide this introduction"
+        onClick={() => {
+          setDismissed(true);
+          setMapFocus((count) => count + 1);
+        }}
+      >
+        ×
+      </button>
     </section>
   );
 

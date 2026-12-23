@@ -34,13 +34,6 @@ export const MapIcon = icon(
 
 export const CompareIcon = icon(<path d="M4 20V10m5 10V4m6 16v-7m5 7V7" />);
 
-export const PinIcon = icon(
-  <>
-    <path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z" />
-    <circle cx="12" cy="9.5" r="2.5" />
-  </>,
-);
-
 /** Mount Rainier over the Sound. */
 export function Mark() {
   return (

@@ -6,6 +6,7 @@ import {
 } from "./api";
 import { Comparison, formatPeriod, SourceNote } from "./card-parts";
 import Trends, { type History } from "./trends";
+import { REQUESTS_NOTE } from "./what-changed";
 
 const toHistory = ({ requests, past, past_average }: RequestCounts): History => ({
   now: requests,
@@ -27,7 +28,7 @@ export default function StreetCard({
   );
   return (
     <section className="card" aria-labelledby="street-title">
-      <h2 id="street-title">Street conditions</h2>
+      <h2 id="street-title">Street requests</h2>
       <p className="headline">
         <strong>{nearby.requests.toLocaleString("en-US")}</strong>{" "}
         {nearby.requests === 1 ? "request" : "requests"} to the city about
@@ -35,12 +36,13 @@ export default function StreetCard({
       </p>
       <p>{formatPeriod(period)}</p>
       <p>
-        More requests can mean more neighbors reporting, not worse streets.
+        {REQUESTS_NOTE}
       </p>
 
       <Comparison
         caption="Is that unusual?"
         heading="Area"
+        period={period}
         years={years}
         rows={[
           ["Nearby", { ...nearby, now: nearby.requests }],
@@ -59,6 +61,7 @@ export default function StreetCard({
       <Comparison
         caption="Nearby requests by topic"
         heading="Topic"
+        period={period}
         years={years}
         rows={topics.map((topic) => [
           TOPICS[topic],

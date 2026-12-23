@@ -322,7 +322,7 @@ We tested this on that load for this year and all five past years, by working ou
 
 **Limits:** the fire and medical card still gives exact totals within half a mile of any point, as Zach chose, so someone could use it to work out a hidden total exactly where one circle holds all of a neighborhood's calls and no others. Harbor Island is one such place. Comparing these totals from one day to the next can also show how many calls a single day had. And while each figure is protected between periods, two call groups together are not: the total less the medical calls can show that a neighborhood had, say, 4 fire and other calls in the 30 days between two periods, though not how many of each. This happens in 24 to 37 cases a year in the 2026-12-22 load, always for fire and everything else together, never for medical calls.
 
-**Street requests on the map:** the block squares are the same as on the street conditions card, but each counts all of its requests, whatever part of the map is in view.
+**Street requests on the map:** the block squares are the same as on the street requests card, but each counts all of its requests, whatever part of the map is in view.
 
 ## Parks
 

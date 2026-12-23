@@ -655,7 +655,7 @@ const card = (page: Page) => page.getByRole("region", { name: "Building permits"
 const whatChanged = (page: Page) =>
   page.getByRole("region", { name: "What changed near 1 PINE ST" });
 const streetCard = (page: Page) =>
-  page.getByRole("region", { name: "Street conditions", exact: true });
+  page.getByRole("region", { name: "Street requests", exact: true });
 const fireCard = (page: Page) =>
   page.getByRole("region", { name: "Fire and medical activity" });
 
@@ -672,9 +672,9 @@ test("shows each number with its comparison, dates and source", async ({
   await expect(card(page)).toContainText("Sep 22, 2026 to Dec 20, 2026");
   await expect(card(page).getByRole("row", { name: /Nearby/ })).toHaveText("Nearby127.5");
   await expect(card(page).getByRole("row", { name: /Citywide/ })).toHaveText(
-    "Citywide1,2341,300.4",
+    "Citywide1,2341,300",
   );
-  await expect(card(page)).toContainText("average of past 2 years");
+  await expect(card(page)).toContainText("Same dates, 2024–2025 average");
   for (const text of [
     "New building: 1",
     "Addition or alteration: 8",
@@ -957,12 +957,12 @@ test("shows street requests with their comparisons, limits and source", async ({
   );
   await expect(street).toContainText("Sep 23, 2026 to Dec 21, 2026");
   await expect(street.getByRole("row")).toHaveText([
-    "AreaThis periodSame time of year, average of past 2 years",
-    "Nearby2,0801,550.5",
-    "Citywide33,99831,886.3",
-    "TopicThis periodSame time of year, average of past 2 years",
+    "AreaThis periodSame dates, 2024–2025 average",
+    "Nearby2,0801,550",
+    "Citywide33,99831,900",
+    "TopicThis periodSame dates, 2024–2025 average",
     "Graffiti1,200900",
-    "Dumping500410.5",
+    "Dumping500411",
     "Abandoned vehicles200150",
     "Potholes8040",
     "Clogged storm drains4020",
@@ -972,7 +972,7 @@ test("shows street requests with their comparisons, limits and source", async ({
     "Overgrown plants00",
   ]);
   for (const text of [
-    "More requests can mean more neighbors reporting, not worse streets.",
+    "More requests don’t always mean worse streets. They can also mean more people reporting.",
     "one problem can be reported many times",
     "leaves out requests entered by city staff, and reports about encampments",
     "Past years go back only to November 2021",
@@ -996,7 +996,7 @@ test("keeps the permits when street requests fail", async ({ page }) => {
   });
   await search(page);
   await expect(message(page).first()).toHaveText(
-    "Showing results near 1 PINE ST. Street conditions: Street requests have not been loaded yet",
+    "Showing results near 1 PINE ST. Street requests: Street requests have not been loaded yet",
   );
   await expect(card(page)).toContainText("12 building permits");
   await expect(streetCard(page)).toHaveCount(0);
@@ -1017,13 +1017,13 @@ test("shows fire and medical totals with their comparison and limits", async ({
   await expect(fire).toContainText("3,214 fire and medical calls within 0.5 miles");
   await expect(fire).toContainText("Sep 23, 2026 to Dec 21, 2026");
   await expect(fire.getByRole("row")).toHaveText([
-    "AreaThis periodSame time of year, average of past 2 years",
+    "AreaThis periodSame dates, 2024–2025 average",
     "Nearby3,2143,410",
-    "Citywide28,80029,484.8",
-    "GroupThis periodSame time of year, average of past 2 years",
-    "Medical2,4392,690.5",
-    "Fires and fire alarms472521.6",
-    "Everything else303197.9",
+    "Citywide28,80029,500",
+    "GroupThis periodSame dates, 2024–2025 average",
+    "Medical2,4392,690",
+    "Fires and fire alarms472522",
+    "Everything else303198",
   ]);
   for (const text of [
     "not confirmed fires or injuries, and they include false alarms",
@@ -1099,7 +1099,7 @@ test("puts living conditions before building permits", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([
     PINE.address,
     /^What changed near/,
-    "Street conditions",
+    "Street requests",
     "Fire and medical activity",
     "Transit",
     "Parks",
@@ -1143,7 +1143,7 @@ test("shows no figures or map when every layer fails", async ({ page }) => {
   });
   await search(page);
   await expect(message(page)).toHaveText(
-    "Street conditions: Database unavailable Fire and medical activity: Database unavailable Transit: Database unavailable Parks: Database unavailable Places to visit: Database unavailable Home prices: Database unavailable Building permits: Database unavailable",
+    "Street requests: Database unavailable Fire and medical activity: Database unavailable Transit: Database unavailable Parks: Database unavailable Places to visit: Database unavailable Home prices: Database unavailable Building permits: Database unavailable",
   );
   await expect(card(page)).toHaveCount(0);
   await expect(mapOf(page)).toHaveCount(0);
@@ -1558,7 +1558,7 @@ test("draws each year's count to scale, with the past average", async ({ page })
   const years = card(page).getByRole("group", { name: "Nearby permits, by year" });
   await expect(card(page)).toContainText("90 days ending Dec 20 of each year");
   await expect(years.getByRole("listitem")).toHaveText(["202612", "20257", "20248"]);
-  await expect(years).toContainText("Past average: 7.5");
+  await expect(years).toContainText("2024–2025 average: 7.5");
   // Each bar's length, as a share of the longest: 12, 7 and 8 out of 12.
   const widths = await years
     .locator(".bar")
@@ -1683,7 +1683,7 @@ test("charts street requests by year and by month", async ({ page }) => {
     "20251,500",
     "20241,601",
   ]);
-  await expect(years).toContainText("Past average: 1,550.5");
+  await expect(years).toContainText("2024–2025 average: 1,550");
   await expect(streetCard(page)).toContainText(
     "November 2026: 650 nearby, 11,000 citywide",
   );
@@ -1918,20 +1918,20 @@ test("says what changed in each layer, and whether it is unusual", async ({ page
   await expect(layers).toHaveCount(3);
   for (const text of [
     "Unusual drop",
-    "9 permits, usually about 19 (53% fewer)",
+    "9 permits, 53% fewer than the 2024–2025 average of about 19",
     "A bigger drop than at 9 in 10 Seattle addresses, and the lowest in 3 years.",
-    "Biggest difference: other, 1 (usually about 5.4).",
+    "Biggest difference: other, 1 against an average of about 5.4.",
     "Sep 23, 2026 to Dec 21, 2026",
   ])
     await expect(layers.nth(2)).toContainText(text);
   for (const text of [
     "Typical",
-    "1,240 requests, usually about 1,200.5 (3% more)",
+    "1,240 requests, 3% more than the 2024–2025 average of about 1,200",
     "Within the range for 8 in 10 Seattle addresses.",
-    "Biggest difference: clogged storm drains, 72 (usually about 9.5).",
+    "Biggest difference: clogged storm drains, 72 against an average of about 9.5.",
   ])
     await expect(layers.nth(0)).toContainText(text);
-  await expect(layers.nth(1)).toContainText("(about the same)");
+  await expect(layers.nth(1)).toContainText("about the same as the 2024–2025 average");
   await expect(layers.nth(1)).toContainText("Biggest difference: everything else, 30");
   await whatChanged(page).getByText("See all four periods at once").click();
   await expect(whatChanged(page).getByRole("row")).toHaveText([
@@ -1957,8 +1957,8 @@ test("says what changed in each layer, and whether it is unusual", async ({ page
 
   // The answer covers every period, so choosing one asks for nothing new.
   await page.getByLabel("30 days").check();
-  await expect(layers.nth(2)).toContainText("1 permits, usually about 4.5");
-  await expect(layers.nth(2)).toContainText("Usually fewer than 10 permits");
+  await expect(layers.nth(2)).toContainText("1 permits, against a 2024–2025 average of about 4.5");
+  await expect(layers.nth(2)).toContainText("The 2024–2025 average is under 10 permits");
   await expect(layers.nth(2)).not.toContainText("%");
   await page.getByLabel("60 days").check();
   await expect(layers.nth(2)).toContainText("We have no citywide range for this period");
@@ -2108,22 +2108,22 @@ test("compares addresses side by side, using only the API's figures", async ({ p
   });
   await compare(page, 2);
 
-  const streets = row(page, "Street conditions");
+  const streets = row(page, "Street requests");
   await expect(streets.getByRole("listitem")).toHaveCount(2);
   await expect(streets.getByRole("listitem").nth(0)).toContainText(
-    "A1 PINE ST3% more 1,240 requests, usually about 1,200.5Typical",
+    "A1 PINE ST3% more 1,240 requests, against a 2024–2025 average of about 1,200Typical",
   );
   await expect(streets.getByRole("listitem").nth(1)).toContainText(
-    "B2 OAK ST50% more 90 requests, usually about 60Unusual rise",
+    "B2 OAK ST50% more 90 requests, against a 2024–2025 average of about 60Unusual rise",
   );
   await expect(streets).toContainText("Sep 23, 2026 to Dec 21, 2026");
-  await expect(streets).toContainText("not worse streets");
+  await expect(streets).toContainText("don’t always mean worse streets");
   await expect(row(page, "Fire and medical activity")).toContainText("No citywide comparison");
   await expect(row(page, "Fire and medical activity")).toContainText("stop appearing after May 31, 2025");
   const permits = row(page, "Building permits").getByRole("listitem");
-  await expect(permits.nth(0)).toContainText("53% fewer 9 permits, usually about 19Unusual drop");
+  await expect(permits.nth(0)).toContainText("53% fewer 9 permits, against a 2024–2025 average of about 19Unusual drop");
   await expect(permits.nth(1)).toContainText(
-    "Too few to judge 6 permits, usually about 3.5Usually fewer than 10 permits",
+    "Too few to judge 6 permits, against a 2024–2025 average of about 3.5The 2024–2025 average is under 10 permits",
   );
   await expect(permits.nth(1).locator(".strip")).toHaveCount(0);
   const transit = row(page, "Transit");
@@ -2261,7 +2261,7 @@ test("says which figures are missing or dated differently, and keeps the rest", 
   await expect(permits.nth(0)).toContainText("Sep 23, 2026 to Dec 21, 2026");
   await expect(permits.nth(1)).toHaveText("B2 OAK STDatabase unavailable");
   await expect(permits.nth(2)).toContainText("Sep 24, 2026 to Dec 22, 2026");
-  await expect(row(page, "Street conditions").getByRole("listitem").nth(2)).toHaveText(
+  await expect(row(page, "Street requests").getByRole("listitem").nth(2)).toHaveText(
     "C3 ELM STNot loaded yet.",
   );
   await expect(row(page, "Transit").getByRole("listitem").nth(0)).toHaveText(
@@ -2276,7 +2276,7 @@ test("puts four places in columns when there is room, and stacks them on a phone
   await page.setViewportSize({ width: 1200, height: 900 });
   await open(page, { address: findPlace });
   await compare(page, 4);
-  const cells = row(page, "Street conditions").getByRole("listitem");
+  const cells = row(page, "Street requests").getByRole("listitem");
   await expect(cells.nth(3)).toContainText("1,240");
   const spots = () =>
     cells.evaluateAll((all) =>
@@ -2368,16 +2368,16 @@ test("starts from the whole city, with no address needed", async ({ page }) => {
   const asked = await open(page);
   await expect(cityMap(page)).toBeVisible();
   await expect(panel(page)).toContainText(
-    "180 street requests citywide. Usually about 150 (20% more).",
+    "180 street requests citywide, 20% more than the 2024–2025 average of about 150.",
   );
   await expect(panel(page)).toContainText("Sep 23, 2026 to Dec 21, 2026");
-  // Ballard is up 25%, Broadway down 35%, and Madison Park usually has only 4.
+  // Ballard is up 25%, Broadway down 35%, and Madison Park has only 4 in an average year.
   await expect(panel(page)).toContainText(
-    "Of 3 neighborhoods, 1 is at least 10% above the usual and 1 is more than 10% below. 1 has too few to judge.",
+    "Of 3 neighborhoods, 1 is at least 10% above average and 1 is more than 10% below. 1 has too few to judge.",
   );
   await expect(panel(page).locator(".areas").getByRole("button")).toHaveText([
-    "Ballard 25% more than usual",
-    "Broadway 35% fewer than usual",
+    "Ballard 25% more than average",
+    "Broadway 35% fewer than average",
     "Madison Park Too few to judge",
   ]);
   await expect(panel(page).locator(".dots circle")).toHaveCount(2);
@@ -2385,8 +2385,8 @@ test("starts from the whole city, with no address needed", async ({ page }) => {
   await panel(page).getByLabel("Topic").selectOption("Graffiti");
   await expect(panel(page)).toContainText("60 street requests citywide");
   await expect(panel(page).locator(".areas").getByRole("button")).toHaveText([
-    "Ballard 40% fewer than usual",
-    "Broadway 7% more than usual",
+    "Ballard 40% fewer than average",
+    "Broadway 7% more than average",
     "Madison Park Too few to judge",
   ]);
 
@@ -2404,21 +2404,21 @@ test("starts from the whole city, with no address needed", async ({ page }) => {
 
 test("opens a neighborhood from the list by keyboard, and closes it", async ({ page }) => {
   await open(page);
-  await panel(page).getByRole("button", { name: /^Ballard/ }).focus();
+  await panel(page).locator(".areas").getByRole("button", { name: /^Ballard/ }).focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#ballard$/);
   await expect(panel(page).getByRole("heading", { name: "Ballard" })).toBeFocused();
   await expect(panel(page)).toContainText("Part of the Ballard area. 1.3 square miles.");
   await expect(panel(page).getByRole("heading", { level: 3 })).toHaveText([
-    "Street conditions 100 25% more than usual",
-    "Fire and medical activity 150 About the same as usual",
+    "Street requests 100 25% more than average",
+    "Fire and medical activity 150 About the same as average",
     "Transit 630 Trips a weekday near a typical address here",
     "Parks 14 2.9% of its area is park",
     "Home prices $540,000 Median of 163 homes sold in a year",
     "Building permits Not loaded",
   ]);
-  const streets = topicCard(page, "Street conditions");
-  await expect(streets).toContainText("Usually about 80. 80 per square mile.");
+  const streets = topicCard(page, "Street requests");
+  await expect(streets).toContainText("The 2024–2025 average is about 80. 80 per square mile.");
   await expect(streets.getByRole("group").getByRole("listitem")).toHaveText([
     "2026100",
     "202580",
@@ -2461,7 +2461,7 @@ test("says a small fire and medical total is hidden, and never calls it zero", a
   ]);
   await expect(fire.getByRole("button", { name: /^Medical/ })).toContainText("Hidden");
   await expect(fire).not.toContainText("per square mile");
-  await expect(fire).not.toContainText("Usually");
+  await expect(fire).not.toContainText("average is about");
   await panel(page).getByRole("button", { name: "All of Seattle" }).click();
   await expect(panel(page)).toContainText("1 has too few to judge, or is hidden.");
 });
@@ -2593,7 +2593,7 @@ test("opens a neighborhood from the map, then shows its blocks", async ({ page }
     },
   });
   const legend = page.locator(".legend-box");
-  await expect(legend).toContainText("against past years");
+  await expect(legend).toContainText("against the 2024–2025 average");
   const heading = panel(page).getByRole("heading", { level: 2 });
   const middle = async () => {
     const box = (await cityMap(page).boundingBox())!;
@@ -2629,7 +2629,7 @@ test("opens a neighborhood from the map, then shows its blocks", async ({ page }
   // Fire and medical calls have no blocks, however far in the map is.
   const before = asked.length;
   await tab(page, "Fire and medical").click();
-  await expect(legend).toContainText("against past years");
+  await expect(legend).toContainText("against the 2024–2025 average");
   await cityMap(page).getByRole("button", { name: "Zoom in" }).click();
   await page.waitForTimeout(700);
   expect(asked).toHaveLength(before);
@@ -2654,7 +2654,7 @@ test("keeps a neighborhood's other layers when one is not loaded", async ({ page
   await open(page, { path: "/#ballard" });
   await tab(page, "Permits").click();
   await expect(panel(page)).toContainText("Building permits: not loaded yet.");
-  await expect(topicCard(page, "Street conditions")).toContainText("100");
+  await expect(topicCard(page, "Street requests")).toContainText("100");
   await expect(topicCard(page, "Building permits")).toContainText("Not loaded");
 });
 
@@ -2665,7 +2665,7 @@ test("shows which tab and topic are picked in high contrast mode", async ({ page
   await graffiti.click();
   const color = (button: Locator) =>
     button.evaluate((element) => getComputedStyle(element).backgroundColor);
-  expect(await color(tab(page, "Streets"))).not.toBe(await color(tab(page, "Transit")));
+  expect(await color(tab(page, "Street requests"))).not.toBe(await color(tab(page, "Transit")));
   await page.mouse.move(0, 0);
   expect(await color(graffiti)).not.toBe(
     await color(panel(page).getByRole("button", { name: /^Dumping/ })),
@@ -2675,14 +2675,14 @@ test("shows which tab and topic are picked in high contrast mode", async ({ page
 test("lists the neighborhoods when the map cannot be drawn", async ({ page }) => {
   await open(page, { map: (route) => route.abort() });
   await expect(page.getByText("The map could not be loaded.")).toBeVisible();
-  await panel(page).getByRole("button", { name: /^Broadway/ }).click();
-  await expect(topicCard(page, "Street conditions")).toContainText("75");
+  await panel(page).locator(".areas").getByRole("button", { name: /^Broadway/ }).click();
+  await expect(topicCard(page, "Street requests")).toContainText("75");
 });
 
 test("fits a phone, where the panel can cover the map", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 700 });
   await open(page, { path: "/#ballard" });
-  await expect(topicCard(page, "Street conditions")).toContainText("100");
+  await expect(topicCard(page, "Street requests")).toContainText("100");
   const size = await page.evaluate(() => {
     const { scrollWidth, scrollHeight } = document.documentElement;
     return [scrollWidth, scrollHeight];
@@ -2699,7 +2699,7 @@ test("fits a phone, where the panel can cover the map", async ({ page }) => {
 
 /** Open a neighborhood, then add the others while comparing. */
 async function compareAreas(page: Page, ...names: string[]) {
-  await panel(page).getByRole("button", { name: names[0] }).click();
+  await panel(page).locator(".areas").getByRole("button", { name: names[0] }).click();
   await page.getByRole("button", { name: "Add to comparison" }).click();
   await page.getByRole("link", { name: "Add another place" }).click();
   await expect(comparison(page)).toBeVisible();
@@ -2715,13 +2715,13 @@ test("compares neighborhoods, using only the figures the map has", async ({ page
   await open(page);
   await compareAreas(page, "Ballard", "Madison Park");
 
-  const streets = row(page, "Street conditions");
+  const streets = row(page, "Street requests");
   await expect(streets.getByRole("listitem").nth(0)).toContainText(
-    "ABallard25% more 100 requests, usually about 8080 per square mile",
+    "ABallard25% more 100 requests, against a 2024–2025 average of about 8080 per square mile",
   );
   await expect(streets.getByRole("listitem").nth(0).locator(".strip")).toHaveCount(1);
   await expect(streets.getByRole("listitem").nth(1)).toHaveText(
-    "BMadison ParkToo few to judge 5 requests, usually about 44 per square mile",
+    "BMadison ParkToo few to judge 5 requests, against a 2024–2025 average of about 44 per square mile",
   );
   await expect(streets).toContainText("Sep 23, 2026 to Dec 21, 2026");
   const fire = row(page, "Fire and medical activity");
@@ -2762,7 +2762,7 @@ test("compares an address with a neighborhood, and says how they differ", async 
   await open(page, { address: findPlace });
   await compare(page, 1);
   await search(page, "Ballard");
-  const streets = row(page, "Street conditions").getByRole("listitem");
+  const streets = row(page, "Street requests").getByRole("listitem");
   await expect(streets.nth(0)).toContainText("A1 PINE ST3% more 1,240 requests");
   await expect(streets.nth(0)).toContainText("Typical");
   await expect(streets.nth(1)).toContainText("BBallard25% more 100 requests");
@@ -2816,7 +2816,7 @@ test("keeps a hidden total apart from its usual count", async ({ page }) => {
   await compareAreas(page, "Ballard", "Broadway");
   await expect(
     row(page, "Fire and medical activity").getByRole("listitem").nth(1),
-  ).toHaveText("BBroadwayHidden Usually about 27");
+  ).toHaveText("BBroadwayHidden The 2024–2025 average is about 27");
 });
 
 test("never shows the old period for a neighborhood, and says when figures fail", async ({
@@ -2832,7 +2832,7 @@ test("never shows the old period for a neighborhood, and says when figures fail"
     },
   });
   await compareAreas(page, "Ballard", "Broadway");
-  const streets = row(page, "Street conditions").getByRole("listitem");
+  const streets = row(page, "Street requests").getByRole("listitem");
   await expect(streets.nth(0)).toContainText("100 requests");
   await page.getByLabel("30 days").check();
   await expect(streets.nth(0)).toHaveText("ABallardLoading…");
@@ -2841,18 +2841,121 @@ test("never shows the old period for a neighborhood, and says when figures fail"
   await expect(streets.nth(0)).toHaveText("ABallardDatabase unavailable");
 });
 
-test("says how to begin, for exploring and for an address", async ({ page }) => {
+test("says how to begin in a line that can be closed", async ({ page }) => {
+  await open(page, { address: findPlace });
+  const intro = page.getByRole("region", { name: "About this site" });
+  await expect(intro).toContainText("Click a neighborhood");
+  // The header has the only search box and the only way to compare.
+  await expect(intro.getByRole("button")).toHaveCount(1);
+  await expect(intro.getByRole("link")).toHaveCount(0);
+  await intro.getByRole("button", { name: "Hide this introduction" }).click();
+  await expect(intro).toHaveCount(0);
+  await expect(panel(page).getByRole("heading", { level: 2 })).toBeFocused();
+  // It stays closed after starting over.
+  await search(page, "1 PINE ST");
+  await page.getByRole("link", { name: "Aspect Seattle" }).click();
+  await expect(panel(page)).toContainText("Street requests across Seattle");
+  await expect(intro).toHaveCount(0);
+});
+
+test("makes room for the figures once someone has looked around", async ({ page }) => {
   await open(page);
-  const start = page.getByRole("region", { name: "What is changing around Seattle?" });
-  await expect(start).toContainText("Just exploring?");
-  await start.getByRole("button", { name: "Look it up" }).click();
-  await expect(page.getByLabel("Seattle address")).toBeFocused();
-  await start.getByRole("link", { name: "Compare places" }).click();
+  await expect(page.getByRole("region", { name: "About this site" })).toBeVisible();
+  await page.getByRole("link", { name: "Compare", exact: true }).click();
   await expect(comparison(page)).toContainText("Add two places with the search box.");
-  // Once someone has looked around, it makes room for the figures.
   await page.goBack();
-  await expect(panel(page)).toContainText("Street conditions across Seattle");
-  await expect(start).toHaveCount(0);
+  await expect(panel(page)).toContainText("Street requests across Seattle");
+  await expect(page.getByRole("region", { name: "About this site" })).toHaveCount(0);
+});
+
+test("leads with the biggest increases, and never with a hidden or small one", async ({
+  page,
+}) => {
+  await open(page);
+  const lead = panel(page).locator(".lead");
+  await expect(lead).toHaveText("Biggest increases: Ballard (up 25%).");
+  // Graffiti fell in Ballard. Madison Park has too few to judge.
+  await panel(page).getByLabel("Topic").selectOption("Graffiti");
+  await expect(lead).toHaveText("Biggest increases: Broadway (up 7%).");
+  await tab(page, "Fire and medical").click();
+  await expect(panel(page)).toContainText("Fire and medical activity across Seattle");
+  await expect(lead).not.toContainText("Madison Park");
+  await tab(page, "Transit").click();
+  await expect(lead).toHaveText(
+    "Most trips: Broadway (1,638 a weekday), Ballard (630 a weekday), Madison Park (90 a weekday).",
+  );
+  await tab(page, "Home prices").click();
+  await expect(lead).toHaveText("Highest price: Broadway ($1,300,000 median), Ballard ($540,000 median).");
+  await lead.getByRole("button", { name: "Ballard" }).click();
+  await expect(page).toHaveURL(/#ballard$/);
+  await expect(lead).toHaveCount(0);
+});
+
+test("leaves small averages out of the biggest increases, and says so", async ({ page }) => {
+  const [streets, ...others] = HOOD_COUNTS.layers;
+  const rest = { per_square_mile: 1, by_kind: {} };
+  const only = (neighborhoods: object) => (route: Route) =>
+    route.fulfill({ json: { layers: [{ ...streets, neighborhoods }, ...others] } });
+  await open(page, {
+    hoodCounts: only({
+      Ballard: { ...area(60, [19, 20], 19.5, 2.0769), ...rest },
+      Broadway: { ...area(22, [20, 20], 20, 0.1), ...rest },
+      "Madison Park": { ...area(50, [60, 60], 60, -0.1667), ...rest },
+    }),
+  });
+  await expect(panel(page).locator(".lead")).toHaveText(
+    "Biggest increases: Broadway (up 10%).Leaves out neighborhoods that average under 20.",
+  );
+});
+
+test("says so when no neighborhood is up", async ({ page }) => {
+  const [streets, ...others] = HOOD_COUNTS.layers;
+  const down = { ...area(50, [60, 60], 60, -0.1667), per_square_mile: 1, by_kind: {} };
+  await open(page, {
+    hoodCounts: (route) =>
+      route.fulfill({
+        json: {
+          layers: [
+            { ...streets, neighborhoods: { Ballard: down, Broadway: down, "Madison Park": { ...HIDDEN, per_square_mile: null, by_kind: {} } } },
+            ...others,
+          ],
+        },
+      }),
+  });
+  await expect(panel(page).locator(".lead")).toHaveText(
+    "No neighborhood with enough to judge is above its average.",
+  );
+});
+
+test("names years by the year they end in when a period crosses New Year", async ({ page }) => {
+  const year = (last: number) => ({ first_day: `${last - 1}-12-22`, last_day: `${last}-12-21` });
+  await open(page, {
+    hoodCounts: (route) =>
+      route.fulfill({
+        json: {
+          layers: HOOD_COUNTS.layers.map((layer) => ({
+            ...layer,
+            period: year(2026),
+            past_periods: [year(2025), year(2024)],
+          })),
+        },
+      }),
+  });
+  await expect(panel(page)).toContainText("the 2024–2025 average of about 150");
+  await expect(panel(page)).toContainText("named by the year they end in");
+});
+
+test("names the neighborhood under the pointer, and its part of the city", async ({ page }) => {
+  await open(page);
+  await expect(panel(page)).toContainText("All neighborhoods");
+  const box = (await cityMap(page).boundingBox())!;
+  const tip = page.locator(".tip");
+  await expect(async () => {
+    await page.mouse.move(box.x + box.width / 2 + Math.random(), box.y + box.height / 2);
+    await expect(tip).toHaveText("Broadway in Capitol Hill35% fewer than average", {
+      timeout: 500,
+    });
+  }).toPass();
 });
 
 test("starts over from the site's name", async ({ page }) => {
@@ -2862,8 +2965,8 @@ test("starts over from the site's name", async ({ page }) => {
   await compare(page, 2);
   await expect(page.getByRole("link", { name: "Compare 2 places" })).toBeVisible();
   await page.getByRole("link", { name: "Aspect Seattle" }).click();
-  await expect(page.getByRole("heading", { name: "What is changing around Seattle?" })).toBeVisible();
-  await expect(panel(page)).toContainText("Street conditions across Seattle");
+  await expect(page.getByRole("region", { name: "About this site" })).toBeVisible();
+  await expect(panel(page)).toContainText("Street requests across Seattle");
   await expect(page.getByLabel("90 days")).toBeChecked();
   await expect(page.getByRole("link", { name: "Compare", exact: true })).toBeVisible();
   expect(new URL(page.url()).hash).toBe("");
@@ -2873,7 +2976,7 @@ test("forgets the address when the page reloads, and shows the map", async ({ pa
   await open(page, { path: "/#address" });
   await expect(cityMap(page)).toBeVisible();
   await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText(
-    "Street conditions across Seattle",
+    "Street requests across Seattle",
   );
 });
 
@@ -2911,7 +3014,7 @@ test("suggests neighborhoods while typing, and sends nothing", async ({ page }) 
 test("sorts the neighborhoods, with those that have no figure last", async ({ page }) => {
   await open(page);
   const names = panel(page).locator(".areas").getByRole("button");
-  await panel(page).getByLabel("Sort by").selectOption("Most below the usual");
+  await panel(page).getByLabel("Sort by").selectOption("Most below average");
   await expect(names).toHaveText([/^Broadway 35% fewer/, /^Ballard 25% more/, /^Madison Park/]);
   await expect(panel(page).locator(".areas h4")).toHaveText([
     "From the least",
@@ -2958,8 +3061,8 @@ test("leaves nothing over the map after coming back from an address", async ({ p
   // Nor does a message that stays until the next search.
   await search(page, "Nowhere");
   await expect(message(page)).toHaveText("Address not found");
-  await tab(page, "Streets").click();
-  await expect(tab(page, "Streets")).toHaveAttribute("aria-pressed", "true");
+  await tab(page, "Street requests").click();
+  await expect(tab(page, "Street requests")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("keeps the address when the next search finds nothing", async ({ page }) => {
@@ -3024,7 +3127,7 @@ test("says which neighborhood an address is in, and compares the two", async ({ 
   await search(page);
   await expect(page.getByText("In Broadway. The figures cover")).toBeVisible();
   await page.getByRole("button", { name: "Compare with Broadway" }).click();
-  await expect(row(page, "Street conditions").getByRole("listitem")).toHaveText([
+  await expect(row(page, "Street requests").getByRole("listitem")).toHaveText([
     /^A1 PINE ST3% more 1,240/,
     /^BBroadway35% fewer 75/,
   ]);
@@ -3042,7 +3145,7 @@ test("keeps the map beside an address's figures, and jumps between them", async 
   const jump = page.getByRole("navigation", { name: "On this page" });
   await expect(jump.getByRole("button")).toHaveText([
     "What changed",
-    "Streets",
+    "Street requests",
     "Fire and medical",
     "Transit",
     "Parks",
@@ -3176,7 +3279,7 @@ test("brings back a comparison that starting over cleared", async ({ page }) => 
   await expect(comparison(page).getByRole("heading", { name: "2 places, last 90 days" })).toBeFocused();
   // It is gone once something else has been opened.
   await restart.click();
-  await panel(page).getByRole("button", { name: "Ballard" }).click();
+  await panel(page).locator(".areas").getByRole("button", { name: "Ballard" }).click();
   await expect(undo).toHaveCount(0);
   // The comparison still offers it, which is where the back button leads.
   await page.getByRole("link", { name: "Compare", exact: true }).click();
@@ -3367,7 +3470,7 @@ test("colors the map by park area, and compares a neighborhood with the middle o
     /^Ballard 2.9% of its area is park/,
     /^Madison Park 0.2% of its area is park/,
   ]);
-  await panel(page).getByRole("button", { name: /^Broadway/ }).click();
+  await panel(page).locator(".areas").getByRole("button", { name: /^Broadway/ }).click();
   await expect(topicCard(page, "Parks").getByRole("row")).toHaveText([
     "MeasureHereMiddle neighborhood",
     "Parks of a quarter acre or more104",
@@ -3527,7 +3630,7 @@ test("keeps the map's other layers when home prices are not loaded", async ({ pa
   await expect(panel(page)).toContainText("180 street requests citywide");
   await tab(page, "Home prices").click();
   await expect(panel(page)).toContainText("Home sales have not been loaded yet");
-  await tab(page, "Streets").click();
+  await tab(page, "Street requests").click();
   await expect(panel(page)).toContainText("180 street requests citywide");
 });
 

@@ -19,8 +19,9 @@ const NEUTRAL = "#e6e4dc";
 const WATER = "#c9d5d8";
 /** The largest view /v1/street-squares answers, in degrees. */
 const MAX_VIEW = { tall: 0.06, wide: 0.1 };
-/** Larger areas are named when zoomed out, and neighborhoods when zoomed in. */
-const NAMES_FROM_ZOOM = 11.6;
+/** Larger areas are named when zoomed out, and neighborhoods soon after. */
+const NAMES_FROM_ZOOM = 10.9;
+const AREA_INK = "#44545c";
 const LABEL_FONT = ["Noto Sans Bold"];
 
 export type ColoredSquare = { square: Square; color: string };
@@ -78,7 +79,7 @@ function districtLabels(neighborhoods: Neighborhood[]) {
 function room(map: maplibregl.Map) {
   const { clientWidth: width, clientHeight: height } = map.getContainer();
   return width < 600 || height < 400
-    ? { top: 68, bottom: 128, left: 16, right: 16 }
+    ? { top: 68, bottom: 150, left: 16, right: 16 }
     : { top: 72, bottom: 32, left: width > 800 ? 200 : 32, right: 32 };
 }
 
@@ -175,7 +176,8 @@ export default function CityMap(props: Props) {
       const root = document.createElement("div");
       const title = document.createElement("strong");
       title.textContent = name;
-      root.append(title);
+      const { district } = neighborhoods.find((one) => one.name === name)!;
+      root.append(title, district === name ? "" : ` in ${district}`);
       if (!latest.current.squares) {
         const text = document.createElement("div");
         text.textContent = latest.current.shades[name]?.text ?? "";
@@ -389,11 +391,14 @@ function addLayers(map: maplibregl.Map, neighborhoods: Neighborhood[]) {
       layout: {
         "text-field": ["get", "text"],
         "text-font": LABEL_FONT,
-        "text-size": 13,
+        "text-size": id === "names" ? 13 : 12,
         "text-max-width": 8,
+        // Spaced out, because a larger area covers several colors.
+        "text-letter-spacing": id === "names" ? 0 : 0.12,
+        "text-transform": id === "names" ? "none" : "uppercase",
       },
       paint: {
-        "text-color": INK,
+        "text-color": id === "names" ? INK : AREA_INK,
         "text-halo-color": "#ffffff",
         "text-halo-width": 1.6,
       },

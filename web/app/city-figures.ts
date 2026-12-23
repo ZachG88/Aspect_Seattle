@@ -85,8 +85,8 @@ export function changeShade(figures: AreaFigures | undefined): Shade {
       color: changeColor(change),
       text:
         Math.round(change * 100) === 0
-          ? "About the same as usual"
-          : `${percent(change)} than usual`,
+          ? "About the same as average"
+          : `${percent(change)} than average`,
     };
   if (past.length === 0) return { color: null, text: "No past years to compare" };
   return {
@@ -140,6 +140,36 @@ export function byDistrict(all: Neighborhood[]) {
     districts.set(one.district, [...(districts.get(one.district) ?? []), one]);
   return [...districts];
 }
+
+/** Averages below this swing too easily to be called the biggest increase. */
+export const LEAD_FROM = 20;
+
+/** The biggest increases, which are named first. */
+export function leaders(
+  all: Neighborhood[],
+  figures: (name: string) => AreaFigures | undefined,
+) {
+  const rising = all.flatMap(({ name }) => {
+    const { change, past_average } = figures(name) ?? {};
+    return change && change >= 0.005 && past_average ? [{ name, value: change, past_average }] : [];
+  });
+  const steady = rising.filter(({ past_average }) => past_average >= LEAD_FROM);
+  steady.sort((a, b) => b.value - a.value);
+  return { top: steady.slice(0, 3), skipped: rising.length > steady.length };
+}
+
+/** The same for figures with no past. */
+export const highest = (
+  all: Neighborhood[],
+  figure: (name: string) => number | null | undefined,
+) =>
+  all
+    .flatMap(({ name }) => {
+      const value = figure(name);
+      return value ? [{ name, value }] : [];
+    })
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 3);
 
 export type Order = "area" | "most" | "least";
 

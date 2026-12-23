@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import {
+  Fragment,
   type ReactNode,
   useEffect,
   useMemo,
@@ -33,7 +34,7 @@ import {
   type Topic,
   type View,
 } from "./api";
-import { formatPeriod, SourceNote } from "./card-parts";
+import { about, against, baseline, formatPeriod, sameDates, SourceNote } from "./card-parts";
 import {
   blockColors,
   arrange,
@@ -41,7 +42,10 @@ import {
   changeColor,
   changeShade,
   dollars,
+  highest,
   isDated,
+  LEAD_FROM,
+  leaders,
   type Measure,
   type Order,
   PARK_COLORS,
@@ -56,7 +60,14 @@ import {
 } from "./city-figures";
 import { AreaHomes, HOMES_LEFT_OUT, HOMES_NOTE, KindChoice, pick } from "./homes";
 import { PARK_ROWS, PARKS_CAVEAT } from "./parks-card";
-import { CALLS_CAVEAT, NAMES, number, percent, Strip } from "./what-changed";
+import {
+  CALLS_CAVEAT,
+  NAMES,
+  number,
+  percent,
+  REQUESTS_NOTE,
+  Strip,
+} from "./what-changed";
 
 // The map library needs a browser, so it is not rendered on the server.
 const CityMap = dynamic(() => import("./city-map"), { ssr: false });
@@ -67,10 +78,10 @@ const MEASURES: Record<
   { title: string; tab: string; noun: string; note: string }
 > = {
   service_requests: {
-    title: "Street conditions",
-    tab: "Streets",
+    title: "Street requests",
+    tab: "Street requests",
     noun: "street requests",
-    note: "More requests can mean more neighbors reporting, not worse streets.",
+    note: REQUESTS_NOTE,
   },
   fire_calls: {
     title: "Fire and medical activity",
@@ -237,6 +248,16 @@ export default function City({
     return result;
   }, [neighborhoods, layer, trips, green, homes, measure, kind]);
 
+  /** What the list is sorted by, and what the first line names the highest of. */
+  const figure = (name: string) => {
+    if (measure === "transit") return trips?.neighborhoods[name]?.weekday;
+    if (measure === "parks") return green?.neighborhoods[name]?.share;
+    if (measure === "homes")
+      return homes && pick(homes.neighborhoods[name], kind).median_price;
+    const figures = layer?.neighborhoods[name];
+    return (kind ? figures?.by_kind[kind] : figures)?.change;
+  };
+
   const zoomedIn = view !== null && measure === "service_requests";
   useEffect(() => {
     if (!zoomedIn) {
@@ -336,6 +357,7 @@ export default function City({
           <Legend
             measure={measure}
             kind={kind}
+            years={layer && baseline(layer.period, layer.past_periods.length)}
             blockDays={squares && blocks ? blocks.days : null}
           >
             {zoomedIn &&
@@ -367,6 +389,16 @@ export default function City({
             : `${titleOf(measure, kind)} across Seattle`}
         </h2>
         {selected && actions}
+        {!selected && !problem && (
+          <Lead
+            measure={measure}
+            kind={kind}
+            layer={layer}
+            neighborhoods={neighborhoods ?? []}
+            figure={figure}
+            onHot={setHot}
+          />
+        )}
         {period}
         {problem && (
           <p className="warning" role="status">
@@ -412,6 +444,7 @@ export default function City({
             parks={green}
             homes={homes}
             neighborhoods={neighborhoods}
+            figure={figure}
             shades={shades}
             onHot={setHot}
           />
@@ -450,11 +483,14 @@ export default function City({
 function Legend({
   measure,
   kind,
+  years,
   blockDays,
   children,
 }: {
   measure: Measure;
   kind: string | null;
+  /** What the changes are against. Missing until they load. */
+  years: string | undefined;
   /** The period of the blocks on the map. Null while there are none. */
   blockDays: number | null;
   children: ReactNode;
@@ -468,7 +504,7 @@ function Legend({
         ? ["Share of the area that is park", PARK_COLORS]
         : measure === "homes"
           ? [`${what}, median of the last year`, PRICE_COLORS]
-          : [`${what}, against past years`, CHANGE_COLORS];
+          : [years ? `${what}, against the ${years}` : what, CHANGE_COLORS];
   return (
     <div className="legend-box">
       <strong>{title}</strong>
@@ -480,7 +516,14 @@ function Legend({
           </li>
         ))}
       </ul>
-      {blockDays && <p>Zoom out to compare neighborhoods.</p>}
+      {blockDays ? (
+        <p>Zoom out to compare neighborhoods.</p>
+      ) : (
+        <p>
+          Each shape is a neighborhood. <span className="hover">Hover or zoom</span>
+          <span className="touch">Zoom</span> in for names.
+        </p>
+      )}
       {!blockDays && (isDated(measure) || measure === "homes") && (
         <p>
           <span className="swatch striped" aria-hidden="true" />
@@ -493,10 +536,67 @@ function Legend({
   );
 }
 
-/** How many there are against the usual, in words. */
-function usual({ past_average, change }: AreaFigures) {
-  if (past_average === null) return "";
-  return `Usually about ${number(past_average)}${change === null ? "" : ` (${percent(change)})`}.`;
+/** Said after each place named first, such as "up 101%". */
+function leadFigure(measure: Measure, value: number) {
+  if (measure === "transit") return `${number(value)} a weekday`;
+  if (measure === "parks") return `${parkShare(value)} of its area`;
+  if (measure === "homes") return `${dollars(value)} median`;
+  return `up ${Math.round(value * 100)}%`;
+}
+
+/** The main finding, in one line, with a way to each place it names. */
+function Lead({
+  measure,
+  kind,
+  layer,
+  neighborhoods,
+  figure,
+  onHot,
+}: {
+  measure: Measure;
+  kind: string | null;
+  layer: LayerCounts | undefined;
+  neighborhoods: Neighborhood[];
+  figure: (name: string) => number | null | undefined;
+  onHot: (name: string | null) => void;
+}) {
+  const { top, skipped } = isDated(measure)
+    ? leaders(neighborhoods, (name) => {
+        const figures = layer?.neighborhoods[name];
+        return kind ? figures?.by_kind[kind] : figures;
+      })
+    : { top: highest(neighborhoods, figure), skipped: false };
+  if (!top.length)
+    return layer && isDated(measure) ? (
+      <p className="lead">No neighborhood with enough to judge is above its average.</p>
+    ) : null;
+  return (
+    <div className="lead" onPointerLeave={() => onHot(null)}>
+      <p>
+        <strong>{ORDERS[measure]?.[0] ?? "Biggest increases"}:</strong>{" "}
+        {top.map((one, i) => (
+          <Fragment key={one.name}>
+            {i > 0 && ", "}
+            <button
+              type="button"
+              className="plain"
+              onClick={() => openNeighborhood(one.name)}
+              onPointerEnter={() => onHot(one.name)}
+              onFocus={() => onHot(one.name)}
+              onBlur={() => onHot(null)}
+            >
+              {one.name}
+            </button>{" "}
+            ({leadFigure(measure, one.value)})
+          </Fragment>
+        ))}
+        .
+      </p>
+      {skipped && (
+        <p className="meta">Leaves out neighborhoods that average under {LEAD_FROM}.</p>
+      )}
+    </div>
+  );
 }
 
 function Overview({
@@ -508,6 +608,7 @@ function Overview({
   parks,
   homes,
   neighborhoods,
+  figure,
   shades,
   onHot,
 }: {
@@ -519,6 +620,7 @@ function Overview({
   parks: NeighborhoodParks | null;
   homes: NeighborhoodHomeSales | null;
   neighborhoods: Neighborhood[];
+  figure: (name: string) => number | null | undefined;
   shades: Record<string, Shade>;
   onHot: (name: string | null) => void;
 }) {
@@ -532,14 +634,6 @@ function Overview({
   const below = changes.filter(({ change }) => change < -0.1).length;
   const left = neighborhoods.length - changes.length;
   const [order, setOrder] = useState<Order>("area");
-  const figure = (name: string) => {
-    if (measure === "transit") return transit?.neighborhoods[name]?.weekday;
-    if (measure === "parks") return parks?.neighborhoods[name]?.share;
-    if (measure === "homes")
-      return homes && pick(homes.neighborhoods[name], kind).median_price;
-    const figures = layer?.neighborhoods[name];
-    return (kind ? figures?.by_kind[kind] : figures)?.change;
-  };
   const groups = arrange(neighborhoods, order, figure);
   return (
     <>
@@ -592,12 +686,23 @@ function Overview({
             <>
               <p>
                 <strong className="big">{number(city.count ?? 0)}</strong>{" "}
-                {MEASURES[measure].noun} citywide. {usual(city)}
+                {MEASURES[measure].noun} citywide
+                {against(
+                  city.past_average,
+                  city.change,
+                  baseline(layer.period, layer.past_periods.length),
+                )}
+                .
               </p>
-              <p className="meta">{formatPeriod(layer.period)}</p>
+              <p className="meta">
+                {formatPeriod(layer.period)}
+                {layer.past_periods.length > 0 &&
+                  `, compared with ${sameDates(layer.period)}`}
+              </p>
+              {measure === "service_requests" && <p>{REQUESTS_NOTE}</p>}
               <p>
                 Of {neighborhoods.length} neighborhoods, {above}{" "}
-                {above === 1 ? "is" : "are"} at least 10% above the usual and {below}{" "}
+                {above === 1 ? "is" : "are"} at least 10% above average and {below}{" "}
                 {below === 1 ? "is" : "are"} more than 10% below.
                 {left > 0 &&
                   ` ${left} ${left === 1 ? "has" : "have"} too few to judge${measure === "fire_calls" ? `, or ${left === 1 ? "is" : "are"} hidden` : ""}.`}
@@ -607,7 +712,9 @@ function Overview({
           )}
         </>
       )}
-      <p className="meta">{MEASURES[measure].note}</p>
+      {measure !== "service_requests" && (
+        <p className="meta">{MEASURES[measure].note}</p>
+      )}
       <h3>All neighborhoods</h3>
       <label className="choice">
         Sort by{" "}
@@ -617,10 +724,10 @@ function Overview({
         >
           <option value="area">Part of the city</option>
           <option value="most">
-            {ORDERS[measure]?.[0] ?? "Most above the usual"}
+            {ORDERS[measure]?.[0] ?? "Most above average"}
           </option>
           <option value="least">
-            {ORDERS[measure]?.[1] ?? "Most below the usual"}
+            {ORDERS[measure]?.[1] ?? "Most below average"}
           </option>
         </select>
       </label>
@@ -727,7 +834,7 @@ function Dots({
       </svg>
       <p className="scale">
         <span>None</span>
-        <span>Same as usual</span>
+        <span>Same as average</span>
         <span>Double or more</span>
       </p>
       <p className="meta">Each dot is a neighborhood.</p>
@@ -929,16 +1036,17 @@ function Figures({
     ([, a], [, b]) => (b.count ?? -1) - (a.count ?? -1),
   );
   const { noun } = MEASURES[layer.key];
+  const average = baseline(layer.period, layer.past_periods.length);
   return (
     <>
       <p>
         {total.past_average !== null &&
-          `Usually about ${number(total.past_average)}. `}
+          `The ${average} is about ${about(total.past_average)}. `}
         {total.per_square_mile !== null &&
           `${number(total.per_square_mile)} per square mile.`}
       </p>
       <p className="meta">
-        {formatPeriod(layer.period)}, compared with the same dates in past years.
+        {formatPeriod(layer.period)}, compared with {sameDates(layer.period)}.
       </p>
       {total.change !== null && (
         <Strip
@@ -976,7 +1084,7 @@ function Figures({
               <span>{NAMES[layer.key][key]}</span>{" "}
               <span className="meta">
                 {figures.past_average !== null &&
-                  `usually ${number(figures.past_average)}`}
+                  `average ${about(figures.past_average)}`}
               </span>{" "}
               <strong>
                 {figures.count === null ? "Hidden" : number(figures.count)}
