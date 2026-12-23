@@ -9,9 +9,12 @@ import {
   getChanges,
   getReports,
   type Loaded,
+  type Neighborhood,
   type Reports,
 } from "./api";
 import ChangeCard from "./change-card";
+import City, { openNeighborhood, useCityData } from "./city";
+import { findNeighborhoods } from "./city-figures";
 import Comparison, { MAX_PLACES, PlaceList } from "./comparison";
 import FireCard from "./fire-card";
 import type { Shown } from "./layer-map";
@@ -35,8 +38,12 @@ export default function Explorer() {
   // A new object for every search, so searching again always refetches.
   const [search, setSearch] = useState<{ address: string; add: boolean } | null>(null);
   const [matches, setMatches] = useState<Address[]>([]);
+  const [areas, setAreas] = useState<Neighborhood[]>([]);
   const [place, setPlace] = useState<Address | null>(null);
+  /** The map of the city, until an address is chosen. */
+  const [exploring, setExploring] = useState(true);
   const [days, setDays] = useState(90);
+  const city = useCityData(days);
   const [reports, setReports] = useState<Reports | null>(null);
   const [changes, setChanges] = useState<Loaded<Changes> | null>(null);
   const [shown, setShown] = useState<Shown>({
@@ -70,7 +77,7 @@ export default function Explorer() {
         setMatches(found.matches);
         if (found.matches.length !== 1) return;
         if (search.add) addFound(found.matches[0]);
-        else setPlace(found.matches[0]);
+        else choose(found.matches[0]);
       },
       (reason: Error) => {
         if (!controller.signal.aborted) setError(reason.message);
@@ -101,9 +108,46 @@ export default function Explorer() {
     return () => controller.abort();
   }, [place]);
 
+  // The back button can return to a neighborhood from an address.
+  useEffect(() => {
+    const explore = () => showMap();
+    window.addEventListener("hashchange", explore);
+    return () => window.removeEventListener("hashchange", explore);
+  }, []);
+
+  function choose(found: Address) {
+    setPlace(found);
+    setExploring(false);
+    scrollTo(0, 0);
+  }
+
+  /** Also stops a search that has not been answered. */
+  function showMap() {
+    setExploring(true);
+    setComparing(false);
+    setPlace(null);
+    setReports(null);
+    setChanges(null);
+    setSearch(null);
+    setMatches([]);
+    setAreas([]);
+    setError(null);
+    setText("");
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!text.trim()) return;
+    setAreas([]);
+    if (!comparing && city.outlines && "data" in city.outlines) {
+      const found = findNeighborhoods(city.outlines.data.neighborhoods, text);
+      if (found.length) {
+        showMap();
+        if (found.length === 1) openNeighborhood(found[0].name);
+        else setAreas(found);
+        return;
+      }
+    }
     if (comparing && compared.length >= MAX_PLACES)
       setError(`You can compare up to ${MAX_PLACES} addresses. Remove one first.`);
     else setSearch({ address: text.trim(), add: comparing });
@@ -161,6 +205,7 @@ export default function Explorer() {
 
   let status = "";
   if (error) status = error;
+  else if (areas.length) status = "More than one neighborhood matches. Choose yours.";
   else if (matches.length > 1 && (comparing || !place))
     status = "More than one address matches. Choose yours.";
   else if (comparing)
@@ -182,11 +227,47 @@ export default function Explorer() {
       .join(" ");
   else if (search || place) status = "Loading…";
 
+  const onMap = exploring && !comparing;
+  const compareCard = (place || compared.length > 0) && (
+    <section className="card compared" aria-labelledby="compare-title">
+      <h2 id="compare-title" ref={title} tabIndex={-1}>
+        Compare addresses
+      </h2>
+      {compared.length > 0 && <PlaceList places={compared} onRemove={remove} />}
+      {place && !compared.some((p) => p.address === place.address) && (
+        compared.length < MAX_PLACES ? (
+          <button
+            type="button"
+            onClick={() => {
+              add(place);
+              title.current?.focus();
+            }}
+          >
+            Add to comparison
+          </button>
+        ) : (
+          <p>That is the most you can compare. Remove one to add another.</p>
+        )
+      )}
+      {compared.length > 0 && (
+        <button
+          type="button"
+          ref={compareButton}
+          onClick={() => showComparison(true)}
+        >
+          {compared.length > 1
+            ? `Compare ${compared.length} addresses`
+            : "Add another address"}
+        </button>
+      )}
+    </section>
+  );
+
   return (
     <>
       <form onSubmit={submit}>
         <label htmlFor="address">
-          {comparing ? "Add a Seattle address" : "Seattle address"}
+          {comparing ? "Add a Seattle address" : "Seattle address or neighborhood"}
         </label>
         <div className="row">
           <input
@@ -195,14 +276,23 @@ export default function Explorer() {
             value={text}
             onChange={(event) => setText(event.target.value)}
             autoComplete="street-address"
+            list={comparing ? undefined : "neighborhoods"}
             maxLength={100}
             required
           />
+          <datalist id="neighborhoods">
+            {city.outlines &&
+              "data" in city.outlines &&
+              city.outlines.data.neighborhoods.map(({ name }) => (
+                <option key={name} value={name} />
+              ))}
+          </datalist>
           <button type="submit">{comparing ? "Add" : "Search"}</button>
         </div>
         <p className="hint">
-          The address goes only to our own server. The map background comes from
-          OpenFreeMap, which can see your IP address and the area you view.
+          The address goes only to our own server.
+          {!onMap &&
+            " The map background comes from OpenFreeMap, which can see your IP address and the area you view."}
         </p>
       </form>
 
@@ -223,6 +313,24 @@ export default function Explorer() {
 
       <p role="status">{status}</p>
 
+      {areas.length > 0 && (
+        <ul className="matches" aria-label="Matching neighborhoods">
+          {areas.map(({ name }) => (
+            <li key={name}>
+              <button
+                type="button"
+                onClick={() => {
+                  showMap();
+                  openNeighborhood(name);
+                }}
+              >
+                {name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
       {matches.length > 1 && (
         <ul className="matches" aria-label="Matching addresses">
           {matches.map((match) => (
@@ -230,7 +338,7 @@ export default function Explorer() {
               <button
                 type="button"
                 aria-pressed={match === place}
-                onClick={() => (comparing ? addFound(match) : setPlace(match))}
+                onClick={() => (comparing ? addFound(match) : choose(match))}
               >
                 {match.address}
               </button>
@@ -239,10 +347,14 @@ export default function Explorer() {
         </ul>
       )}
 
-      {comparing ? (
+      {onMap ? (
+        <City data={city} days={days}>
+          {compareCard}
+        </City>
+      ) : comparing ? (
         <section className="card" aria-label="Compare addresses">
           <button type="button" className="plain" onClick={() => showComparison(false)}>
-            {place ? `Back to ${place.address}` : "Back to search"}
+            {place ? `Back to ${place.address}` : "Back to the map of Seattle"}
           </button>
           <h2 ref={title} tabIndex={-1}>
             {compared.length < 2
@@ -263,40 +375,10 @@ export default function Explorer() {
         </section>
       ) : (
         <>
-          {(place || compared.length > 0) && (
-            <section className="card compared" aria-labelledby="compare-title">
-              <h2 id="compare-title" ref={title} tabIndex={-1}>
-                Compare addresses
-              </h2>
-              {compared.length > 0 && <PlaceList places={compared} onRemove={remove} />}
-              {place && !compared.some((p) => p.address === place.address) && (
-                compared.length < MAX_PLACES ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      add(place);
-                      title.current?.focus();
-                    }}
-                  >
-                    Add to comparison
-                  </button>
-                ) : (
-                  <p>That is the most you can compare. Remove one to add another.</p>
-                )
-              )}
-              {compared.length > 0 && (
-                <button
-                  type="button"
-                  ref={compareButton}
-                  onClick={() => showComparison(true)}
-                >
-                  {compared.length > 1
-                    ? `Compare ${compared.length} addresses`
-                    : "Add another address"}
-                </button>
-              )}
-            </section>
-          )}
+          <button type="button" className="plain" onClick={showMap}>
+            Back to the map of Seattle
+          </button>
+          {compareCard}
           {place && !changes && <p className="card">Loading what changed…</p>}
           {place && changes && "data" in changes && (
             <WhatChanged

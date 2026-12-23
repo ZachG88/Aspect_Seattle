@@ -13,7 +13,7 @@ const overpass = localFont({
 export const metadata: Metadata = {
   title: "Aspect Seattle",
   description:
-    "See what is changing around a Seattle address, with a source for every number.",
+    "See what is changing around Seattle, with a source for every number.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

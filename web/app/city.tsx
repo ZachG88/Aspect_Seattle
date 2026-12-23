@@ -1,0 +1,750 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import {
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import {
+  type AreaFigures,
+  formatDay,
+  getNeighborhoodCounts,
+  getNeighborhoods,
+  getNeighborhoodTransit,
+  getStreetSquares,
+  type LayerCounts,
+  type Loaded,
+  type Neighborhood,
+  type NeighborhoodCounts,
+  type Neighborhoods,
+  type NeighborhoodTransit,
+  type Source,
+  type StreetSquares,
+  type Topic,
+  type View,
+} from "./api";
+import { formatPeriod, SourceNote } from "./card-parts";
+import {
+  blockColors,
+  CHANGE_COLORS,
+  changeColor,
+  changeShade,
+  type Measure,
+  type Shade,
+  slug,
+  TRIP_COLORS,
+  tripShade,
+} from "./city-figures";
+import { CALLS_CAVEAT, NAMES, number, percent, Strip } from "./what-changed";
+
+// The map library needs a browser, so it is not rendered on the server.
+const CityMap = dynamic(() => import("./city-map"), { ssr: false });
+
+/** In the order people are likely to care: living conditions first. */
+const MEASURES: Record<
+  Measure,
+  { title: string; tab: string; noun: string; note: string }
+> = {
+  service_requests: {
+    title: "Street conditions",
+    tab: "Streets",
+    noun: "street requests",
+    note: "More requests can mean more neighbors reporting, not worse streets.",
+  },
+  fire_calls: {
+    title: "Fire and medical activity",
+    tab: "Fire and medical",
+    noun: "fire and medical calls",
+    note: `Area totals only, never a single call. Small totals are hidden, and so are any that would give one away. More calls can mean more people in the area, not more danger. ${CALLS_CAVEAT}`,
+  },
+  transit: {
+    title: "Transit",
+    tab: "Transit",
+    noun: "weekday trips",
+    note: "Planned trips within half a mile of a typical address, whatever period you choose. Schedules have no past to compare with.",
+  },
+  building_permits: {
+    title: "Building permits",
+    tab: "Permits",
+    noun: "permits",
+    note: "A permit means the city approved the work, not that it has started.",
+  },
+};
+const KEYS = Object.keys(MEASURES) as Measure[];
+
+export type CityData = {
+  outlines: Loaded<Neighborhoods> | null;
+  counts: Loaded<NeighborhoodCounts> | null;
+  transit: Loaded<NeighborhoodTransit> | null;
+};
+
+/** Kept by the page, so looking up an address does not load it all again. */
+export function useCityData(days: number): CityData {
+  const [outlines, setOutlines] = useState<CityData["outlines"]>(null);
+  const [transit, setTransit] = useState<CityData["transit"]>(null);
+  const [counts, setCounts] = useState<CityData["counts"]>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    getNeighborhoods(signal).then((found) => signal.aborted || setOutlines(found));
+    getNeighborhoodTransit(signal).then((found) => signal.aborted || setTransit(found));
+    return () => controller.abort();
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    // The old figures stay until these arrive. They carry their own dates.
+    getNeighborhoodCounts(days, signal).then(
+      (found) => signal.aborted || setCounts(found),
+    );
+    return () => controller.abort();
+  }, [days]);
+  return { outlines, counts, transit };
+}
+
+const onHashChange = (listener: () => void) => {
+  window.addEventListener("hashchange", listener);
+  return () => window.removeEventListener("hashchange", listener);
+};
+
+/** The neighborhood in the address bar. Never an address, which stays private. */
+const useHash = () =>
+  useSyncExternalStore(
+    onHashChange,
+    () => window.location.hash.slice(1),
+    () => "",
+  );
+
+export const openNeighborhood = (name: string | null) => {
+  window.location.hash = name ? slug(name) : "";
+};
+
+/** A map of the whole city, and a panel with the figures behind its colors. */
+export default function City({
+  data,
+  days,
+  children,
+}: {
+  data: CityData;
+  days: number;
+  /** Shown at the top of the panel. */
+  children?: ReactNode;
+}) {
+  const [measure, setMeasure] = useState<Measure>("service_requests");
+  const [kind, setKind] = useState<string | null>(null);
+  const [hot, setHot] = useState<string | null>(null);
+  const [view, setView] = useState<View | null>(null);
+  const [blocks, setBlocks] = useState<
+    { days: number; found: Loaded<StreetSquares> } | null
+  >(null);
+  const [expanded, setExpanded] = useState(false);
+  const hash = useHash();
+  const title = useRef<HTMLHeadingElement>(null);
+  const panel = useRef<HTMLElement>(null);
+
+  const { outlines, counts, transit } = data;
+  const neighborhoods =
+    outlines && "data" in outlines ? outlines.data.neighborhoods : null;
+  const selected = neighborhoods?.find((n) => slug(n.name) === hash) ?? null;
+  const layers = counts && "data" in counts ? counts.data.layers : [];
+  const trips = transit && "data" in transit ? transit.data : null;
+  const layer = layers.find(({ key }) => key === measure);
+
+  const shades = useMemo(() => {
+    const result: Record<string, Shade> = {};
+    for (const { name } of neighborhoods ?? []) {
+      const figures = layer?.neighborhoods[name];
+      result[name] =
+        measure === "transit"
+          ? tripShade(trips?.neighborhoods[name]?.weekday)
+          : changeShade(kind ? figures?.by_kind[kind] : figures);
+    }
+    return result;
+  }, [neighborhoods, layer, trips, measure, kind]);
+
+  const zoomedIn = view !== null && measure === "service_requests";
+  useEffect(() => {
+    if (!zoomedIn) {
+      setBlocks(null);
+      return;
+    }
+    const controller = new AbortController();
+    getStreetSquares(view, days, controller.signal).then((found) => {
+      if (!controller.signal.aborted) setBlocks({ days, found });
+    });
+    return () => controller.abort();
+  }, [zoomedIn, view, days]);
+
+  const squares = useMemo(() => {
+    if (!zoomedIn || !blocks || !("data" in blocks.found)) return null;
+    const steps = blockColors(blocks.days);
+    return blocks.found.data.squares.flatMap((square) => {
+      const count = kind ? (square.by_topic[kind as Topic] ?? 0) : square.requests;
+      const step = steps.findLast(({ atLeast }) => count >= atLeast);
+      return step ? [{ square, color: step.color }] : [];
+    });
+  }, [zoomedIn, blocks, kind]);
+
+  // Opening or closing a neighborhood moves the keyboard to its title.
+  const name = selected?.name ?? null;
+  const opened = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!neighborhoods) return;
+    const before = opened.current;
+    opened.current = name;
+    if (before === undefined || before === name) return;
+    // The button pointed at has gone, so it cannot say that it was left.
+    setHot(null);
+    panel.current?.scrollTo(0, 0);
+    title.current?.focus({ preventScroll: true });
+  }, [neighborhoods, name]);
+
+  function choose(next: Measure) {
+    if (next === measure) return;
+    setMeasure(next);
+    setKind(null);
+  }
+
+  let problem: string | null = null;
+  if (outlines && "error" in outlines) problem = outlines.error;
+  else if (measure === "transit" && transit && "error" in transit)
+    problem = transit.error;
+  else if (measure !== "transit" && counts && "error" in counts)
+    problem = counts.error;
+  else if (measure !== "transit" && counts && !layer)
+    problem = `${MEASURES[measure].title}: not loaded yet`;
+
+  const sources: Source[] = [
+    ...layers.map(({ source }) => source),
+    ...(trips ? [trips.source] : []),
+  ];
+
+  return (
+    <div className={`city${expanded ? " expanded" : ""}${selected ? " opened" : ""}`}>
+      <div className="city-map">
+        {neighborhoods ? (
+          <CityMap
+            neighborhoods={neighborhoods}
+            shades={shades}
+            selected={name}
+            hot={hot}
+            squares={squares}
+            onSelect={openNeighborhood}
+            onView={setView}
+          />
+        ) : (
+          <p className="map-failed">
+            {problem ? "The map of Seattle is not available." : "Loading the map…"}
+          </p>
+        )}
+        <div className="tabs" role="group" aria-label="Show on the map">
+          {KEYS.map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={key === measure}
+              onClick={() => choose(key)}
+            >
+              {MEASURES[key].tab}
+            </button>
+          ))}
+        </div>
+        {neighborhoods && !problem && (
+          <Legend
+            measure={measure}
+            kind={kind}
+            blockDays={squares && blocks ? blocks.days : null}
+          >
+            {zoomedIn &&
+              blocks &&
+              "error" in blocks.found &&
+              `Blocks: ${blocks.found.error}`}
+          </Legend>
+        )}
+      </div>
+
+      <aside ref={panel} className="panel" aria-label="Figures">
+        <button
+          type="button"
+          className="plain sheet"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? "Show the map" : "Show more"}
+        </button>
+        {children}
+        {selected && (
+          <button type="button" className="plain" onClick={() => openNeighborhood(null)}>
+            All of Seattle
+          </button>
+        )}
+        <h2 ref={title} tabIndex={-1}>
+          {selected
+            ? selected.name
+            : `${kind && measure !== "transit" ? NAMES[measure][kind] : MEASURES[measure].title} across Seattle`}
+        </h2>
+        {problem ? (
+          <p className="warning" role="status">
+            {problem}. You can still search for an address.
+          </p>
+        ) : !neighborhoods || !counts || !transit ? (
+          <p role="status">Loading…</p>
+        ) : selected ? (
+          <>
+            <p className="meta">
+              Part of the {selected.district} area. {number(Math.round(selected.square_miles * 10) / 10)}{" "}
+              square miles.
+            </p>
+            {KEYS.map((key) => (
+              <Card
+                key={key}
+                measure={key}
+                open={key === measure}
+                onOpen={() => choose(key)}
+                kind={kind}
+                onKind={setKind}
+                name={selected.name}
+                layer={layers.find((l) => l.key === key)}
+                transit={trips}
+              />
+            ))}
+          </>
+        ) : (
+          <Overview
+            measure={measure}
+            kind={kind}
+            onKind={setKind}
+            layer={layer}
+            transit={trips}
+            neighborhoods={neighborhoods}
+            shades={shades}
+            onHot={setHot}
+          />
+        )}
+        <footer>
+          {outlines && "data" in outlines && (
+            <>
+              <p>
+                The city says these neighborhood lines are not official. Records
+                outside every line are left out of the neighborhoods.
+              </p>
+              <SourceNote source={outlines.data.source} />
+            </>
+          )}
+          {sources.map((source) => (
+            <SourceNote key={source.name} source={source} />
+          ))}
+          {trips?.source.attribution && <p>{trips.source.attribution}</p>}
+          {trips?.schedule_ended && (
+            <p className="warning">
+              These schedules have ended, so service may have changed.
+            </p>
+          )}
+          <p>
+            The map background comes from OpenFreeMap, which can see your IP
+            address and the area you view.
+          </p>
+        </footer>
+      </aside>
+    </div>
+  );
+}
+
+function Legend({
+  measure,
+  kind,
+  blockDays,
+  children,
+}: {
+  measure: Measure;
+  kind: string | null;
+  /** The period of the blocks on the map. Null while there are none. */
+  blockDays: number | null;
+  children: ReactNode;
+}) {
+  const what =
+    kind && measure !== "transit" ? NAMES[measure][kind] : MEASURES[measure].title;
+  const [title, keys] = blockDays
+    ? [`${what}: requests per block`, blockColors(blockDays)]
+    : measure === "transit"
+      ? ["Weekday trips near a typical address", TRIP_COLORS]
+      : [`${what}, against past years`, CHANGE_COLORS];
+  return (
+    <div className="legend-box">
+      <strong>{title}</strong>
+      <ul>
+        {keys.map(({ color, label }) => (
+          <li key={label}>
+            <span style={{ background: color }} aria-hidden="true" />
+            {label}
+          </li>
+        ))}
+      </ul>
+      {blockDays && <p>Zoom out to compare neighborhoods.</p>}
+      {!blockDays && measure !== "transit" && (
+        <p>
+          <span className="swatch striped" aria-hidden="true" />
+          Striped: too few to judge{measure === "fire_calls" && " or show"}.
+        </p>
+      )}
+      {children && <p>{children}</p>}
+    </div>
+  );
+}
+
+/** How many there are against the usual, in words. */
+function usual({ past_average, change }: AreaFigures) {
+  if (past_average === null) return "";
+  return `Usually about ${number(past_average)}${change === null ? "" : ` (${percent(change)})`}.`;
+}
+
+function Overview({
+  measure,
+  kind,
+  onKind,
+  layer,
+  transit,
+  neighborhoods,
+  shades,
+  onHot,
+}: {
+  measure: Measure;
+  kind: string | null;
+  onKind: (kind: string | null) => void;
+  layer: LayerCounts | undefined;
+  transit: NeighborhoodTransit | null;
+  neighborhoods: Neighborhood[];
+  shades: Record<string, Shade>;
+  onHot: (name: string | null) => void;
+}) {
+  const city = kind ? layer?.citywide.by_kind[kind] : layer?.citywide;
+  const changes = neighborhoods.flatMap(({ name }) => {
+    const figures = layer?.neighborhoods[name];
+    const change = (kind ? figures?.by_kind[kind] : figures)?.change;
+    return typeof change === "number" ? [{ name, change }] : [];
+  });
+  const above = changes.filter(({ change }) => change >= 0.1).length;
+  const below = changes.filter(({ change }) => change < -0.1).length;
+  const left = neighborhoods.length - changes.length;
+  const districts = [...Map.groupBy(neighborhoods, (n) => n.district)].sort(
+    ([a], [b]) => a.localeCompare(b),
+  );
+  return (
+    <>
+      {measure === "transit" ? (
+        transit && (
+          <p>
+            The middle Seattle address has{" "}
+            <strong>{number(transit.citywide.weekday)}</strong> trips within half a
+            mile each weekday.
+          </p>
+        )
+      ) : (
+        <>
+          <label className="topic">
+            Topic{" "}
+            <select
+              value={kind ?? ""}
+              onChange={(event) => onKind(event.target.value || null)}
+            >
+              <option value="">All {MEASURES[measure].noun}</option>
+              {Object.entries(NAMES[measure]).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {city && layer && (
+            <>
+              <p>
+                <strong className="big">{number(city.count ?? 0)}</strong>{" "}
+                {MEASURES[measure].noun} citywide. {usual(city)}
+              </p>
+              <p className="meta">{formatPeriod(layer.period)}</p>
+              <p>
+                Of {neighborhoods.length} neighborhoods, {above}{" "}
+                {above === 1 ? "is" : "are"} at least 10% above the usual and {below}{" "}
+                {below === 1 ? "is" : "are"} more than 10% below.
+                {left > 0 &&
+                  ` ${left} ${left === 1 ? "has" : "have"} too few to judge${measure === "fire_calls" ? " or show" : ""}.`}
+              </p>
+              <Dots changes={changes} onHot={onHot} />
+            </>
+          )}
+        </>
+      )}
+      <p className="meta">{MEASURES[measure].note}</p>
+      <h3>All neighborhoods</h3>
+      <div className="areas" onPointerLeave={() => onHot(null)}>
+        {districts.map(([district, members]) => (
+          <section key={district} aria-label={district}>
+            <h4>{district}</h4>
+            <ul>
+              {members.map(({ name }) => (
+                <li key={name}>
+                  <button
+                    type="button"
+                    onClick={() => openNeighborhood(name)}
+                    onPointerEnter={() => onHot(name)}
+                    onFocus={() => onHot(name)}
+                    onBlur={() => onHot(null)}
+                  >
+                    <span
+                      className={shades[name].color ? "swatch" : "swatch striped"}
+                      style={{ background: shades[name].color ?? undefined }}
+                      aria-hidden="true"
+                    />
+                    <span>{name}</span>{" "}
+                    <span className="meta">{shades[name].text}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** Every neighborhood on one scale. The list below it says the same in words. */
+function Dots({
+  changes,
+  onHot,
+}: {
+  changes: { name: string; change: number }[];
+  onHot: (name: string | null) => void;
+}) {
+  const WIDTH = 360;
+  const STEP = 11;
+  const columns = Math.floor((WIDTH - STEP) / STEP);
+  const heights: number[] = Array(columns + 1).fill(0);
+  const dots = [...changes]
+    .sort((a, b) => a.change - b.change)
+    .map(({ name, change }) => {
+      const share = (Math.min(Math.max(change, -1), 1) + 1) / 2;
+      const column = Math.round(share * columns);
+      return { name, change, column, row: heights[column]++ };
+    });
+  const height = Math.max(...heights) * STEP + 6;
+  return (
+    <div className="dots" aria-hidden="true">
+      <svg viewBox={`0 0 ${WIDTH} ${height}`} onPointerLeave={() => onHot(null)}>
+        <line x1={WIDTH / 2} x2={WIDTH / 2} y1="0" y2={height} />
+        {dots.map(({ name, change, column, row }) => (
+          <circle
+            key={name}
+            cx={column * STEP + STEP / 2 + 2}
+            cy={height - row * STEP - STEP / 2}
+            r="4.7"
+            fill={changeColor(change)}
+            onPointerEnter={() => onHot(name)}
+            onClick={() => openNeighborhood(name)}
+          >
+            <title>{name}</title>
+          </circle>
+        ))}
+        <line x1="0" x2={WIDTH} y1={height} y2={height} />
+      </svg>
+      <p className="scale">
+        <span>None</span>
+        <span>Same as usual</span>
+        <span>Double or more</span>
+      </p>
+      <p className="meta">Each dot is a neighborhood.</p>
+    </div>
+  );
+}
+
+function Card({
+  measure,
+  open,
+  onOpen,
+  kind,
+  onKind,
+  name,
+  layer,
+  transit,
+}: {
+  measure: Measure;
+  open: boolean;
+  onOpen: () => void;
+  kind: string | null;
+  onKind: (kind: string | null) => void;
+  name: string;
+  layer: LayerCounts | undefined;
+  transit: NeighborhoodTransit | null;
+}) {
+  const { title, note } = MEASURES[measure];
+  const total = layer?.neighborhoods[name];
+  const trips = transit?.neighborhoods[name];
+  const [figure, text] =
+    measure === "transit"
+      ? trips
+        ? [number(trips.weekday), "Trips a weekday near a typical address here"]
+        : ["", "Not loaded"]
+      : [
+          total && total.count !== null ? number(total.count) : "",
+          changeShade(total).text,
+        ];
+  return (
+    <section className="area-card" aria-label={title}>
+      <h3>
+        <button type="button" aria-expanded={open} onClick={onOpen}>
+          <span>{title}</span> <span>{figure}</span>{" "}
+          <span className="meta">{text}</span>
+        </button>
+      </h3>
+      {open && (
+        <div>
+          {measure === "transit"
+            ? transit && trips && <Trips transit={transit} trips={trips} />
+            : layer &&
+              total && (
+                <Figures
+                  layer={layer}
+                  name={name}
+                  kind={kind}
+                  onKind={onKind}
+                />
+              )}
+          <p className="meta">{note}</p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Trips({
+  transit,
+  trips,
+}: {
+  transit: NeighborhoodTransit;
+  trips: NeighborhoodTransit["neighborhoods"][string];
+}) {
+  const { typical_days: on, citywide } = transit;
+  const rows: [string, number, number][] = [
+    ["Weekday trips", trips.weekday, citywide.weekday],
+    ["Weekday trips after 7 PM", trips.weekday_evening, citywide.weekday_evening],
+    ["Trips per weekend day", trips.weekend, citywide.weekend],
+    ["Frequent routes", trips.frequent_routes, citywide.frequent_routes],
+  ];
+  return (
+    <>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Measure</th>
+            <th scope="col">Typical address here</th>
+            <th scope="col">Middle Seattle address</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([label, here, city]) => (
+            <tr key={label}>
+              <th scope="row">{label}</th>
+              <td>{number(here)}</td>
+              <td>{number(city)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="meta">
+        The middle of {number(trips.addresses)}{" "}
+        {trips.addresses === 1 ? "address" : "addresses"} here. Counted on{" "}
+        {formatDay(on.weekday)} (weekday), {formatDay(on.saturday)} (Saturday) and{" "}
+        {formatDay(on.sunday)} (Sunday). A frequent route averages a departure every
+        15 minutes or better from 6 AM to 7 PM on a weekday.
+      </p>
+    </>
+  );
+}
+
+function Figures({
+  layer,
+  name,
+  kind,
+  onKind,
+}: {
+  layer: LayerCounts;
+  name: string;
+  kind: string | null;
+  onKind: (kind: string | null) => void;
+}) {
+  const total = layer.neighborhoods[name];
+  const years = [
+    { last_day: layer.period.last_day, count: total.count },
+    ...layer.past_periods.map(({ last_day }, i) => ({
+      last_day,
+      count: total.past[i],
+    })),
+  ];
+  const most = Math.max(...years.map(({ count }) => count ?? 0), 1);
+  const kinds = Object.entries(total.by_kind).sort(
+    ([, a], [, b]) => (b.count ?? -1) - (a.count ?? -1),
+  );
+  const { noun } = MEASURES[layer.key];
+  return (
+    <>
+      <p>
+        {total.past_average !== null &&
+          `Usually about ${number(total.past_average)}. `}
+        {total.per_square_mile !== null &&
+          `${number(total.per_square_mile)} per square mile.`}
+      </p>
+      <p className="meta">
+        {formatPeriod(layer.period)}, compared with the same dates in past years.
+      </p>
+      {total.change !== null && (
+        <Strip
+          change={{ citywide: null, verdict: null }}
+          at={total.change}
+          color={changeColor(total.change)}
+        />
+      )}
+      {total.past.length > 0 && (
+        <figure className="years" role="group" aria-label={`${name} ${noun}, by year`}>
+          <ul>
+            {years.map(({ last_day, count }, i) => (
+              <li key={last_day} className={i === 0 ? "now" : undefined}>
+                <span>{last_day.slice(0, 4)}</span>
+                <span className="track">
+                  {count !== null && (
+                    <span className="bar" style={{ width: `${(100 * count) / most}%` }} />
+                  )}
+                </span>
+                <span className="value">{count === null ? "Hidden" : number(count)}</span>
+              </li>
+            ))}
+          </ul>
+        </figure>
+      )}
+      <h4>Pick a topic to see it on the map</h4>
+      <ul className="topics">
+        {kinds.map(([key, figures]) => (
+          <li key={key}>
+            <button
+              type="button"
+              aria-pressed={key === kind}
+              onClick={() => onKind(key === kind ? null : key)}
+            >
+              <span>{NAMES[layer.key][key]}</span>{" "}
+              <span className="meta">
+                {figures.past_average !== null &&
+                  `usually ${number(figures.past_average)}`}
+              </span>{" "}
+              <strong>
+                {figures.count === null ? "Hidden" : number(figures.count)}
+              </strong>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
