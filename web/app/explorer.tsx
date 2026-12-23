@@ -157,15 +157,14 @@ export default function Explorer() {
     return () => controller.abort();
   }, [place]);
 
-  // Leaving a page also drops what was being searched for there.
+  // Leaving a page also drops what was being searched for there. It follows what
+  // is on screen, not the browser's event, which can come after a new search.
+  const left = useRef(hash);
   useEffect(() => {
-    const leave = ({ oldURL }: HashChangeEvent) => {
-      const kept = window.location.hash === `#${ADDRESS}`;
-      if (!kept || new URL(oldURL).hash === `#${COMPARE}`) clearSearch();
-    };
-    window.addEventListener("hashchange", leave);
-    return () => window.removeEventListener("hashchange", leave);
-  }, []);
+    if (hash === left.current) return;
+    if (hash !== ADDRESS || left.current === COMPARE) clearSearch();
+    left.current = hash;
+  }, [hash]);
 
   /** Also stops a search that has not been answered. */
   function clearSearch() {
