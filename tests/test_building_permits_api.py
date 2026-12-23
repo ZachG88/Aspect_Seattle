@@ -5,7 +5,7 @@ The source was updated on 21 December 2026, so the 30 days are 21 November to
 0.0070 degrees of latitude is 778 m (inside) and 0.0075 is 834 m (outside).
 """
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -73,10 +73,11 @@ def dataset(conn):
     )
 
 
-def load(covers_from="2006-01-01"):
+def load(*extra, covers_from="2006-01-01"):
     with refresh("building_permits") as r:
         r.covers_from, r.covers_to = pacific(covers_from), pacific("2026-12-21")
-        r.save(record(*permit) for permit in PERMITS)
+        r.source_updated_at = datetime(2026, 12, 22, 2, tzinfo=UTC)
+        r.save([*(record(*permit) for permit in PERMITS), *extra])
 
 
 def get(**params):
@@ -131,6 +132,76 @@ def test_lists_the_nearby_permits_newest_first(dataset):
         "latitude": INSIDE,
         "longitude": -122.33,
     }
+
+
+def test_returns_the_status_and_link_the_city_gives(dataset):
+    load(
+        Record(
+            "linked",
+            occurred_at=pacific("2026-12-10"),
+            latitude=INSIDE,
+            longitude=-122.33,
+            attributes={
+                "statuscurrent": "Completed",
+                "link": "https://example.org/linked",
+            },
+        )
+    )
+    (permit,) = [p for p in get().json()["permits"] if p["number"] == "linked"]
+    assert permit["status"] == "Completed"
+    assert permit["url"] == "https://example.org/linked"
+
+
+@pytest.mark.parametrize("subtype", ["Demolition", "Deconstruction", None])
+def test_every_demolition_subtype_counts_as_a_demolition(dataset, subtype):
+    kind = ("Demolition", subtype)
+    load(record("another", "2026-12-10", INSIDE, kind))
+    assert get().json()["nearby"]["by_kind"]["demolition"] == 2
+
+
+def test_other_datasets_are_not_counted(dataset):
+    load()
+    before = get().json()
+    with refresh("example") as r:
+        r.covers_from, r.covers_to = pacific("2006-01-01"), pacific("2026-12-21")
+        r.save(
+            [
+                record("other-now", "2026-12-10", INSIDE, NEW),
+                record("other-past", "2025-12-10", INSIDE, NEW),
+                record("other-no-location", "2026-12-10", None, NEW),
+            ]
+        )
+    assert get().json() == before
+
+
+def test_default_is_90_days_and_half_a_mile(dataset):
+    load()
+    query = {"latitude": 47.60, "longitude": -122.33}
+    body = client.get("/v1/building-permits", params=query).json()
+    # 90 days ending 20 December: 20 + 30 + 31 days back to 1 October, then 9 more.
+    assert body["period"] == {"first_day": "2026-09-22", "last_day": "2026-12-20"}
+    assert body["radius_miles"] == 0.5
+    assert body["nearby"]["issued"] == 6  # the five above and "too-early"
+
+
+def test_reports_the_source_and_when_it_was_updated(dataset):
+    load()
+    source = get().json()["source"]
+    assert source.pop("last_updated")
+    assert source == {
+        "name": "Building Permits",
+        "publisher": "Test",
+        "url": "https://example.org",
+        "source_updated_at": "2026-12-22T02:00:00Z",
+        "last_attempt_failed": False,
+    }
+
+
+def test_database_failure_is_a_503(empty_database_url, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", empty_database_url)
+    response = get()
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Database unavailable"}
 
 
 def test_wider_radius_finds_more(dataset):
