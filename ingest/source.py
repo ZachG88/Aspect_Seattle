@@ -4,7 +4,7 @@ import json
 import ssl
 from collections.abc import Callable
 from typing import Any
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 import certifi
 
@@ -18,6 +18,13 @@ def fetch_json(url: str) -> Any:
     if isinstance(reply, dict) and "error" in reply:
         raise ValueError(f"the source returned an error: {reply['error']}")
     return reply
+
+
+def fetch_bytes(url: str) -> bytes:
+    # Kitsap Transit's server refuses Python's default name for itself.
+    request = Request(url, headers={"User-Agent": "transit-schedule-loader"})
+    with urlopen(request, timeout=120, context=trusted_certificates()) as response:
+        return response.read()
 
 
 def trusted_certificates() -> ssl.SSLContext:
