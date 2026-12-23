@@ -1,7 +1,7 @@
 # Aspect Seattle
 See what is actually happening around any Seattle address, with a source for every number.
 
-> Status: early build. The repository, database schema and tests are set up. No data layer exists yet.
+> Status: early build. The repository, database schema and tests are set up. Building permits can be downloaded, but nothing is shown to residents yet.
 
 ## Why
 
@@ -101,6 +101,7 @@ Needs Docker, [uv](https://docs.astral.sh/uv/) and Node 22.
 cp .env.example .env
 docker compose up -d --wait
 uv run --env-file .env python -m db.migrate
+uv run --env-file .env python -m ingest.building_permits   # about a minute
 uv run --env-file .env pytest
 uv run --env-file .env uvicorn api.main:app --reload   # http://localhost:8000/v1/health
 cd web && npm ci && npm run dev                        # http://localhost:3000
