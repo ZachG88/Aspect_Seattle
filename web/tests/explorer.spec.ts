@@ -2778,3 +2778,20 @@ test("keeps the names of the places in sight while scrolling", async ({ page }) 
     .poll(async () => Math.round((await names.boundingBox())!.y))
     .toBeGreaterThanOrEqual(Math.round(bar.height));
 });
+
+test("brings back a comparison that starting over cleared", async ({ page }) => {
+  await open(page, { address: findPlace });
+  const undo = page.getByRole("button", { name: "Undo" });
+  const restart = page.getByRole("link", { name: "Aspect Seattle" });
+  await restart.click();
+  await expect(undo).toHaveCount(0);
+  await compare(page, 2);
+  await restart.click();
+  await expect(message(page)).toHaveText("Your comparison of 2 places was cleared.");
+  await undo.click();
+  await expect(comparison(page).getByRole("heading", { name: "2 places, last 90 days" })).toBeFocused();
+  // It is gone once something else has been opened.
+  await restart.click();
+  await panel(page).getByRole("button", { name: "Ballard" }).click();
+  await expect(undo).toHaveCount(0);
+});

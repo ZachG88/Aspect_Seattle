@@ -83,6 +83,8 @@ export default function Explorer() {
   /** Kept only in this page: a link to it would put addresses in a URL. */
   const [compared, setCompared] = useState<Place[]>([]);
   const [added, setAdded] = useState<string | null>(null);
+  /** What starting over took out of the comparison, until something is opened. */
+  const [cleared, setCleared] = useState<Place[]>([]);
   const input = useRef<HTMLInputElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const compareLink = useRef<HTMLAnchorElement>(null);
@@ -195,12 +197,18 @@ export default function Explorer() {
     event.preventDefault();
     clearSearch();
     setPlace(null);
+    if (compared.length || started) setCleared(compared);
     setCompared([]);
     setDays(90);
     openNeighborhood(null);
     setStarted(false);
     setRound((count) => count + 1);
     scrollTo(0, 0);
+  }
+
+  function undo() {
+    setCompared(cleared);
+    window.location.hash = COMPARE;
   }
 
   function submit() {
@@ -285,6 +293,8 @@ export default function Explorer() {
   const transit = reports && "data" in reports.transit ? reports.transit.data : null;
 
   const choosing = areas.length > 0 || (matches.length > 1 && !matches.includes(place!));
+  const canUndo =
+    cleared.length > 0 && !started && !error && !choosing && !waiting;
   let status = "";
   if (error) status = error;
   else if (areas.length) status = "More than one neighborhood matches. Choose yours.";
@@ -307,6 +317,8 @@ export default function Explorer() {
       .filter(Boolean)
       .join(" ");
   else if (current) status = "Loading…";
+  else if (canUndo)
+    status = `Your comparison of ${cleared.length} ${cleared.length === 1 ? "place" : "places"} was cleared.`;
 
   const failed =
     current && [...Object.values(reports ?? {}), changes].some((one) => one && "error" in one);
@@ -314,7 +326,7 @@ export default function Explorer() {
   // Anything else is said on the page too, or is over in a moment.
   const statusClass = comparing
     ? "found"
-    : error || choosing
+    : error || choosing || canUndo
       ? "found strip"
       : matches.length > 1
         ? "found strip chosen"
@@ -342,6 +354,11 @@ export default function Explorer() {
       />
       <div className={statusClass}>
         <p role="status">{status}</p>
+        {canUndo && (
+          <button type="button" className="plain" onClick={undo}>
+            Undo
+          </button>
+        )}
         {areas.length > 0 && (
           <ul className="matches" aria-label="Matching neighborhoods">
             {areas.map((area) => (
