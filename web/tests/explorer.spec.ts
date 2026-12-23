@@ -219,7 +219,9 @@ test("clears old figures while new ones load, and says when they fail", async ({
   await expect(page.getByRole("status")).toHaveText("Loading…");
   await expect.poll(() => answer).toBeDefined();
   answer!();
-  await expect(page.getByRole("status")).toHaveText("Database unavailable");
+  await expect(page.getByRole("status")).toHaveText(
+    "Building permits: Database unavailable",
+  );
   await expect(card(page)).toHaveCount(0);
 });
 
@@ -380,4 +382,29 @@ test("keeps the map when a background tile fails after it has loaded", async ({
   await failure;
   await page.waitForTimeout(500);
   await expect(page.getByText("The map could not be loaded")).toHaveCount(0);
+});
+
+test("hides and shows a layer without losing the map", async ({ page }) => {
+  await open(page, { report: { permits: [NORTH] } });
+  await search(page);
+  await expect(mapOf(page).locator("canvas")).toBeVisible();
+  const popup = page.locator(".maplibregl-popup");
+  await clickNorth(page);
+  await popup.getByRole("button", { name: "Close popup" }).click();
+
+  const box = (await mapOf(page).boundingBox())!;
+  const clickAgain = () =>
+    page.mouse.click(
+      box.x + box.width / 2,
+      box.y + box.height / 2 - (0.3 * (box.height / 2 - 16)) / 0.5,
+    );
+  await page.getByLabel("Building permits").uncheck();
+  await page.waitForTimeout(500);
+  await clickAgain();
+  await page.waitForTimeout(500);
+  await expect(popup).toHaveCount(0);
+
+  await page.getByLabel("Building permits").check();
+  await clickNorth(page);
+  await expect(popup).toContainText("Addition or alteration");
 });
