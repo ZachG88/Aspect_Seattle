@@ -34,6 +34,10 @@ GAP_METERS = 1
 # UTM zone 10 north, whose units are meters.
 METRIC = 32610
 
+# A record this close outside an outline counts in the nearest neighborhood. The
+# outlines miss some streets along the shore.
+EDGE_METERS = 25
+
 # Addresses that stand for each neighborhood's transit.
 TRANSIT_ADDRESSES = 15
 
@@ -186,7 +190,9 @@ def save_counts(
             WHERE dataset_key = %s AND location IS NOT NULL
             GROUP BY 1, 2, 3
         ), place AS MATERIALIZED (
-            SELECT point, ({_neighborhood_of("point")}) AS name
+            SELECT point, coalesce(
+                ({_neighborhood_of("point")}), ({_neighborhood_near("point")})
+            ) AS name
             FROM (SELECT DISTINCT point FROM spot) AS points
         )
         SELECT name, n, kind, sum(records)::int
@@ -272,16 +278,31 @@ def _neighborhood_of(point: str) -> str:
     )
 
 
+def _neighborhood_near(point: str) -> str:
+    """SQL for the nearest neighborhood to a point just outside them all."""
+    metric = f"ST_Transform({point}, {METRIC})"
+    return (
+        "SELECT name FROM neighborhood_piece"
+        f" WHERE ST_DWithin(metric_area, {metric}, {EDGE_METERS})"
+        f" ORDER BY ST_Distance(metric_area, {metric}), name LIMIT 1"
+    )
+
+
 def _split_outlines(conn: psycopg.Connection) -> None:
     """Cut the outlines into small pieces, which are much faster to compare with."""
     conn.execute("DROP TABLE IF EXISTS pg_temp.neighborhood_piece")
     conn.execute(
-        """
+        f"""
         CREATE TEMP TABLE neighborhood_piece ON COMMIT DROP AS
-        SELECT name, ST_Subdivide(outline::geometry, 128) AS area FROM neighborhood
+        SELECT name, area, ST_Transform(area, {METRIC}) AS metric_area
+        FROM (
+            SELECT name, ST_Subdivide(outline::geometry, 128) AS area
+            FROM neighborhood
+        ) AS piece
         """
     )
     conn.execute("CREATE INDEX ON neighborhood_piece USING gist (area)")
+    conn.execute("CREATE INDEX ON neighborhood_piece USING gist (metric_area)")
     conn.execute("ANALYZE neighborhood_piece")
 
 
