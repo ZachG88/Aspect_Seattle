@@ -48,7 +48,7 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 - The city's address list states no license. Confirm its terms with the city before launch.
 - Nothing refreshes the data nightly yet. That needs a choice of host.
 - Permit data is treated as complete through the day before the city's last update. That rests on one observed update, so check more before showing the latest days as complete.
-- Fire and medical call groups go by what each type's name says, because the city publishes no list. Ask the Fire Department to confirm them before launch.
+- Fire and medical call groups go by what each type's name says, because the city publishes no list. Ask the Fire Department to confirm them before launch. If the city renames a common type, the load stops until we add the new name.
 - The transit terms do not say whether computing measures counts as changing the data. Ask Sound Transit before launch.
 - Transit schedules cover only current and coming service, so the transit card cannot compare with past years. The agency feeds also leave out Amtrak.
 
