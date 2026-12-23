@@ -151,7 +151,8 @@ Everett Transit and Intercity Transit had no stops in Seattle.
 
 Free, with no key needed. Checked 2026-12-23.
 
-- **Address lookup:** the [U.S. Census Geocoder](https://geocoding.geo.census.gov/geocoder/Geocoding_Services_API.html). Our API sends it the address a visitor types. It estimates a position along the street from address ranges, so a point can be some way from the building. It also tells us whether the point is inside the Seattle city limits. **Gap:** no request limit for single lookups was found.
+- **Address lookup:** the [U.S. Census Geocoder](https://geocoding.geo.census.gov/geocoder/Geocoding_Services_API.html). Our API sends it the address a visitor types. It estimates a position along the street from address ranges, so a point can be some way from the building. It also tells us whether the point is inside the Seattle city limits. It can also swap another city or direction for a Seattle one without saying so, so we reject a match that drops a place, direction or ZIP code the visitor typed. It refuses text over 100 characters. **Gap:** no request limit for single lookups was found.
+- **What we keep about searches:** we store neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits` takes coordinates in its URL. After a search those are close to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
 
 ## How this was checked
 
