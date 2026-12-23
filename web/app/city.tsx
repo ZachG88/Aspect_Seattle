@@ -1189,7 +1189,7 @@ function Figures({
         {total.past_average !== null &&
           `The ${average} is about ${about(total.past_average)}. `}
         {total.per_square_mile !== null &&
-          `${number(total.per_square_mile)} per square mile.`}
+          `This period has ${about(total.per_square_mile)} per square mile.`}
       </p>
       <p className="meta">
         {formatPeriod(layer.period)}, compared with {sameDates(layer.period)}.
