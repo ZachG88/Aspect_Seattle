@@ -114,7 +114,8 @@ def test_returns_totals_and_nothing_about_a_single_call(dataset):
         "citywide_without_location",
     }
     assert set(body["nearby"]) == {"calls", "past", "past_average", "by_group"}
-    text = json.dumps(body)
+    # Without the source, whose refresh time could match by chance.
+    text = json.dumps(body | {"source": None})
     for detail in ["SECRET", "47.6", "122.33", "10:00"]:
         assert detail not in text
 
@@ -185,6 +186,15 @@ def test_not_loaded_is_an_error_and_not_a_zero(dataset):
     }
 
 
-@pytest.mark.parametrize("params", [{"latitude": 91}, {"radius_miles": 3}, {"days": 0}])
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"latitude": 91},
+        {"radius_miles": 3},
+        {"radius_miles": 0.4},
+        {"days": 29},
+        {"days": 366},
+    ],
+)
 def test_out_of_range_values_are_rejected(params):
     assert get(**params).status_code == 422

@@ -62,14 +62,16 @@ class FireCalls(BaseModel):
 def fire_calls(
     latitude: Annotated[float, Query(ge=-90, le=90)],
     longitude: Annotated[float, Query(ge=-180, le=180)],
-    radius_miles: Annotated[float, Query(ge=0.1, le=2)] = 0.5,
-    days: Annotated[int, Query(ge=1, le=365)] = 90,
+    radius_miles: Annotated[float, Query(ge=0.5, le=2)] = 0.5,
+    days: Annotated[int, Query(ge=30, le=365)] = 90,
 ) -> FireCalls:
     """Fire Department dispatches in the last `days` days the source fully covers.
 
     `past` holds the same dates in each of the previous five years. The group
     `fire` includes fire alarms, and docs/data-sources.md lists all three groups.
-    `citywide_without_location` calls cannot appear in any nearby count.
+    `citywide_without_location` calls cannot appear in any nearby count. The
+    smallest area and period are larger than for other layers, because a tiny
+    circle and a single day could pick out one call.
     """
     with snapshot() as cur:
         source, current, past = load_source(
