@@ -287,12 +287,13 @@ Checked 2026-12-23. This is a phase 2 layer. It gives the rent and vacancy of ap
 **The measures** (the code is in `api/rents.py`)
 
 - **Rent:** the tract's figure as the city gives it, for the latest year and five before. It is not adjusted for inflation. **Vacancy:** the share of apartments that are empty.
-- **Comparison:** the middle value among the tracts with figures in the same year. Each measure has its own middle. It is not the citywide median rent, which cannot be worked out from tract figures.
+- **Comparison:** the middle value among the tracts with figures in the same year. Each measure has its own middle. With an even number of tracts, it is the lower of the two in the middle. It is not the citywide median rent, which cannot be worked out from tract figures.
 - **No distance:** a tract is one figure, so it cannot be measured within half a mile. An address near a tract's edge can be close to a different figure.
 
 **Limits**
 
-- **Median or average is unclear.** The column names say "median", and the list's description says "average". **Gap:** ask the city which it is.
+- **Median or average is unclear.** The column names say "median", and the list's description says "average". **Gap:** ask the city which it is. The card says so too.
+- **The vacancy list's labels name a larger area.** Its column is called "Community Reporting Area Vacancy Rate". But tracts in the same reporting area have different rates, and each rate times the tract's apartments gives a whole number of homes, so the figures are by tract. *Inference.* Ask the city to confirm.
 - **The time of year is not stated.** The lists say only the year. The 2025 figures were last edited on 2026-02-04.
 - **Advertised or paid is unclear.** The column name says "contract rent", which usually means the rent in the lease. The lists do not say how it is collected.
 - **New buildings raise vacancy** while they fill up, and change the mix of rents, so a jump in one tract may be one building. In 2025 the highest vacancy is 33%, in a tract with 416 apartments. *Inference.*

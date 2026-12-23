@@ -17,7 +17,7 @@ export default function RentsCard({ data }: { data: ApartmentRents }) {
     ...(tract?.years ?? []).map((one) => one.figures?.rent ?? 0),
   );
   const rows: [string, string | null, string][] = [
-    ["Monthly rent", here && dollars(here.rent), dollars(middle.rent)],
+    ["Typical monthly rent", here && dollars(here.rent), dollars(middle.rent)],
     [
       "Rent per square foot",
       here && perFoot(here.rent_per_square_foot),
@@ -31,8 +31,8 @@ export default function RentsCard({ data }: { data: ApartmentRents }) {
       <p className="headline">
         {tract && here ? (
           <>
-            <strong>{dollars(here.rent)}</strong> a month for an apartment in{" "}
-            {tract.name}, the area around this address, in {year}
+            <strong>{dollars(here.rent)}</strong> typical monthly rent for an apartment
+            in {tract.name}, the area around this address, in {year}
           </>
         ) : (
           `The city gives no apartment rent for the area around this address in ${year}`
@@ -65,7 +65,7 @@ export default function RentsCard({ data }: { data: ApartmentRents }) {
         </tbody>
       </table>
 
-      <h3>Monthly rent by year</h3>
+      <h3>Typical monthly rent by year</h3>
       <p className="meta">Not adjusted for inflation.</p>
       <div className="panels">
         {tract && (
@@ -83,6 +83,11 @@ export default function RentsCard({ data }: { data: ApartmentRents }) {
       </div>
 
       <footer>
+        <p>
+          The city describes its rent figure as both a median and an average, so we
+          cannot say which it is. Some buildings include homes with rents limited by
+          income, which can lower it.
+        </p>
         <p>
           A census tract holds about 4,000 people. The figures are for all of it,
           whatever distance and period you choose. They cover buildings of 5 or more

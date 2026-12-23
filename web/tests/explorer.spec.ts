@@ -3644,12 +3644,12 @@ test("shows the tract's apartment rent beside the middle tract, by year", async 
   await search(page);
   const rents = rentCard(page);
   await expect(rents.locator(".headline")).toHaveText(
-    "$1,500 a month for an apartment in Census Tract 1.01, the area around this address, in 2025",
+    "$1,500 typical monthly rent for an apartment in Census Tract 1.01, the area around this address, in 2025",
   );
   await expect(rents).toContainText("From 14 buildings with 1,200 apartments");
   await expect(rents.getByRole("row")).toHaveText([
     "MeasureThis tractMiddle Seattle tract",
-    "Monthly rent$1,500$2,000",
+    "Typical monthly rent$1,500$2,000",
     "Rent per square foot$2.50$3.00",
     "Apartments that are empty7.4%6%",
   ]);
@@ -3661,6 +3661,8 @@ test("shows the tract's apartment rent beside the middle tract, by year", async 
   expect((await width(".bar")) / (await width(".track"))).toBeCloseTo(0.75, 2);
   await expect(here.locator(".bar")).toHaveCount(1);
   await expect(rents).toContainText("Not adjusted for inflation");
+  await expect(rents).toContainText("both a median and an average");
+  await expect(rents).toContainText("homes with rents limited by income");
   await expect(rents.getByRole("link", { name: "Apartment Rents" })).toBeVisible();
 });
 
@@ -3676,7 +3678,7 @@ test("says when the city gives no rent around an address", async ({ page }) => {
       "The city gives no apartment rent for the area around this address in 2025",
     );
     await expect(rentCard(page).getByRole("row").nth(1)).toHaveText(
-      "Monthly rentNo data$2,000",
+      "Typical monthly rentNo data$2,000",
     );
   }
 });
