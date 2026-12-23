@@ -2,16 +2,11 @@
 
 import dynamic from "next/dynamic";
 import { type FormEvent, useEffect, useState } from "react";
-import {
-  type Address,
-  type BuildingPermits,
-  findAddress,
-  getBuildingPermits,
-} from "./api";
+import { type Address, findAddress, getReports, type Reports } from "./api";
 import ChangeCard from "./change-card";
 
 // The map library needs a browser, so it is not rendered on the server.
-const PermitMap = dynamic(() => import("./permit-map"), { ssr: false });
+const LayerMap = dynamic(() => import("./layer-map"), { ssr: false });
 
 const RADIUS_MILES = 0.5;
 const PERIODS = [
@@ -27,7 +22,7 @@ export default function Explorer() {
   const [matches, setMatches] = useState<Address[]>([]);
   const [place, setPlace] = useState<Address | null>(null);
   const [days, setDays] = useState(90);
-  const [data, setData] = useState<BuildingPermits | null>(null);
+  const [reports, setReports] = useState<Reports | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -36,7 +31,7 @@ export default function Explorer() {
     setMatches([]);
     setPlace(null);
     // Cleared here too, or the old figures show beside the new address for a moment.
-    setData(null);
+    setReports(null);
     setError(null);
     findAddress(search.address, controller.signal).then(
       (found) => {
@@ -53,14 +48,11 @@ export default function Explorer() {
   useEffect(() => {
     if (!place) return;
     const controller = new AbortController();
-    setData(null);
+    setReports(null);
     setError(null);
-    getBuildingPermits(place, RADIUS_MILES, days, controller.signal).then(
-      setData,
-      (reason: Error) => {
-        if (!controller.signal.aborted) setError(reason.message);
-      },
-    );
+    getReports(place, RADIUS_MILES, days, controller.signal).then((found) => {
+      if (!controller.signal.aborted) setReports(found);
+    });
     return () => controller.abort();
   }, [place, days]);
 
@@ -69,10 +61,17 @@ export default function Explorer() {
     if (text.trim()) setSearch({ address: text.trim() });
   }
 
+  const permits = reports && "data" in reports.permits ? reports.permits.data : null;
+
   let status = "";
   if (error) status = error;
-  else if (place && data)
-    status = `Showing results near ${place.address}.`;
+  else if (place && reports)
+    status = [
+      permits && `Showing results near ${place.address}.`,
+      "error" in reports.permits && `Building permits: ${reports.permits.error}`,
+    ]
+      .filter(Boolean)
+      .join(" ");
   else if (matches.length > 1 && !place)
     status = "More than one address matches. Choose yours.";
   else if (search) status = "Loading…";
@@ -131,17 +130,15 @@ export default function Explorer() {
         </ul>
       )}
 
-      {place && data && (
-        <>
-          <PermitMap
-            latitude={place.latitude}
-            longitude={place.longitude}
-            radiusMiles={RADIUS_MILES}
-            permits={data.permits}
-          />
-          <ChangeCard data={data} radiusMiles={RADIUS_MILES} />
-        </>
+      {place && permits && (
+        <LayerMap
+          latitude={place.latitude}
+          longitude={place.longitude}
+          radiusMiles={RADIUS_MILES}
+          permits={permits.permits}
+        />
       )}
+      {permits && <ChangeCard data={permits} radiusMiles={RADIUS_MILES} />}
     </>
   );
 }
