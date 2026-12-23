@@ -1,10 +1,19 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from urllib.parse import parse_qs, urlparse
 
 import pytest
 
 from ingest import fire_calls
-from ingest.fire_calls import FIRE, MEDICAL, METADATA_URL, OTHER, TESTS, group, run
+from ingest.fire_calls import (
+    FIRE,
+    MEDICAL,
+    METADATA_URL,
+    OTHER,
+    TESTS,
+    YEARS,
+    group,
+    run,
+)
 
 # 2026-01-03 02:00 UTC, which is still Friday 2 January in Seattle. With YEARS
 # set to 0, a refresh reads one day: 1 January.
@@ -38,13 +47,14 @@ LAST_YEAR = call("F6", "2025-12-31T23:59:59.000")
 class Source:
     """Stands in for the city's API, serving the rows and columns asked for."""
 
-    def __init__(self, *rows, counts=()):
+    def __init__(self, *rows, counts=(), updated=UPDATED):
         self.rows = rows
+        self.updated = updated
         self.counts = iter(counts)
 
     def __call__(self, url):
         if url == METADATA_URL:
-            return {"rowsUpdatedAt": UPDATED}
+            return {"rowsUpdatedAt": self.updated}
         query = {k: v[0] for k, v in parse_qs(urlparse(url).query).items()}
         _, _, start, _, _, _, end = query["$where"].split()
         rows = [
@@ -159,10 +169,73 @@ def test_groups_do_not_overlap():
     assert len(set().union(*groups)) == sum(len(types) for types in groups)
 
 
-def test_unknown_or_blank_type_is_other_and_reported(conn, capsys):
-    assert group("Brand New Type") == group(None) == "other"
-    run(Source(MEDIC | {"type": "Brand New Type"}))
-    assert "New call types, counted as other: Brand New Type" in capsys.readouterr().out
+@pytest.mark.parametrize(
+    ("call_type", "expected"),
+    [
+        ("Aid Response", "medical"),
+        ("Medic Response", "medical"),
+        ("Low Acuity Response", "medical"),
+        ("Medic Response- Overdose", "medical"),
+        ("Auto Fire Alarm", "fire"),
+        ("Illegal Burn", "fire"),
+        ("Rubbish Fire", "fire"),
+        ("MVI - Motor Vehicle Incident", "other"),
+        ("Rescue Elevator", "other"),
+        ("1RED 1 Unit", "other"),
+        # The kind of incident wins over who is sent.
+        ("MVI Medic", "other"),
+        ("Scenes Of Violence Aid", "other"),
+    ],
+)
+def test_common_types_are_in_the_approved_groups(call_type, expected):
+    assert group(call_type) == expected
+
+
+def test_keeps_enough_years_to_compare_a_year_with_the_five_before():
+    assert YEARS == 6  # Read when this file loads, before any test changes it.
+
+
+def test_rare_new_or_blank_type_is_other_and_reported(conn, monkeypatch, capsys):
+    monkeypatch.setattr(fire_calls, "NEW_TYPE_LIMIT", 0.5)
+    new = call("F7", "2026-01-01T10:00:00.000", "Brand New Type")
+    blank = {"incident_number": "F8", "datetime": "2026-01-01T11:00:00.000"}
+    run(Source(MEDIC, ALARM, new, blank))  # Exactly half are new.
+    groups = {row[0]: row[4]["group"] for row in stored(conn)}
+    assert groups == {"F1": "medical", "F2": "fire", "F7": "other", "F8": "other"}
+    assert (
+        "New call types, counted as other: (blank), Brand New Type"
+        in capsys.readouterr().out
+    )
+
+
+def test_renamed_common_type_stops_the_load(conn):
+    run(Source(MEDIC, ALARM))
+    before = stored(conn)
+    renamed = MEDIC | {"type": "Medic Response (new)"}
+    with pytest.raises(ValueError, match=r"new types.*Medic Response \(new\)"):
+        run(Source(renamed, ALARM))
+    assert stored(conn) == before
+
+
+def test_new_type_from_long_ago_does_not_stop_the_load(conn, monkeypatch):
+    # The 30 days before 2 January start on 3 December.
+    monkeypatch.setattr(fire_calls, "YEARS", 1)
+    days = [datetime(2025, 1, 1) + timedelta(days=n) for n in range(366)]
+    calls = [
+        call(f"D{n}", f"{day:%Y-%m-%d}T09:00:00.000") for n, day in enumerate(days)
+    ]
+    old = call("OLD", "2025-12-02T23:59:59.000", "Brand New Type")
+    recent = call("RECENT", "2025-12-03T00:00:00.000", "Brand New Type")
+    assert run(Source(*calls, old)) == 367
+    with pytest.raises(ValueError, match="new types"):
+        run(Source(*calls, recent))
+
+
+def test_day_that_just_ended_waits_for_late_calls(conn):
+    # 59 minutes and then one hour after midnight on 2 January in Seattle.
+    midnight = 1767340800
+    assert run(Source(MEDIC, updated=midnight + 59 * 60)) == 0
+    assert run(Source(MEDIC, updated=midnight + 60 * 60)) == 1
 
 
 def test_shows_progress_after_every_page(conn, monkeypatch, capsys):
