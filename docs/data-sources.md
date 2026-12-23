@@ -479,7 +479,7 @@ Checked 2026-12-23. The card counts everyday places near an address, from the ci
 - **Privacy:** the list names owners, and gives phone numbers and some home addresses. We store only the kind, the point and the location ID. The API gives only totals.
 - **Land use:** [Existing Land Use](https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services/Existing_Land_Use_%2810-category%29/FeatureServer/0), the city's map of lots, made from the King County Assessor's records. We read it only to leave out homes, and store and show nothing from it. **Gap:** it states no terms, and the county wants permission before [its own content](#home-sales) is published. Ask the city before launch.
 
-**Why not Overture Maps?** It was the first idea, and it is free to use. But on 2026-12-23 it listed 9,160 places to eat and drink in Seattle that it did not mark as closed, against about 3,700 active licenses. The extra ones include delivery-only kitchens, company filings such as a car service listed as a restaurant, and several entries for one place. It also needs a new package to read.
+**Why not Overture Maps?** It was the first idea, and it is free to use. But on 2026-12-23 it listed 9,160 places to eat and drink in Seattle that it did not mark as closed, against about 3,400 active licenses for restaurants, bars, coffee and bakeries. The extra ones include delivery-only kitchens, company filings such as a car service listed as a restaurant, and several entries for one place. It also needs a new package to read.
 
 | Kind | Industry codes | Counted |
 |---|---|---|
