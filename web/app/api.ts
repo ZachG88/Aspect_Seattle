@@ -1,0 +1,93 @@
+/** Shapes returned by the API. See api/address.py and api/building_permits.py. */
+
+export type Address = { address: string; latitude: number; longitude: number };
+
+export type Kind = "new_building" | "alteration" | "demolition" | "other";
+
+export type Permit = {
+  number: string;
+  issued_on: string;
+  kind: Kind;
+  status: string | null;
+  address: string | null;
+  url: string | null;
+  latitude: number;
+  longitude: number;
+};
+
+type Counts = {
+  issued: number;
+  past: { first_day: string; last_day: string; issued: number }[];
+  past_average: number | null;
+};
+
+export type BuildingPermits = {
+  source: {
+    name: string;
+    publisher: string;
+    url: string;
+    last_updated: string;
+    last_attempt_failed: boolean;
+  };
+  period: { first_day: string; last_day: string };
+  nearby: Counts & { by_kind: Record<Kind, number> };
+  citywide: Counts;
+  citywide_without_location: number;
+  permits: Permit[];
+};
+
+export const KINDS: Record<Kind, { label: string; color: string }> = {
+  new_building: { label: "New building", color: "#0072b2" },
+  alteration: { label: "Addition or alteration", color: "#e69f00" },
+  demolition: { label: "Demolition", color: "#b5179e" },
+  other: { label: "Other", color: "#5f6b76" },
+};
+
+/** Sent as a POST body, so the address stays out of URLs and server logs. */
+export function findAddress(address: string, signal: AbortSignal) {
+  return fetchJson<{ matches: Address[] }>("/v1/address", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ address }),
+    signal,
+  });
+}
+
+export function getBuildingPermits(
+  place: Address,
+  radiusMiles: number,
+  days: number,
+  signal: AbortSignal,
+) {
+  const query = new URLSearchParams({
+    latitude: String(place.latitude),
+    longitude: String(place.longitude),
+    radius_miles: String(radiusMiles),
+    days: String(days),
+  });
+  return fetchJson<BuildingPermits>(`/v1/building-permits?${query}`, { signal });
+}
+
+/** Fetch JSON, or throw an error whose message can be shown to the reader. */
+async function fetchJson<T>(url: string, init: RequestInit): Promise<T> {
+  const response = await fetch(url, init);
+  if (response.ok) return response.json();
+  const detail = await response.json().then(
+    (body) => body.detail,
+    () => null,
+  );
+  throw new Error(
+    typeof detail === "string"
+      ? detail
+      : "Something went wrong. Please try again later.",
+  );
+}
+
+const dayFormat = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "medium",
+  timeZone: "UTC",
+});
+
+/** Format a plain date such as 2026-12-20 without shifting its time zone. */
+export const formatDay = (day: string) =>
+  dayFormat.format(new Date(`${day}T00:00:00Z`));

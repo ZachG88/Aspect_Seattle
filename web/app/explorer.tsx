@@ -1,0 +1,146 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { type FormEvent, useEffect, useState } from "react";
+import {
+  type Address,
+  type BuildingPermits,
+  findAddress,
+  getBuildingPermits,
+} from "./api";
+import ChangeCard from "./change-card";
+
+// The map library needs a browser, so it is not rendered on the server.
+const PermitMap = dynamic(() => import("./permit-map"), { ssr: false });
+
+const RADIUS_MILES = 0.5;
+const PERIODS = [
+  { days: 30, label: "30 days" },
+  { days: 90, label: "90 days" },
+  { days: 365, label: "1 year" },
+];
+
+export default function Explorer() {
+  const [text, setText] = useState("");
+  // A new object for every search, so searching again always refetches.
+  const [search, setSearch] = useState<{ address: string } | null>(null);
+  const [matches, setMatches] = useState<Address[]>([]);
+  const [place, setPlace] = useState<Address | null>(null);
+  const [days, setDays] = useState(90);
+  const [data, setData] = useState<BuildingPermits | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!search) return;
+    const controller = new AbortController();
+    setMatches([]);
+    setPlace(null);
+    setData(null);
+    setError(null);
+    findAddress(search.address, controller.signal).then(
+      (found) => {
+        setMatches(found.matches);
+        if (found.matches.length === 1) setPlace(found.matches[0]);
+      },
+      (reason: Error) => {
+        if (!controller.signal.aborted) setError(reason.message);
+      },
+    );
+    return () => controller.abort();
+  }, [search]);
+
+  useEffect(() => {
+    if (!place) return;
+    const controller = new AbortController();
+    setData(null);
+    setError(null);
+    getBuildingPermits(place, RADIUS_MILES, days, controller.signal).then(
+      setData,
+      (reason: Error) => {
+        if (!controller.signal.aborted) setError(reason.message);
+      },
+    );
+    return () => controller.abort();
+  }, [place, days]);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (text.trim()) setSearch({ address: text.trim() });
+  }
+
+  let status = "";
+  if (error) status = error;
+  else if (place && data)
+    status = `Showing results near ${place.address}.`;
+  else if (matches.length > 1 && !place)
+    status = "More than one address matches. Choose yours.";
+  else if (search) status = "Loading…";
+
+  return (
+    <>
+      <form onSubmit={submit}>
+        <label htmlFor="address">Seattle address</label>
+        <div className="row">
+          <input
+            id="address"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            autoComplete="street-address"
+            maxLength={100}
+            required
+          />
+          <button type="submit">Search</button>
+        </div>
+        <p className="hint">
+          We look up the address on our own server and don&apos;t save it. The map
+          background comes from OpenFreeMap, which can see the area you view.
+        </p>
+      </form>
+
+      <fieldset>
+        <legend>Period</legend>
+        {PERIODS.map((period) => (
+          <label key={period.days}>
+            <input
+              type="radio"
+              name="days"
+              checked={days === period.days}
+              onChange={() => setDays(period.days)}
+            />
+            {period.label}
+          </label>
+        ))}
+      </fieldset>
+
+      <p role="status">{status}</p>
+
+      {matches.length > 1 && (
+        <ul className="matches" aria-label="Matching addresses">
+          {matches.map((match) => (
+            <li key={match.address}>
+              <button
+                type="button"
+                aria-pressed={match === place}
+                onClick={() => setPlace(match)}
+              >
+                {match.address}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {place && data && (
+        <>
+          <PermitMap
+            latitude={place.latitude}
+            longitude={place.longitude}
+            radiusMiles={RADIUS_MILES}
+            permits={data.permits}
+          />
+          <ChangeCard data={data} radiusMiles={RADIUS_MILES} />
+        </>
+      )}
+    </>
+  );
+}

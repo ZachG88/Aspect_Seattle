@@ -157,6 +157,8 @@ Checked 2026-12-23. Search runs on our own server, so a typed address is never s
 - **Terms:** both name "City of Seattle, Enterprise Data" as the source and say the city makes "no representation or warranty" on accuracy. **Gap:** unlike the datasets above, neither states a license. *Inference:* the Open Data Policy covers them. Confirm with the city before launch.
 - **Limits:** a house number that is not in the list is not found, and street crossings are not supported. New addresses appear once the city adds them and we refresh.
 
+**Map background:** [OpenFreeMap](https://openfreemap.org/tos/), free with no key. It comes "as-is" and may stop without notice. A visitor's browser contacts it directly, so OpenFreeMap can see their IP address and which part of the map they view, but not the address they typed. If it fails, the site still shows the card and the list. The map credits OpenFreeMap, OpenMapTiles and OpenStreetMap.
+
 **What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits` takes coordinates in its URL. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
 
 ## How this was checked
