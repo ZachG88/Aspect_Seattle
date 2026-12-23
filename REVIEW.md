@@ -30,6 +30,7 @@ For every pull request into `dev`. The reviewer must not have written the code. 
 **Scope**
 - [ ] The PR does one task, stays within version 1 and adds no paid service.
 - [ ] The PR says what changed, how it was tested and what to check by hand.
+- [ ] The README's Current status section, including its last-updated line, will be correct once this PR merges.
 
 ## Findings
 

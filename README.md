@@ -1,7 +1,52 @@
 # Aspect Seattle
 See what is actually happening around any Seattle address, with a source for every number.
 
-> Status: early build. The repository, database schema and tests are set up. Building permits can be downloaded, but nothing is shown to residents yet.
+## Current status
+
+[![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
+
+**Last updated:** December 22, 2026, 4:35 PM Pacific, in [PR 7](https://github.com/ZachG88/Aspect_Seattle/pull/7)
+
+**Now:** building permits, the first of four layers. The data downloads into the database, and the API is in review. The site shows no data yet.
+
+This section describes the `dev` branch and changes when a pull request merges. For anything newer, see the [open pull requests](https://github.com/ZachG88/Aspect_Seattle/pulls) and [recent merges](https://github.com/ZachG88/Aspect_Seattle/pulls?q=is%3Apr+is%3Amerged+sort%3Aupdated-desc).
+
+### Build steps
+
+| Step | Status |
+|---|---|
+| 1. Repo setup, schema and tests | ✅ Done ([PR 1](https://github.com/ZachG88/Aspect_Seattle/pull/1)) |
+| 2. Building permits, start to finish | 🔨 In progress |
+| 3. Remaining three layers | Not started |
+| 4. "What changed" view and citywide comparisons | Not started |
+| 5. Plain-English summary | Not started |
+| 6. Public launch and feedback | Not started |
+
+### Layers
+
+| Layer | Source checked | Ingestion | API | Card and map |
+|---|---|---|---|---|
+| Building permits | ✅ Done | ✅ Done ([PR 4](https://github.com/ZachG88/Aspect_Seattle/pull/4)) | 👀 In review ([PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6)) | 🔨 Built, no pull request yet |
+| Street conditions | ✅ Done | Not started | Not started | Not started |
+| Fire and medical activity | ✅ Done | Not started | Not started | Not started |
+| Transit | Partly: agency feeds not opened yet | Not started | Not started | Not started |
+
+Address search, which every card needs, is built but has no pull request yet.
+
+### Needs Zach
+
+- Approve the permit metric definitions in [PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6), once its review is clear.
+
+### Up next
+
+1. Merge the permits API, then address search, then the permit card and map.
+2. Start the remaining three layers.
+
+### Known gaps
+
+- Nothing refreshes the data nightly yet. That needs a choice of host.
+- Permit data is treated as complete through the day before the city's last update. That rests on one observed update, so check more before showing the latest days as complete.
+- The transit terms do not say whether computing measures counts as changing the data. Ask Sound Transit before launch.
 
 ## Why
 
