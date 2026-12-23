@@ -22,6 +22,7 @@ from api.comparison import (
     load_source,
     snapshot,
 )
+from api.trend import Month, monthly_counts
 
 router = APIRouter()
 
@@ -56,6 +57,7 @@ class FireCalls(BaseModel):
     nearby: NearbyCounts
     citywide: Counts
     citywide_without_location: int
+    months: list[Month]
 
 
 @router.get("/fire-calls")
@@ -69,7 +71,8 @@ def fire_calls(
 
     `past` holds the same dates in each of the previous five years. The group
     `fire` includes fire alarms, and docs/data-sources.md lists all three groups.
-    `citywide_without_location` calls cannot appear in any nearby count. The
+    `citywide_without_location` calls cannot appear in any nearby count.
+    `months` holds the last 60 full months, whatever `days` is. The
     smallest area and period are larger than for other layers, because a tiny
     circle and a single day could pick out one call.
     """
@@ -102,6 +105,7 @@ def fire_calls(
                 )
             ),
             citywide_without_location=count(cur, KEY, current, "location IS NULL", {}),
+            months=monthly_counts(cur, KEY, here),
         )
 
 

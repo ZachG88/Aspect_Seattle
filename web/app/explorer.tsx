@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { type FormEvent, useEffect, useState } from "react";
 import { type Address, findAddress, getReports, type Reports } from "./api";
 import ChangeCard from "./change-card";
+import FireCard from "./fire-card";
 import type { Shown } from "./layer-map";
 import StreetCard from "./street-card";
 
@@ -67,14 +68,16 @@ export default function Explorer() {
 
   const permits = reports && "data" in reports.permits ? reports.permits.data : null;
   const streets = reports && "data" in reports.streets ? reports.streets.data : null;
+  const fire = reports && "data" in reports.fire ? reports.fire.data : null;
 
   let status = "";
   if (error) status = error;
   else if (place && reports)
     status = [
-      (permits || streets) && `Showing results near ${place.address}.`,
+      (permits || streets || fire) && `Showing results near ${place.address}.`,
       "error" in reports.permits && `Building permits: ${reports.permits.error}`,
       "error" in reports.streets && `Street conditions: ${reports.streets.error}`,
+      "error" in reports.fire && `Fire and medical activity: ${reports.fire.error}`,
     ]
       .filter(Boolean)
       .join(" ");
@@ -149,6 +152,7 @@ export default function Explorer() {
       )}
       {permits && <ChangeCard data={permits} radiusMiles={RADIUS_MILES} />}
       {streets && <StreetCard data={streets} radiusMiles={RADIUS_MILES} />}
+      {fire && <FireCard data={fire} radiusMiles={RADIUS_MILES} />}
     </>
   );
 }
