@@ -51,7 +51,7 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 ### Known gaps
 
 - Many neighborhoods hide some fire and medical figures, because small totals could point to a single call. Over 90 days, 2 of 94 hide their total and 41 hide the fire group. See [the rules](docs/data-sources.md#neighborhoods).
-- The [neighborhood outlines](docs/data-sources.md#neighborhoods) are the city's, but not official, and their areas include lakes such as Green Lake. Records up to 25 meters outside an outline count in the nearest neighborhood, and a few of those may be just outside Seattle.
+- The [neighborhood outlines](docs/data-sources.md#neighborhoods) are the city's, but not official, and their areas include lakes such as Green Lake. Records up to 25 meters outside an outline count in the nearest neighborhood, and a few of those are just outside Seattle.
 - Before launch, keep search locations out of the server logs and limit how often one visitor can search. See [what we keep about searches](docs/data-sources.md#address-search).
 - A comparison is lost when the page reloads and cannot be shared as a link, because a link would put addresses in a URL.
 - The squares on both maps cannot be reached by keyboard. The cards and the neighborhood panel give the totals, but not each square's.
