@@ -11,6 +11,7 @@ This records what each version 1 source contains and allows. "Last 12 months" me
 | [Building Permits](#building-permits) | 41, confirmed | Street address and point | Daily | Allowed (public domain) | Not required by the dataset; credit City of Seattle |
 | [Customer Service Requests](#customer-service-requests) | 16, confirmed | Street address and point | Daily | Allowed (public domain) | Same |
 | [Real Time Fire 911 Calls](#real-time-fire-911-calls) | 7, confirmed | Street address or intersection, and point | Every 5 minutes | Allowed (public domain) | Same |
+| [Home sales](#home-sales) | 24, confirmed | Joined by parcel number | Weekly, it seems | **Needs King County's permission** | Asked, no answer yet |
 | [Neighborhood outlines](#neighborhoods) | 3 used, confirmed | Outlines | Rarely | Allowed (public domain) | Not required; the city calls them unofficial |
 | [Parks](#parks) (5 lists) | Used ones confirmed 2026-12-23 | Outlines and points | Edited December 2026; the city says weekly for some | **Gap:** no license stated | None stated; credit Seattle Parks and Recreation |
 | [Transit agency feeds](#replacement-feeds) (7) | Confirmed 2026-12-23 | Stop coordinates | Each agency's own schedule | Not excluded, but conditions apply | Pierce Transit asks for a credit line; agency names and marks restricted |
@@ -236,6 +237,39 @@ Dates come from `feed_info`, except Washington State Ferries, which has no `feed
 - The past. Each feed holds only current and coming service, so a comparison with earlier years is not possible from this source.
 
 **Terms.** The [terms above](#puget-sound-consolidated-gtfs-schedule) cover data offered through Sound Transit's portal, which links to all seven feeds. Pierce Transit's feed adds its own `license.txt`: copying and use in applications are allowed if the source is credited, it suggests the words "Transit data provided by Pierce Transit via GTFS.", and we may not imply its endorsement. The other six feeds contain no license file. **Gap:** Kitsap Transit, the monorail and Washington State Ferries may publish separate terms on their own sites; these were not checked.
+
+## Home sales
+
+Checked 2026-12-23. This is a phase 2 layer. It gives the median price of homes sold near an address and in each neighborhood.
+
+**Not to be published yet.** The county's [sales search page](https://info.kingcounty.gov/assessor/esales/Residential.aspx) says visitors may not "publish, display, distribute or commercially exploit any of the Web content" without written permission. Whether that covers the downloadable file is unclear. Zach asked the county on 2026-12-23 and chose to build with the file in the meantime, on a site only Zach runs. Until the county agrees, do not put the site online with these figures, and do not put rows or prices from the file in this repository.
+
+- **Prices:** [Real Property Sales](https://info.kingcounty.gov/assessor/DataDownload/default.aspx) from the King County Department of Assessments, a 150 MB zip file with one row per parcel sold. It has 2,456,135 rows and 24 columns. We use `ExciseTaxNbr`, `Major`, `Minor`, `DocumentDate`, `SalePrice`, `PropertyType`, `PrincipalUse`, `PropertyClass`, `SaleInstrument`, `SaleReason` and `SaleWarning`. The meaning of each code is in the county's own `EXTR_LookUp.csv`, in its Lookup download.
+- **Places:** [King County Tax Parcel Centroids with select City of Seattle geographic overlays](https://data-seattlecitygis.opendata.arcgis.com/datasets/f068ed28bace4d00bd0d91a1c4626068), from the City of Seattle. It has the center point and land use of all 189,290 parcels in the city, and is public domain ([PDDL 1.0](https://opendatacommons.org/licenses/pddl/1-0/)). A sale counts as in Seattle if its parcel is here. A condo unit takes the point of its building.
+- **Privacy:** the file names every buyer and seller. We never store those columns, the parcel number or the address. For each home sale we keep the county's sale number, day, point, price, kind of home and neighborhood. The API returns only counts and medians, and no median of fewer than 10 sales.
+
+**What counts as a home sale** (the code is in `ingest/home_sales.py`)
+
+- **Houses:** improved residential property on a parcel the city calls single family. **Townhouses:** the same, on a parcel it calls a townhouse plat. **Condos:** residential condominium units, including some backyard cottages sold as condos. Buildings of two or more homes are left out.
+- **Market prices only:** a sale is left out if the county's codes say that the price was not for one whole home on the open market, such as a sale between relatives, a part share, a gift, a forced sale, a price-restricted home or a home sold to be torn down. The full list is in the code. In the year to 2026-11-19 this removes about 14% of the home sales that have a price. Transfers with a price of $0 are left out as well.
+- **Several parcels at once:** left out, because each row repeats the whole price.
+- **Under $100,000:** left out. There were about 10 in that year, all condos. *Inference:* they are parking, storage or shares of a home.
+
+**The measures** (the code is in `api/home_sales.py`)
+
+- **Median price:** half of the homes sold for more and half for less. It is not adjusted for inflation, and is not an estimate of what any home is worth.
+- **Always a full year:** a shorter period has too few sales. Within half a mile of 400 random homes, all had at least 10 sales in a year, but only 99% had 10 house sales, 68% had 10 condo sales and 45% had 10 townhouse sales.
+- **Comparison:** the same dates in each of the past five years, and the whole city.
+- **By kind of home:** the median of all homes also moves when more condos or more houses sell. So compare one kind at a time, between places or years.
+- **Neighborhoods:** a sale counts in one by the same rules as other records, [below](#neighborhoods). 87 of 94 have at least 10 sales in the year.
+
+**Limits**
+
+- **The last four weeks are left out.** Sales reach the file over several weeks: the last week before the file was made had a quarter of the usual number or less, and the fourth week back about two thirds. We treat it as complete up to 28 days before it was made. The fifth week back was still about a fifth below usual, which is well under 1% of a year's sales. *Inference* from one file, so check again with a later one.
+- **Warnings are added later.** About 11% of the latest sales have one, against 16 to 28% of older ones. So the newest months include a few sales that will later be left out.
+- **A few whole buildings may count as one condo.** *Inference* from a few very high prices each year. They barely move a median.
+- **Homes replaced since they sold are missing or misfiled,** because the city's map has only today's parcels. An old house whose lot now holds townhouses may be absent, or count as a townhouse. In parts of the county's numbering that lie in Seattle, about 1 to 3% of past house sales have no parcel on the map.
+- **Homes for sale** are not here. The file has only finished sales.
 
 ## What counts as unusual
 
