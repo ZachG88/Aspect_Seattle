@@ -4,7 +4,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 
 from ingest import service_requests
-from ingest.service_requests import CURRENT_TYPES, METADATA_URL, WHERE, run
+from ingest.service_requests import CURRENT_TYPES, METADATA_URL, SINCE, WHERE, run
 
 # 2026-12-22 16:14:07 UTC, which is 8:14 AM in Seattle.
 UPDATED = 1797956047
@@ -25,7 +25,10 @@ def row(number, kind="Pothole", created="2026-12-01T09:30:00.000", **extra):
 
 
 # One recent request of each type, which every complete refresh has.
-RECENT = [row(f"26-{i:08}", kind) for i, kind in enumerate(CURRENT_TYPES)]
+RECENT = [
+    row(f"26-{i:08}", kind, "2026-12-15T09:30:00.000")
+    for i, kind in enumerate(CURRENT_TYPES)
+]
 
 
 class Source:
@@ -40,6 +43,10 @@ class Source:
         if url == METADATA_URL:
             return {"rowsUpdatedAt": next(self.updates)}
         query = {k: v[0] for k, v in parse_qs(urlparse(url).query).items()}
+        if query.get("$group") == "type":
+            assert query["$where"] == SINCE
+            types = {row.get("webintakeservicerequests") for row in self.rows}
+            return [{"type": kind} if kind else {} for kind in types]
         assert query["$where"] == WHERE
         if query["$select"] == "count(*) as n":
             return [{"n": str(self.count)}]
@@ -130,21 +137,50 @@ def test_rerun_updates_and_drops_withdrawn_requests(conn):
     assert stored["26-10000001"] == "Graffiti"
 
 
+def test_a_type_renamed_yesterday_stops_the_refresh(conn):
+    """The old name still has recent requests, so only the new name shows it."""
+    run(Source(*RECENT))
+    before = requests(conn)
+    renamed = row("26-10000001", "Graffiti Report", "2026-12-21T09:00:00.000")
+    with pytest.raises(ValueError, match="unknown request types.*: Graffiti Report$"):
+        run(Source(*RECENT, renamed))
+    assert requests(conn) == before
+    assert "Graffiti Report" in last_error(conn)
+
+
+def test_a_request_with_no_type_stops_the_refresh(conn):
+    untyped = row("26-10000001")
+    del untyped["webintakeservicerequests"]
+    with pytest.raises(ValueError, match=r"unknown request types.*: \(no type\)$"):
+        run(Source(*RECENT, untyped))
+
+
+def test_a_type_left_out_on_purpose_does_not_stop_the_refresh(conn):
+    class WithEncampments(Source):
+        def __call__(self, url):
+            reply = super().__call__(url)
+            if "group=type" in url:
+                reply.append({"type": "Unauthorized Encampment"})
+            return reply
+
+    assert run(WithEncampments(*RECENT)) == 10
+
+
 @pytest.mark.parametrize(
     ("created", "accepted"),
-    [("2026-11-22T00:00:00.000", True), ("2026-11-21T23:59:59.000", False)],
+    [("2026-12-12T00:00:00.000", True), ("2026-12-11T23:59:59.000", False)],
 )
-def test_a_type_silent_for_30_days_is_an_error(conn, created, accepted):
-    """The 30 days before 22 December start on 22 November."""
+def test_a_type_silent_for_10_days_is_an_error(conn, created, accepted):
+    """The 10 days before 22 December start on 12 December."""
     others = [r for r in RECENT if r["webintakeservicerequests"] != "Graffiti"]
     source = Source(*others, row("26-10000001", "Graffiti", created))
     if accepted:
         assert run(source) == 10
     else:
-        with pytest.raises(ValueError, match="new name: Graffiti$"):
+        with pytest.raises(ValueError, match="stopped: Graffiti$"):
             run(source)
         assert requests(conn) == []
-        assert "new name: Graffiti" in last_error(conn)
+        assert "stopped: Graffiti" in last_error(conn)
 
 
 @pytest.mark.parametrize(

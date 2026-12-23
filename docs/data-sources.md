@@ -103,7 +103,8 @@ ID `5ngg-rpne` · [dataset](https://data.seattle.gov/d/5ngg-rpne) · [metadata](
 - **Why 2021-11-01:** it is the first full month in which people could choose all nine topics.
 - **Counting:** every request counts, including repeats about the same problem. The number is requests, not problems.
 - **Left out:** "Unauthorized Encampment" (it concerns where people live, and began in June 2022), "Parking Enforcement" (it stopped in September 2025), types that began too recently to compare (such as "Bicycle Facility Maintenance"), and types not about street conditions (general inquiries, parks, animals, noise, businesses).
-- **If a type is renamed:** a refresh fails and keeps the old data when any current type has no request in the latest 30 days.
+- **If a type is renamed or split:** a refresh fails and keeps the old data when the source uses a type name that is not on our lists of types to count or leave out, or when a current type has no request in the latest 10 days. Since November 2021 the longest gap for any current type is under 6 days. A new type of any kind therefore stops refreshes until someone adds it to a list in `ingest/service_requests.py`.
+- **Overgrown plants since August 2026:** "Vegetation Near Power Lines" began on 2026-08-13 and has 997 requests, which we do not count. *Inference:* some may have been "Overgrown Vegetation" before, so a recent drop in overgrown plants may not be real.
 - **Outside the city:** in the last 12 months, 864 of the 146,572 requests we store (0.6%) have a point but no council district, so citywide totals may include a few from outside Seattle. 12 have no point.
 
 ## Real Time Fire 911 Calls

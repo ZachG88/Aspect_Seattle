@@ -44,12 +44,51 @@ CURRENT_TYPES = [
 # Split into the sign and signal types above in May 2023.
 RETIRED_TYPES = ["Street Sign and Traffic Signal Maintenance"]
 
+# Every other type used since COVERS_FROM. A name in no list may be a new name for
+# a type above, so it stops the refresh until someone adds it to the right list.
+LEFT_OUT_TYPES = [
+    "ADA Request (Transportation)",
+    "Animal Noise",
+    "Bicycle Facility Maintenance",
+    "Business Related Complaint",
+    "Dead Animal",
+    "Feedback about the Customer Service Requests Portal",
+    "Feedback about the Find It, Fix It mobile app",
+    "Found a Pet",
+    "General Inquiry - Animal Shelter",
+    "General Inquiry - City Light",
+    "General Inquiry - Customer Service Bureau",
+    "General Inquiry - Police Department",
+    "General Inquiry - Public Utilities",
+    "General Inquiry - Transportation",
+    "Internet/Cable Issue",
+    "Lost a Pet",
+    "Nightlife Noise Complaint",
+    "Nuisance Dogs in a Park",
+    "Parking Enforcement",
+    "Parks and Recreation Maintenance",
+    "Pollution Report Form",
+    "Public Garage or Parking Lot Complaint",
+    "Public Litter and Recycling Cans",
+    "Safe Routes to School",
+    "Scooter or Bike Share Issue",
+    "Seattle Center",
+    "Snow and Ice",
+    "Taxi, TNC, or Limousine Complaint or Compliment",
+    "Towing Complaint - Public Impound",
+    "Towing Impound Complaint",
+    "Traffic Calming",
+    "Unauthorized Encampment",
+    "Vegetation Near Power Lines",
+    "Wireless or Small Cell Issue",
+]
+
 # The city's guide says these are entered by city staff.
 STAFF_METHODS = ["Mass Entry", "PremierOne CSR Mobile Apps"]
 
-# Every current type is requested far more often than this, so a longer silence
-# means the city has renamed or stopped it.
-LONGEST_SILENCE = timedelta(days=30)
+# No current type has gone six days without a request since COVERS_FROM, so a
+# longer silence means the city has stopped it.
+LONGEST_SILENCE = timedelta(days=10)
 
 # location is left out on purpose: it is free text, and some entries hold phone
 # numbers, an email address or an apartment number.
@@ -66,8 +105,9 @@ def _quoted(values: list[str]) -> str:
     return ",".join(f"'{value}'" for value in values)
 
 
+SINCE = f"createddate >= '{COVERS_FROM:%Y-%m-%dT%H:%M:%S}'"
 WHERE = (
-    f"createddate >= '{COVERS_FROM:%Y-%m-%dT%H:%M:%S}'"
+    f"{SINCE}"
     f" AND webintakeservicerequests IN ({_quoted(CURRENT_TYPES + RETIRED_TYPES)})"
     f" AND methodreceivedname NOT IN ({_quoted(STAFF_METHODS)})"
 )
@@ -104,6 +144,23 @@ def run(fetch: Fetch = fetch_json) -> int:
 
     with refresh(KEY) as r:
         updated = fetch(METADATA_URL)["rowsUpdatedAt"]
+        types = fetch(
+            _url(
+                {
+                    "$select": "webintakeservicerequests as type",
+                    "$where": SINCE,
+                    "$group": "type",
+                }
+            )
+        )
+        known = {*CURRENT_TYPES, *RETIRED_TYPES, *LEFT_OUT_TYPES}
+        # A missing type is unknown too: the API leaves out empty columns.
+        unknown = {row.get("type", "(no type)") for row in types} - known
+        if unknown:
+            raise ValueError(
+                f"unknown request types, so check for new names:"
+                f" {', '.join(sorted(unknown))}"
+            )
         expected = int(
             fetch(_url({"$select": "count(*) as n", "$where": WHERE}))[0]["n"]
         )
@@ -155,7 +212,9 @@ def run(fetch: Fetch = fetch_json) -> int:
         ).fetchall()
         if silent:
             names = ", ".join(name for (name,) in silent)
-            raise ValueError(f"no recent requests, so check for a new name: {names}")
+            raise ValueError(
+                f"no recent requests, so check if the city stopped: {names}"
+            )
     return stored
 
 
