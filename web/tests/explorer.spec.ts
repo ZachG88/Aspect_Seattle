@@ -452,7 +452,7 @@ async function clickAt(page: Page, milesNorth: number) {
 
 const clickNorth = (page: Page) => clickAt(page, 0.3);
 
-const card = (page: Page) => page.getByRole("region", { name: "Change", exact: true });
+const card = (page: Page) => page.getByRole("region", { name: "Building permits", exact: true });
 const whatChanged = (page: Page) =>
   page.getByRole("region", { name: "What changed near 1 PINE ST" });
 const streetCard = (page: Page) =>
@@ -900,7 +900,7 @@ test("puts living conditions before building permits", async ({ page }) => {
     "Street conditions",
     "Fire and medical activity",
     "Transit",
-    "Change",
+    "Building permits",
   ]);
   await expect(page.locator("label", { has: page.getByRole("checkbox") })).toHaveText([
     "Street requests",
@@ -958,7 +958,7 @@ test("opens a square's totals, and the permit when one is on top", async ({
   await expect(popup).toContainText("Addition or alteration");
 
   // Hiding the permits leaves the square under the same spot.
-  await page.getByLabel("Building permits").uncheck();
+  await page.getByRole("checkbox", { name: "Building permits" }).uncheck();
   await expect(async () => {
     await clickNorth(page);
     await expect(popup).toContainText("7 street requests in this square", {
@@ -985,13 +985,13 @@ test("hides and shows a layer without losing the map", async ({ page }) => {
       box.x + box.width / 2,
       box.y + box.height / 2 - (0.3 * (box.height / 2 - 16)) / 0.5,
     );
-  await page.getByLabel("Building permits").uncheck();
+  await page.getByRole("checkbox", { name: "Building permits" }).uncheck();
   await page.waitForTimeout(500);
   await clickAgain();
   await page.waitForTimeout(500);
   await expect(popup).toHaveCount(0);
 
-  await page.getByLabel("Building permits").check();
+  await page.getByRole("checkbox", { name: "Building permits" }).check();
   await clickNorth(page);
   await expect(popup).toContainText("Addition or alteration");
 });
@@ -1203,11 +1203,11 @@ test("keeps a hidden layer hidden when the period changes, and closes its popup"
   await search(page);
   await expect(mapOf(page).locator("canvas")).toBeVisible();
   await clickNorth(page);
-  await page.getByLabel("Building permits").uncheck();
+  await page.getByRole("checkbox", { name: "Building permits" }).uncheck();
   await expect(page.locator(".maplibregl-popup")).toHaveCount(0);
   await page.getByLabel("1 year").check();
   await expect(card(page)).toBeVisible();
-  await expect(page.getByLabel("Building permits")).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Building permits" })).not.toBeChecked();
   await expect(page.getByRole("checkbox", { name: "Street requests" })).toBeChecked();
 });
 
@@ -1589,6 +1589,7 @@ test("says what changed in each layer, and whether it is unusual", async ({ page
     await expect(layers.nth(0)).toContainText(text);
   await expect(layers.nth(1)).toContainText("(about the same)");
   await expect(layers.nth(1)).toContainText("Biggest difference: everything else, 30");
+  await whatChanged(page).getByText("See all four periods at once").click();
   await expect(whatChanged(page).getByRole("row")).toHaveText([
     "PeriodStreet requestsFire and medical callsBuilding permits",
     "30 days3% more Typicalabout the same Typical Too few to judge",
@@ -2619,4 +2620,59 @@ test("drops a search for the comparison when going back to an address", async ({
   ).toBeFocused();
   await page.goForward();
   await expect(comparison(page)).toContainText("Add one more place");
+});
+
+test("says which neighborhood an address is in, and compares the two", async ({ page }) => {
+  await open(page, {
+    address: (route) =>
+      // Broadway runs from -122.35 to -122.3 here. The second is east of them all.
+      route.fulfill({
+        json: {
+          matches: [
+            route.request().postDataJSON().address === "9 Far St"
+              ? { address: "9 FAR ST", latitude: 47.6, longitude: -122.2 }
+              : PINE,
+          ],
+        },
+      }),
+  });
+  await search(page, "9 Far St");
+  await expect(page.getByText("The figures cover half a mile around it.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Compare with/ })).toHaveCount(0);
+
+  await search(page);
+  await expect(page.getByText("In Broadway. The figures cover")).toBeVisible();
+  await page.getByRole("button", { name: "Compare with Broadway" }).click();
+  await expect(row(page, "Street conditions").getByRole("listitem")).toHaveText([
+    /^A1 PINE ST1,240/,
+    /^BBroadway75/,
+  ]);
+  await page.goBack();
+  await page.getByRole("link", { name: "Broadway" }).click();
+  await expect(panel(page).getByRole("heading", { name: "Broadway" })).toBeFocused();
+});
+
+test("keeps the map beside an address's figures, and jumps between them", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page);
+  await search(page);
+  const jump = page.getByRole("navigation", { name: "On this page" });
+  await expect(jump.getByRole("button")).toHaveText([
+    "What changed",
+    "Streets",
+    "Fire and medical",
+    "Transit",
+    "Permits",
+  ]);
+  await jump.getByRole("button", { name: "Permits" }).click();
+  const heading = card(page).getByRole("heading", { name: "Building permits" });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+  // Not under the bar at the top.
+  const bar = (await page.getByRole("banner").boundingBox())!;
+  expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual(bar.height);
+  await expect(mapOf(page)).toBeInViewport({ ratio: 0.9 });
+  await expect(page).toHaveURL(/#address$/);
 });

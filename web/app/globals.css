@@ -11,6 +11,8 @@
   --accent: #0c4a5b;
   --link: #0b5a7a;
   --warning: #8a1c1c;
+  /* How tall the bar at the top is, where it is one row. */
+  --bar: 4.1rem;
 }
 
 * {
@@ -60,6 +62,17 @@ main {
   padding: 0.6rem 1rem;
   background: var(--paper);
   border-bottom: 1px solid var(--line);
+}
+
+@media (min-width: 52.01rem) {
+  .top {
+    min-height: var(--bar);
+  }
+
+  /* A message under the search box takes about two lines more. */
+  :root:has(.top .strip) {
+    --bar: 7.4rem;
+  }
 }
 
 .top h1 {
@@ -1272,7 +1285,7 @@ main:has(.city) {
 }
 
 .panel .area-card h3 button {
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr auto auto;
   padding: 0.7rem 0;
 }
 
@@ -1495,5 +1508,114 @@ main:has(.city) {
   .period legend {
     position: absolute;
     clip-path: inset(50%);
+  }
+}
+
+.address-page :is(h2, section) {
+  scroll-margin-top: 8.5rem;
+}
+
+.jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.jump button {
+  padding: 0.35rem 0.8rem;
+  color: var(--accent);
+  background: none;
+  border-color: var(--edge);
+  border-radius: 999px;
+}
+
+.address-map {
+  margin-top: 1rem;
+}
+
+.address-map:empty {
+  background: var(--tint);
+}
+
+/* An arrow that turns, so it is clear that a card opens. */
+.panel .area-card h3 button::after {
+  grid-row: 1;
+  grid-column: 3;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: 0 0.3rem;
+  border: solid var(--soft);
+  border-width: 0 2px 2px 0;
+  content: "";
+  rotate: 45deg;
+}
+
+.panel .area-card h3 button[aria-expanded="true"]::after {
+  rotate: 225deg;
+}
+
+/* With room, an address looks like the main map: map left, figures right. */
+@media (min-width: 64rem) {
+  main:has(.address-page) {
+    max-width: none;
+    padding: 0;
+  }
+
+  .address-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 36rem;
+    background: var(--page);
+  }
+
+  .address-page > * {
+    grid-column: 2;
+    margin-inline: 1.25rem;
+  }
+
+  .page-head {
+    margin-top: 1.25rem;
+  }
+
+  .address-page > footer {
+    margin-block: 1rem 2rem;
+  }
+
+  .address-page > .address-map {
+    position: sticky;
+    top: var(--bar);
+    display: flex;
+    flex-direction: column;
+    grid-row: 1 / span 12;
+    grid-column: 1;
+    align-self: start;
+    height: calc(100dvh - var(--bar));
+    margin: 0;
+    padding: 0.6rem 1rem;
+    background: var(--paper);
+    border-right: 1px solid var(--line);
+  }
+
+  .address-map fieldset {
+    margin: 0 0 0.5rem;
+  }
+
+  .address-map .map-frame {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .address-map .map {
+    height: 100%;
+  }
+
+  .address-map .hint {
+    max-height: 30%;
+    margin-bottom: 0;
+    overflow: auto;
+    font-size: 0.8rem;
+  }
+
+  .address-page :is(h2, section) {
+    scroll-margin-top: calc(var(--bar) + 1rem);
   }
 }
