@@ -891,7 +891,7 @@ test("puts living conditions before building permits", async ({ page }) => {
   await search(page);
   await expect(card(page)).toBeVisible();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([
-    "Compare addresses",
+    "Compare places",
     /^What changed near/,
     "Street conditions",
     "Fire and medical activity",
@@ -1716,7 +1716,7 @@ const findPlace = (route: Route) => {
     : route.fulfill({ status: 404, json: { detail: "Address not found" } });
 };
 const comparison = (page: Page) =>
-  page.getByRole("region", { name: "Compare addresses" });
+  page.getByRole("region", { name: "Compare places" });
 const row = (page: Page, name: string) =>
   comparison(page).getByRole("region", { name, exact: true });
 
@@ -1724,7 +1724,7 @@ const row = (page: Page, name: string) =>
 async function compare(page: Page, count: number) {
   await search(page, PLACES[0].address);
   await page.getByRole("button", { name: "Add to comparison" }).click();
-  await page.getByRole("button", { name: "Add another address" }).click();
+  await page.getByRole("button", { name: "Add another place" }).click();
   for (const { address } of PLACES.slice(1, count)) {
     await search(page, address);
     await expect(page.getByRole("status")).toHaveText(`${address} is in the comparison.`);
@@ -1787,7 +1787,7 @@ test("compares addresses side by side, using only the API's figures", async ({ p
     "The middle Seattle address has 535 weekday trips, 420.5 per weekend day and 2 frequent routes.",
   );
   await expect(transit).toContainText("Counted on Dec 28, 2026 (weekday)");
-  await expect(comparison(page)).toContainText("no address gets an overall score");
+  await expect(comparison(page)).toContainText("no place gets an overall score");
   // One note for each source, though both places use all four.
   await expect(comparison(page).locator("footer").getByRole("link")).toHaveText([
     "Customer Service Requests",
@@ -1802,7 +1802,7 @@ test("compares addresses side by side, using only the API's figures", async ({ p
   const before = asked();
   await page.getByLabel("1 year").check();
   await expect(permits.nth(0)).toContainText("Unusual rise");
-  await expect(comparison(page).getByRole("heading", { name: "2 addresses, past year" })).toBeVisible();
+  await expect(comparison(page).getByRole("heading", { name: "2 places, past year" })).toBeVisible();
   expect(asked()).toBe(before);
 
   // Typed addresses stay out of every URL, including the page's own.
@@ -1815,18 +1815,18 @@ test("compares at most four addresses, once each, and drops one on request", asy
 }) => {
   await open(page, { address: findPlace });
   await compare(page, 4);
-  const list = comparison(page).getByRole("list", { name: "Addresses to compare" });
+  const list = comparison(page).getByRole("list", { name: "Places to compare" });
   await expect(list.getByRole("listitem")).toHaveCount(4);
 
   await search(page, PLACES[4].address);
   await expect(page.getByRole("status")).toHaveText(
-    "You can compare up to 4 addresses. Remove one first.",
+    "You can compare up to 4 places. Remove one first.",
   );
   await expect(list.getByRole("listitem")).toHaveCount(4);
 
   await page.getByRole("button", { name: "Remove 2 OAK ST" }).click();
   await expect(page.getByRole("status")).toHaveText("");
-  await expect(comparison(page).getByRole("heading", { name: "3 addresses, last 90 days" })).toBeFocused();
+  await expect(comparison(page).getByRole("heading", { name: "3 places, last 90 days" })).toBeFocused();
   await expect(row(page, "Transit").getByRole("listitem")).toHaveText([/^A1 PINE/, /^B3 ELM/, /^C4 FIR/]);
 
   await search(page, PLACES[2].address);
@@ -1837,7 +1837,7 @@ test("compares at most four addresses, once each, and drops one on request", asy
   await page.getByRole("button", { name: "Back to 1 PINE ST" }).click();
   await expect(card(page)).toBeVisible();
   await expect(page.getByRole("button", { name: "Add to comparison" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Compare 3 addresses" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Compare 3 places" })).toBeFocused();
 });
 
 test("adds an address and compares with only the keyboard", async ({ page }) => {
@@ -1845,14 +1845,14 @@ test("adds an address and compares with only the keyboard", async ({ page }) => 
   await search(page, PLACES[0].address);
   await page.getByRole("button", { name: "Add to comparison" }).focus();
   await page.keyboard.press("Enter");
-  const heading = page.getByRole("heading", { name: "Compare addresses" });
+  const heading = page.getByRole("heading", { name: "Compare places" });
   await expect(heading).toBeFocused();
   await page.keyboard.press("Tab"); // Remove
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Add another address" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Add another place" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(heading).toBeFocused();
-  await expect(comparison(page)).toContainText("Add one more address");
+  await expect(comparison(page)).toContainText("Add one more place");
   await page.getByLabel("Add a Seattle address").focus();
   await page.keyboard.type("2 Oak St");
   await page.keyboard.press("Enter");
@@ -1941,7 +1941,7 @@ test("puts four places in columns when there is room, and stacks them on a phone
   expect(new Set(wide.map(({ x }) => x)).size).toBe(4);
   // Each address at the top sits over its own column.
   const tops = await comparison(page)
-    .getByRole("list", { name: "Addresses to compare" })
+    .getByRole("list", { name: "Places to compare" })
     .getByRole("listitem")
     .evaluateAll((all) => all.map((item) => item.getBoundingClientRect().x));
   expect(tops).toEqual(wide.map(({ x }) => x));
@@ -2177,11 +2177,11 @@ test("moves between the map and an address, which never enters the URL", async (
   await page.getByRole("button", { name: "Back to the map of Seattle" }).click();
   await expect(cityMap(page)).toBeVisible();
   await expect(panel(page).getByRole("heading", { name: "Broadway" })).toBeFocused();
-  await expect(panel(page).getByRole("list", { name: "Addresses to compare" })).toHaveText(
+  await expect(panel(page).getByRole("list", { name: "Places to compare" })).toHaveText(
     /1 PINE ST/,
   );
-  await panel(page).getByRole("button", { name: "Add another address" }).click();
-  await page.getByRole("button", { name: "Back to the map of Seattle" }).click();
+  await panel(page).getByRole("button", { name: "Add another place" }).click();
+  await page.getByRole("button", { name: "Back to Broadway" }).click();
   await expect(cityMap(page)).toBeVisible();
 });
 
@@ -2306,4 +2306,145 @@ test("fits a phone, where the panel can cover the map", async ({ page }) => {
   await expect(cityMap(page)).toBeHidden();
   await page.getByRole("button", { name: "Show the map" }).click();
   await expect(cityMap(page)).toBeVisible();
+});
+
+/** Open a neighborhood, then add the others while comparing. */
+async function compareAreas(page: Page, ...names: string[]) {
+  await panel(page).getByRole("button", { name: names[0] }).click();
+  await page.getByRole("button", { name: "Add to comparison" }).click();
+  await page.getByRole("button", { name: "Add another place" }).click();
+  for (const name of names.slice(1)) {
+    await search(page, name);
+    await expect(page.getByRole("status")).toHaveText(`${name} is in the comparison.`);
+  }
+}
+
+test("compares neighborhoods, using only the figures the map has", async ({ page }) => {
+  const urls: string[] = [];
+  page.on("request", (request) => urls.push(request.url()));
+  await open(page);
+  await compareAreas(page, "Ballard", "Madison Park");
+
+  const streets = row(page, "Street conditions");
+  await expect(streets.getByRole("listitem").nth(0)).toContainText(
+    "ABallard100 requests, usually about 80 (25% more)80 per square mile",
+  );
+  await expect(streets.getByRole("listitem").nth(0).locator(".strip")).toHaveCount(1);
+  await expect(streets.getByRole("listitem").nth(1)).toHaveText(
+    "BMadison Park5 requests, usually about 44 per square mileToo few to judge",
+  );
+  await expect(streets).toContainText("Sep 23, 2026 to Dec 21, 2026");
+  const fire = row(page, "Fire and medical activity");
+  await expect(fire.getByRole("listitem").nth(0)).toContainText("150 calls");
+  await expect(fire.getByRole("listitem").nth(1)).toHaveText("BMadison ParkHidden");
+  await expect(fire).toContainText("Small neighborhood totals are hidden");
+  await expect(row(page, "Building permits").getByRole("listitem").nth(0)).toHaveText(
+    "ABallardNot loaded yet.",
+  );
+  const transit = row(page, "Transit");
+  await expect(transit.getByRole("listitem").nth(0)).toContainText(
+    "630 weekday trips, 444 per weekend day. Frequent routes: 3.",
+  );
+  await expect(transit).toContainText("The middle Seattle address has 537 weekday trips");
+  await expect(transit).toContainText("for a typical address there");
+
+  // Nothing here was checked against the city's range, so nothing says it was.
+  await expect(comparison(page)).toContainText("The counts per square mile allow for");
+  await expect(comparison(page)).not.toContainText(/unusual|0\.5 miles|8 in 10/i);
+  await expect(comparison(page).locator("footer").getByRole("link")).toHaveText([
+    "Neighborhood lines",
+    "Customer Service Requests",
+    "Fire Calls",
+    "Transit agency schedules",
+  ]);
+  expect(urls.filter((url) => /v1\/(changes|address|transit)/.test(url))).toEqual([]);
+
+  await page.getByRole("button", { name: "Back to Ballard" }).click();
+  await expect(panel(page).getByRole("heading", { level: 2, name: "Ballard" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Compare 2 places" })).toBeFocused();
+});
+
+test("compares an address with a neighborhood, and says how they differ", async ({
+  page,
+}) => {
+  await open(page, { address: findPlace });
+  await compare(page, 1);
+  await search(page, "Ballard");
+  const streets = row(page, "Street conditions").getByRole("listitem");
+  await expect(streets.nth(0)).toContainText("A1 PINE ST1,240 requests");
+  await expect(streets.nth(0)).toContainText("Typical");
+  await expect(streets.nth(1)).toContainText("BBallard100 requests");
+  // The legend's marks for the rest of the city are only on the address, and
+  // nothing on the neighborhood's scale looks like them.
+  const line = (index: number) => streets.nth(index).locator(".strip .line");
+  await expect(line(0).locator(".band, .middle")).toHaveCount(2);
+  await expect(line(1).locator("span")).toHaveCount(1);
+  await expect(line(1).locator("[data-colored]")).toHaveCount(0);
+  for (const text of [
+    "Places differ in size, so compare the changes, not the counts.",
+    "An address can share records with a neighborhood it is in or near.",
+    "Only addresses are checked for unusual changes.",
+    "This place",
+  ])
+    await expect(comparison(page)).toContainText(text);
+
+  await search(page, "Broadway");
+  await search(page, "Madison Park");
+  await expect(comparison(page).getByRole("heading", { name: "4 places, last 90 days" })).toBeVisible();
+  await search(page, "Ballard");
+  await expect(page.getByRole("status")).toHaveText(
+    "You can compare up to 4 places. Remove one first.",
+  );
+});
+
+test("asks which neighborhood to compare when an area has several", async ({ page }) => {
+  await open(page);
+  await compareAreas(page, "Ballard");
+  await search(page, "Capitol Hill");
+  await expect(page.getByRole("status")).toContainText("More than one neighborhood matches");
+  await page
+    .getByRole("list", { name: "Matching neighborhoods" })
+    .getByRole("button", { name: "Broadway" })
+    .click();
+  await expect(page.getByRole("list", { name: "Matching neighborhoods" })).toHaveCount(0);
+  await expect(page.getByLabel("Add a Seattle address")).toBeFocused();
+  await expect(row(page, "Transit").getByRole("listitem")).toHaveText([/^ABallard/, /^BBroadway/]);
+});
+
+test("keeps a hidden total apart from its usual count", async ({ page }) => {
+  const [streets, fire] = HOOD_COUNTS.layers;
+  const hidden = { ...HIDDEN, past: [27, 27], past_average: 27, per_square_mile: null, by_kind: {} };
+  const neighborhoods = { ...fire.neighborhoods, Broadway: hidden };
+  await open(page, {
+    hoodCounts: (route) =>
+      route.fulfill({
+        json: { ...HOOD_COUNTS, layers: [streets, { ...fire, neighborhoods }] },
+      }),
+  });
+  await compareAreas(page, "Ballard", "Broadway");
+  await expect(
+    row(page, "Fire and medical activity").getByRole("listitem").nth(1),
+  ).toHaveText("BBroadwayHidden Usually about 27");
+});
+
+test("never shows the old period for a neighborhood, and says when figures fail", async ({
+  page,
+}) => {
+  let answer = () => {};
+  await open(page, {
+    hoodCounts: async (route) => {
+      if (route.request().url().includes("days=90"))
+        return route.fulfill({ json: HOOD_COUNTS });
+      await new Promise<void>((done) => (answer = done));
+      await route.fulfill({ status: 503, json: { detail: "Database unavailable" } });
+    },
+  });
+  await compareAreas(page, "Ballard", "Broadway");
+  const streets = row(page, "Street conditions").getByRole("listitem");
+  await expect(streets.nth(0)).toContainText("100 requests");
+  await page.getByLabel("30 days").check();
+  await expect(streets.nth(0)).toHaveText("ABallardLoading…");
+  await expect(row(page, "Transit")).toContainText("630 weekday trips");
+  answer();
+  await expect(streets.nth(0)).toHaveText("ABallardDatabase unavailable");
 });

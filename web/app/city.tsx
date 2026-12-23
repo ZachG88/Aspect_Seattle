@@ -80,6 +80,8 @@ const KEYS = Object.keys(MEASURES) as Measure[];
 export type CityData = {
   outlines: Loaded<Neighborhoods> | null;
   counts: Loaded<NeighborhoodCounts> | null;
+  /** The period of the counts, which can trail the one just chosen. */
+  countedDays: number | null;
   transit: Loaded<NeighborhoodTransit> | null;
 };
 
@@ -87,7 +89,10 @@ export type CityData = {
 export function useCityData(days: number): CityData {
   const [outlines, setOutlines] = useState<CityData["outlines"]>(null);
   const [transit, setTransit] = useState<CityData["transit"]>(null);
-  const [counts, setCounts] = useState<CityData["counts"]>(null);
+  const [counts, setCounts] = useState<Pick<CityData, "counts" | "countedDays">>({
+    counts: null,
+    countedDays: null,
+  });
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -100,11 +105,11 @@ export function useCityData(days: number): CityData {
     const { signal } = controller;
     // The old figures stay until these arrive. They carry their own dates.
     getNeighborhoodCounts(days, signal).then(
-      (found) => signal.aborted || setCounts(found),
+      (found) => signal.aborted || setCounts({ counts: found, countedDays: days }),
     );
     return () => controller.abort();
   }, [days]);
-  return { outlines, counts, transit };
+  return { outlines, ...counts, transit };
 }
 
 const onHashChange = (listener: () => void) => {
@@ -120,6 +125,12 @@ const useHash = () =>
     () => "",
   );
 
+export function useOpenNeighborhood({ outlines }: CityData) {
+  const hash = useHash();
+  if (!outlines || "error" in outlines) return null;
+  return outlines.data.neighborhoods.find((n) => slug(n.name) === hash) ?? null;
+}
+
 export const openNeighborhood = (name: string | null) => {
   window.location.hash = name ? slug(name) : "";
 };
@@ -127,15 +138,18 @@ export const openNeighborhood = (name: string | null) => {
 /** A map of the whole city, and a panel with the figures behind its colors. */
 export default function City({
   data,
+  selected,
   days,
   focus,
   children,
 }: {
   data: CityData;
+  /** The neighborhood that is open. */
+  selected: Neighborhood | null;
   days: number;
   /** Goes up each time the keyboard should move to the panel's title. */
   focus: number;
-  /** Shown at the top of the panel. */
+  /** Shown above the figures. */
   children?: ReactNode;
 }) {
   const [measure, setMeasure] = useState<Measure>("service_requests");
@@ -146,14 +160,12 @@ export default function City({
     { days: number; found: Loaded<StreetSquares> } | null
   >(null);
   const [expanded, setExpanded] = useState(false);
-  const hash = useHash();
   const title = useRef<HTMLHeadingElement>(null);
   const panel = useRef<HTMLElement>(null);
 
   const { outlines, counts, transit } = data;
   const neighborhoods =
     outlines && "data" in outlines ? outlines.data.neighborhoods : null;
-  const selected = neighborhoods?.find((n) => slug(n.name) === hash) ?? null;
   const layers = counts && "data" in counts ? counts.data.layers : [];
   const trips = transit && "data" in transit ? transit.data : null;
   const layer = layers.find(({ key }) => key === measure);
@@ -284,7 +296,7 @@ export default function City({
         >
           {expanded ? "Show the map" : "Show more"}
         </button>
-        {children}
+        {!selected && children}
         {selected && (
           <button type="button" className="plain" onClick={() => openNeighborhood(null)}>
             All of Seattle
@@ -295,6 +307,7 @@ export default function City({
             ? selected.name
             : `${kind && measure !== "transit" ? NAMES[measure][kind] : MEASURES[measure].title} across Seattle`}
         </h2>
+        {selected && children}
         {problem && (
           <p className="warning" role="status">
             {problem.replace(/\.$/, "")}. You can still search for an address.

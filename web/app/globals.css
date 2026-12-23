@@ -908,8 +908,9 @@ main:has(.city) > .matches {
   padding: 0.75rem 1rem;
 }
 
-.panel .card h2 {
-  font-size: 1rem;
+.panel #compare-title {
+  margin: 0;
+  font-weight: 600;
 }
 
 .panel .sheet {

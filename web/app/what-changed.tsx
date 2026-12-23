@@ -127,18 +127,29 @@ export default function WhatChanged({
   );
 }
 
-export function StripLegend() {
+export function StripLegend({
+  here = "This address",
+  citywide = true,
+}: {
+  here?: string;
+  /** False where nothing is drawn against the rest of the city. */
+  citywide?: boolean;
+}) {
   return (
     <p className="meta legend">
       <span>
-        <span className="here" /> This address
+        <span className="here" /> {here}
       </span>
-      <span>
-        <span className="band" /> 8 in 10 Seattle addresses
-      </span>
-      <span>
-        <span className="middle" /> Middle Seattle address
-      </span>
+      {citywide && (
+        <>
+          <span>
+            <span className="band" /> 8 in 10 Seattle addresses
+          </span>
+          <span>
+            <span className="middle" /> Middle Seattle address
+          </span>
+        </>
+      )}
     </p>
   );
 }
@@ -179,7 +190,10 @@ export function Verdict({ change }: { change: Change }) {
 }
 
 /** Follows a count, such as ", usually about 12 (50% more)". */
-export const againstUsual = ({ past_average, change }: Change) =>
+export const againstUsual = ({
+  past_average,
+  change,
+}: Pick<Change, "past_average" | "change">) =>
   (past_average === null ? "" : `, usually about ${number(past_average)}`) +
   (change === null ? "" : ` (${percent(change)})`);
 
