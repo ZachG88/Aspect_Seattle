@@ -20,6 +20,7 @@ import City, { openNeighborhood, useCityData, useHash } from "./city";
 import { findNeighborhoods, neighborhoodAt, slug } from "./city-figures";
 import Comparison, { MAX_PLACES, PlaceList } from "./comparison";
 import FireCard from "./fire-card";
+import { HomeCard } from "./homes";
 import { CompareIcon, MapIcon, Mark, PinIcon } from "./icons";
 import type { Shown } from "./layer-map";
 import ParksCard from "./parks-card";
@@ -305,6 +306,7 @@ export default function Explorer() {
   const parks = reports && "data" in reports.parks ? reports.parks.data : null;
   const attractions =
     reports && "data" in reports.attractions ? reports.attractions.data : null;
+  const homes = reports && "data" in reports.homes ? reports.homes.data : null;
 
   const choosing = areas.length > 0 || (matches.length > 1 && !matches.includes(place!));
   const canUndo =
@@ -323,13 +325,14 @@ export default function Explorer() {
         : "";
   else if (current && reports)
     status = [
-      (permits || streets || fire || transit || parks || attractions) && `Showing results near ${current.address}.`,
+      (permits || streets || fire || transit || parks || attractions || homes) && `Showing results near ${current.address}.`,
       "error" in reports.streets && `Street conditions: ${reports.streets.error}`,
       "error" in reports.fire && `Fire and medical activity: ${reports.fire.error}`,
       "error" in reports.transit && `Transit: ${reports.transit.error}`,
       "error" in reports.parks && `Parks: ${reports.parks.error}`,
       "error" in reports.attractions &&
         `Places to visit: ${reports.attractions.error}`,
+      "error" in reports.homes && `Home prices: ${reports.homes.error}`,
       "error" in reports.permits && `Building permits: ${reports.permits.error}`,
       changes && "error" in changes && `What changed: ${changes.error}`,
     ]
@@ -489,6 +492,7 @@ export default function Explorer() {
     transit && ["transit-title", "Transit"],
     parks && ["parks-title", "Parks"],
     attractions && ["attractions-title", "Places to visit"],
+    homes && ["homes-title", "Home prices"],
     permits && ["change-title", "Permits"],
   ].filter((one) => Array.isArray(one));
 
@@ -505,8 +509,9 @@ export default function Explorer() {
     <section className="welcome" aria-labelledby="welcome-title">
       <h2 id="welcome-title">What is changing around Seattle?</h2>
       <p>
-        See street conditions, emergency calls, transit, parks and building
-        permits, compared with past years or the rest of the city. Every number has a source.
+        See street conditions, emergency calls, transit, parks, home prices and
+        building permits, compared with past years or the rest of the city. Every
+        number has a source.
       </p>
       <ul>
         <li>
@@ -720,6 +725,7 @@ export default function Explorer() {
             {current && transit && <TransitCard data={transit} />}
             {current && parks && <ParksCard data={parks} />}
             {current && attractions && <AttractionsCard data={attractions} />}
+            {current && homes && <HomeCard data={homes} />}
             {current && permits && <ChangeCard data={permits} radiusMiles={RADIUS_MILES} />}
             <footer>
               The map background comes from OpenFreeMap, which can see your IP

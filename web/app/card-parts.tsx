@@ -50,13 +50,20 @@ export function Comparison({
   );
 }
 
-export function SourceNote({ source }: { source: Source }) {
+export function SourceNote({
+  source,
+  by = "city",
+}: {
+  source: Source;
+  /** Who updates it. */
+  by?: string;
+}) {
   return (
     <>
       <p>
         Source: <a href={source.url}>{source.name}</a>, {source.publisher}.{" "}
         {source.source_updated_at &&
-          `Updated by the city ${formatTime(source.source_updated_at)}. `}
+          `Updated by the ${by} ${formatTime(source.source_updated_at)}. `}
         Downloaded {formatTime(source.last_updated)}. Times are Seattle time.
       </p>
       {source.last_attempt_failed && (
