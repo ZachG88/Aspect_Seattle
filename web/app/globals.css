@@ -311,10 +311,6 @@ figcaption {
 
 .value,
 .tick,
-.scroll td {
-  font-variant-numeric: tabular-nums;
-}
-
 .readout {
   font-weight: 600;
 }
@@ -384,21 +380,22 @@ figcaption {
   border-radius: 50%;
 }
 
-.month-picker input {
-  display: block;
-  width: 100%;
-  height: 1.5rem;
+.picker {
+  position: relative;
+}
+
+.picker input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   margin: 0;
-  accent-color: #0f766e;
+  opacity: 0;
+  pointer-events: none;
 }
 
-.scroll {
-  max-height: 20rem;
-  overflow-y: auto;
-}
-
-.scroll table {
-  margin-top: 0;
+.picker:has(:focus-visible) {
+  outline: 3px solid #0072b2;
+  outline-offset: 2px;
 }
 
 @media (forced-colors: active) {

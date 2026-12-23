@@ -7,7 +7,7 @@ See what is actually happening around any Seattle address, with a source for eve
 
 **Last updated:** December 22, 2026, 8:20 PM Pacific, in [PR 35](https://github.com/ZachG88/Aspect_Seattle/pull/35)
 
-**Now:** all four layers work from start to finish: building permits, which are on `main` ([PR 13](https://github.com/ZachG88/Aspect_Seattle/pull/13)), and street conditions, fire and medical activity and transit, which are on `dev`. Run the site locally and search a Seattle address. It shows permits, street requests and transit stops on a map, and a card for each layer. Fire and medical calls appear only as area totals: exact on their card, and as ranges for quarter-mile squares on the map. The first three cards compare with past years and the whole city, and chart each past year and the last 60 months. The transit card compares with the middle Seattle address and charts trips by hour, because schedules have no past data. It is not online yet.
+**Now:** all four layers work from start to finish: building permits, street conditions, fire and medical activity, and transit. All four are on `main` ([PR 31](https://github.com/ZachG88/Aspect_Seattle/pull/31)). Run the site locally and search a Seattle address. It shows permits, street requests and transit stops on a map, and a card for each layer. Fire and medical calls appear only as area totals: exact on their card, and as ranges for quarter-mile squares on the map. The first three cards compare with past years and the whole city, and chart each past year and the last 60 months. The transit card compares with the middle Seattle address and charts trips by hour, because schedules have no past data. It is not online yet.
 
 This section describes the `dev` branch and changes when a pull request merges. For anything newer, see the [open pull requests](https://github.com/ZachG88/Aspect_Seattle/pulls) and [recent merges](https://github.com/ZachG88/Aspect_Seattle/pulls?q=is%3Apr+is%3Amerged+sort%3Aupdated-desc).
 
@@ -146,6 +146,7 @@ tests/     fixtures and shared tests
   - It shows how many places exist, not how many people visit, so it is not a busyness score.
   - Possible paid addition: ratings and one-line review summaries, from a provider such as Google or Yelp. Confirm the cost and the terms for storing and summarizing reviews first.
 - Saved places and a neighborhood email digest
+- Chart data as tables and data export, with the developer edition
 - Public API, bulk downloads, versioned snapshots and a methods page
 - Labeled local business sponsorships
 - More layers, including crime if location quality and context can be handled well

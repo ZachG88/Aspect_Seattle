@@ -1,6 +1,6 @@
 "use client";
 
-import { type PointerEvent, useState } from "react";
+import { type PointerEvent, type ReactNode, useState } from "react";
 import {
   formatDay,
   formatMonth,
@@ -102,7 +102,7 @@ function Years({
   );
 }
 
-/** Both areas month by month. One slider picks the month read out for both. */
+/** Both areas month by month. Picking a month on either reads out both. */
 function Months({ noun, months }: { noun: string; months: Month[] }) {
   const last = months.length - 1;
   const [picked, setPicked] = useState(last);
@@ -116,9 +116,16 @@ function Months({ noun, months }: { noun: string; months: Month[] }) {
       <p className="meta">
         Full months from {formatMonth(months[0].first_day)} to{" "}
         {formatMonth(months[last].first_day)}. Each chart has its own scale.
+        Tap, hover or use the arrow keys to read a month.
       </p>
       <p className="readout">{readout}</p>
-      <div className="panels">
+      <Picker
+        label={`Pick a month of ${noun}`}
+        readout={readout}
+        index={index}
+        last={last}
+        onPick={setPicked}
+      >
         {(Object.keys(AREAS) as Area[]).map((area) => (
           <Line
             key={area}
@@ -129,43 +136,43 @@ function Months({ noun, months }: { noun: string; months: Month[] }) {
             onPick={setPicked}
           />
         ))}
-      </div>
-      <label className="month-picker">
-        Pick a month
-        <input
-          type="range"
-          aria-label={`Pick a month of ${noun}`}
-          min={0}
-          max={last}
-          value={index}
-          aria-valuetext={readout}
-          onChange={(event) => setPicked(Number(event.target.value))}
-        />
-      </label>
-      <details>
-        <summary>Show every month as a table</summary>
-        <div className="scroll" tabIndex={0} role="region" aria-label={`Every month of ${noun}`}>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Month</th>
-                <th scope="col">Nearby {noun}</th>
-                <th scope="col">Citywide {noun}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {months.toReversed().map((row) => (
-                <tr key={row.first_day}>
-                  <th scope="row">{formatMonth(row.first_day)}</th>
-                  <td>{number(row.nearby)}</td>
-                  <td>{number(row.citywide)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </details>
+      </Picker>
     </>
+  );
+}
+
+/**
+ * Charts that share one picked position. A hidden slider lets the arrow keys
+ * and screen readers, including on phones, read every figure.
+ */
+export function Picker({
+  label,
+  readout,
+  index,
+  last,
+  onPick,
+  children,
+}: {
+  label: string;
+  readout: string;
+  index: number;
+  last: number;
+  onPick: (index: number) => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="panels picker">
+      <input
+        type="range"
+        min={0}
+        max={last}
+        value={index}
+        aria-label={label}
+        aria-valuetext={readout}
+        onChange={(event) => onPick(Number(event.target.value))}
+      />
+      {children}
+    </div>
   );
 }
 
@@ -197,7 +204,7 @@ function Line({
   return (
     <figure className="line" role="group" aria-label={`${AREAS[area]} ${noun}, by month`}>
       <figcaption>{AREAS[area]}</figcaption>
-      {/* The slider and table give the same figures without a pointer. */}
+      {/* The hidden slider gives the same figures without a pointer. */}
       <div className="chart" aria-hidden="true">
         <span className="tick" style={{ top: 0 }}>
           {number(top)}
