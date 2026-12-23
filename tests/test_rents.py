@@ -137,7 +137,7 @@ def test_a_refresh_replaces_everything(conn):
 
 
 def test_reads_every_page(conn):
-    # Five tracts a year, so this is one row more than two pages hold.
+    # Five tracts a year, so this is one year more than two pages hold.
     first = 2025 - 2 * PAGE_SIZE // 5
     assert run(City(years(first, 2025))) == 4 * (2025 - first + 1)
 
