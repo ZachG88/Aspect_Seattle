@@ -1,0 +1,23 @@
+"""Aspect Seattle API. Run locally with: uvicorn api.main:app --reload"""
+
+import psycopg
+from fastapi import APIRouter, FastAPI, HTTPException
+
+from db import connect
+
+v1 = APIRouter(prefix="/v1")
+
+
+@v1.get("/health")
+def health() -> dict[str, str]:
+    """Report whether the API can reach a migrated database."""
+    try:
+        with connect() as conn:
+            conn.execute("SELECT 1 FROM dataset_status LIMIT 1")
+    except psycopg.Error as error:
+        raise HTTPException(503, "Database unavailable") from error
+    return {"status": "ok"}
+
+
+app = FastAPI(title="Aspect Seattle", version="0.1.0")
+app.include_router(v1)
