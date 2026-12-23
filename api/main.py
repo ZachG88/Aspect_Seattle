@@ -9,6 +9,7 @@ from api import (
     building_permits,
     changes,
     fire_calls,
+    home_sales,
     neighborhoods,
     parks,
     street_conditions,
@@ -35,6 +36,7 @@ v1.include_router(building_permits.router)
 v1.include_router(street_conditions.router)
 v1.include_router(fire_calls.router)
 v1.include_router(transit.router)
+v1.include_router(home_sales.router)
 v1.include_router(changes.router)
 v1.include_router(neighborhoods.router)
 v1.include_router(parks.router)
