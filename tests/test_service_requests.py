@@ -209,3 +209,11 @@ def test_shows_progress_after_every_page(conn, monkeypatch, capsys):
         "Read 6 of 10 requests.",
         "Read 10 of 10 requests.",
     ]
+
+
+def test_a_refresh_replaces_the_citywide_ranges(conn):
+    run(Source(*RECENT))
+    # Old ranges must not outlive the counts they were measured with.
+    conn.execute("INSERT INTO change_range VALUES ('service_requests', 30, 0, 0, 0, 1)")
+    run(Source(*RECENT))
+    assert conn.execute("SELECT count(*) FROM change_range").fetchone() == (0,)

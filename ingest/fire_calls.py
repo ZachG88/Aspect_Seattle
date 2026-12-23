@@ -11,6 +11,7 @@ from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 from db import connect
+from ingest.change_ranges import save_change_ranges
 from ingest.refresh import Record, refresh
 from ingest.source import Fetch, fetch_json
 
@@ -318,6 +319,7 @@ def run(fetch: Fetch = fetch_json) -> int:
         r.source_updated_at = updated
         r.covers_from = datetime.combine(start, time(), PACIFIC)
         r.covers_to = datetime.combine(end, time(), PACIFIC)
+        save_change_ranges(r)
     return stored
 
 

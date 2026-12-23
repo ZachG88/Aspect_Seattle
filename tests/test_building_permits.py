@@ -164,3 +164,11 @@ def test_shows_progress_after_every_page(conn, monkeypatch, capsys):
         "Read 2 of 3 permits.",
         "Read 3 of 3 permits.",
     ]
+
+
+def test_a_refresh_replaces_the_citywide_ranges(conn):
+    run(Source(FULL, WINTER, NOT_ISSUED))
+    # Old ranges must not outlive the counts they were measured with.
+    conn.execute("INSERT INTO change_range VALUES ('building_permits', 30, 0, 0, 0, 1)")
+    run(Source(FULL, WINTER, NOT_ISSUED))
+    assert conn.execute("SELECT count(*) FROM change_range").fetchone() == (0,)

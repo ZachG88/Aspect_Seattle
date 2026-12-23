@@ -10,6 +10,7 @@ from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 from db import connect
+from ingest.change_ranges import save_change_ranges
 from ingest.refresh import Record, refresh
 from ingest.source import Fetch, fetch_json
 
@@ -120,6 +121,7 @@ def run(fetch: Fetch = fetch_json) -> int:
         r.covers_to = r.source_updated_at.astimezone(PACIFIC).replace(
             hour=0, minute=0, second=0, microsecond=0
         )
+        save_change_ranges(r)
     return stored
 
 

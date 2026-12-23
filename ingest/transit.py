@@ -20,6 +20,7 @@ import psycopg
 
 from db import connect
 from db.transit import MEASURES_SQL, METERS
+from ingest.addresses import SAMPLE_SIZE, sample_addresses
 from ingest.refresh import refresh
 from ingest.source import fetch_bytes
 
@@ -45,7 +46,6 @@ DAY_TYPES = ["weekday"] * 5 + ["saturday", "sunday"]
 # How far ahead to look for a typical day: far enough that a two-week school
 # holiday, when some buses do not run, cannot pass as typical.
 DAYS_AHEAD = 42
-SAMPLE_SIZE = 2000
 PROGRESS_EVERY = 500
 
 Row = dict[str, str]
@@ -333,14 +333,7 @@ def _save(conn: psycopg.Connection, feeds: list[Feed], days: dict[str, date]) ->
 
 def _save_sample(conn: psycopg.Connection) -> None:
     """Measure the same addresses every time, picked by a hash of their ID."""
-    addresses = conn.execute(
-        """
-        SELECT source_id, ST_X(location::geometry), ST_Y(location::geometry)
-        FROM source_record WHERE dataset_key = 'addresses'
-        ORDER BY md5(source_id) LIMIT %s
-        """,
-        [SAMPLE_SIZE],
-    ).fetchall()
+    addresses = sample_addresses(conn, SAMPLE_SIZE)
     conn.execute("DELETE FROM transit_sample")
     for n, (address_id, longitude, latitude) in enumerate(addresses, 1):
         conn.execute(
