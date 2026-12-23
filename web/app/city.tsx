@@ -352,7 +352,8 @@ export default function City({
             <>
               <p>
                 The city says these neighborhood lines are not official. Records
-                outside every line are left out of the neighborhoods.
+                more than about 80 feet outside every line are left out of the
+                neighborhoods.
               </p>
               <SourceNote source={outlines.data.source} />
             </>

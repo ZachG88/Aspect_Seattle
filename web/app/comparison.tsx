@@ -145,7 +145,7 @@ export default function Comparison({
       <p className="meta">
         {[
           addresses.length > 0 && "Within 0.5 miles of each address.",
-          areas > 0 && "Inside the lines of each neighborhood.",
+          areas > 0 && "Inside the lines of each neighborhood, or just outside them.",
           "Compared with the same dates in past years.",
           areas > 0 &&
             (areas > 1
@@ -202,8 +202,9 @@ export default function Comparison({
         </p>
         {areas > 0 && (
           <p>
-            The city says these neighborhood lines are not official. Records
-            outside every line are left out of the neighborhoods.
+            The city says these neighborhood lines are not official. Records more
+            than about 80 feet outside every line are left out of the
+            neighborhoods.
           </p>
         )}
         {sources.map((source) => (
