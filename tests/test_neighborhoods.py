@@ -188,6 +188,28 @@ def test_counts_by_kind_period_and_past_year(city):
     assert counts(city, days=60) == EXPECTED | {("West", 0, "medical"): 3}
 
 
+def test_counts_records_just_outside_in_the_nearest_neighborhood(city):
+    """At this latitude 0.0001 degrees of longitude is 7.5 m."""
+    # A gap 0.0005 degrees (38 m) wide, from -122.33 to -122.3295.
+    run(source(WEST, area("East", -122.3295)))
+    load_calls(
+        [
+            # 15 m from West and 22.6 m from East, so in reach of both.
+            ("1", "2026-12-01T10:00", -122.3298, "medical"),
+            # The other way round.
+            ("2", "2026-12-01T10:00", -122.3297, "fire"),
+            # West of West, by 23 m and 27 m.
+            ("3", "2026-12-01T10:00", -122.3403, "other"),
+            ("4", "2026-12-01T10:00", -122.34036, "other"),
+        ]
+    )
+    assert counts(city) == {
+        ("West", 0, "medical"): 1,
+        ("East", 0, "fire"): 1,
+        ("West", 0, "other"): 1,
+    }
+
+
 def test_loading_the_outlines_counts_what_is_already_loaded(city, capsys):
     load_calls()
     assert counts(city) == {}
