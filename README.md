@@ -5,9 +5,9 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 5:20 PM Pacific, in [PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12)
+**Last updated:** December 22, 2026, 6:24 PM Pacific, in [PR 14](https://github.com/ZachG88/Aspect_Seattle/pull/14)
 
-**Now:** building permits, the first of four layers, work from start to finish. Run the site locally, search a Seattle address, and it shows nearby permits on a map with a card comparing them to past years and the whole city. It is not online yet.
+**Now:** building permits, the first of four layers, work from start to finish and are on `main` ([PR 13](https://github.com/ZachG88/Aspect_Seattle/pull/13)). Run the site locally, search a Seattle address, and it shows nearby permits on a map with a card comparing them to past years and the whole city. It is not online yet.
 
 This section describes the `dev` branch and changes when a pull request merges. For anything newer, see the [open pull requests](https://github.com/ZachG88/Aspect_Seattle/pulls) and [recent merges](https://github.com/ZachG88/Aspect_Seattle/pulls?q=is%3Apr+is%3Amerged+sort%3Aupdated-desc).
 
@@ -35,12 +35,11 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 
 ### Needs Zach
 
-- Try building permits, using the list in the `dev` to `main` pull request once it opens.
+Nothing right now.
 
 ### Up next
 
-1. Open the `dev` to `main` pull request for building permits.
-2. Start the remaining three layers.
+1. Start the remaining three layers.
 
 ### Known gaps
 
@@ -143,7 +142,7 @@ tests/     fixtures and shared tests
 
 ## Development
 
-Needs Docker, [uv](https://docs.astral.sh/uv/) and Node 22.
+Needs Docker, [uv](https://docs.astral.sh/uv/) and Node 22. If Docker Desktop is open but Terminal on a Mac says `docker: command not found`, run `export PATH="$PATH:/Applications/Docker.app/Contents/Resources/bin"`.
 
 ```
 cp .env.example .env
