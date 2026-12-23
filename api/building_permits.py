@@ -18,6 +18,7 @@ from api.comparison import (
     load_source,
     snapshot,
 )
+from api.trend import Month, monthly_counts
 
 router = APIRouter()
 
@@ -72,6 +73,7 @@ class BuildingPermits(BaseModel):
     nearby: NearbyCounts
     citywide: Counts
     citywide_without_location: int
+    months: list[Month]
     permits: list[Permit]
 
 
@@ -86,6 +88,7 @@ def building_permits(
 
     `past` holds the same dates in each of the previous five years.
     `citywide_without_location` permits cannot appear in any nearby count.
+    `months` holds the last 60 full months, whatever `days` is.
     """
     with snapshot() as cur:
         return _report(cur, latitude, longitude, radius_miles, days)
@@ -148,6 +151,7 @@ def _report(
             **_past(cur, past, "true", {}),
         ),
         citywide_without_location=count(cur, KEY, current, "location IS NULL", {}),
+        months=monthly_counts(cur, KEY, here),
         permits=[Permit(**permit) for permit in permits],
     )
 
