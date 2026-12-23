@@ -11,7 +11,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.main import app
+from ingest.neighborhoods import save_outlines
 from ingest.refresh import Record, refresh
+from tests.test_neighborhoods import area
 
 client = TestClient(app)
 
@@ -183,3 +185,77 @@ def test_answers_that_nothing_is_loaded(database_url):
 )
 def test_refuses_impossible_searches(database_url, bad):
     assert get(**bad).status_code == 422
+
+
+def save_areas(conn, *areas):
+    """Each is 0.01 degrees wide and high, north from 47.60."""
+    save_outlines(conn, [area(name, west) for name, west in areas])
+    conn.execute(
+        "INSERT INTO dataset (key, name, publisher, source_url) VALUES"
+        " ('neighborhoods', 'Outlines', 'Test', 'https://example.org')"
+    )
+    load("neighborhoods", [])
+
+
+def test_lists_the_places_in_each_neighborhood(conn, places):
+    save_areas(conn, ("East", -122.33), ("West", -122.34), ("Far", -122.30))
+    load(
+        "viewpoints",
+        [
+            Record(
+                name,
+                longitude=longitude,
+                latitude=latitude,
+                attributes={"name": name, "address": None},
+            )
+            for name, longitude, latitude in [
+                # 7.5 m is 0.0001 degrees of longitude, 11 m that of latitude.
+                ("Inside", -122.325, 47.605),
+                ("Just north", -122.325, 47.6101),
+                ("Too far north", -122.325, 47.6105),
+                # Outside both, and closer to West.
+                ("Between", -122.3399, 47.5999),
+            ]
+        ],
+    )
+    body = client.get("/v1/neighborhoods/attractions").json()
+    found = {
+        name: [(p["kind"], p["name"]) for p in places]
+        for name, places in body["neighborhoods"].items()
+    }
+    assert found == {
+        # Both museums are on the border that East and West share.
+        "East": [
+            ("museums_and_sights", "Close Museum"),
+            ("museums_and_sights", "Edge Museum"),
+            ("museums_and_sights", "Outside Museum"),
+            ("viewpoints", "Inside"),
+            ("viewpoints", "Just north"),
+        ],
+        "Far": [],
+        "West": [("viewpoints", "Between")],
+    }
+    assert body["middle"] == 1  # of 0, 1 and 5
+    assert body["neighborhoods"]["East"][0] == {
+        "kind": "museums_and_sights",
+        "name": "Close Museum",
+        "address": "1 TEST ST",
+        "website": "https://example.org/visit",
+        "open": "Sundays",
+    }
+    assert [kind["key"] for kind in body["kinds"]] == [
+        "museums_and_sights",
+        "viewpoints",
+        "libraries",
+    ]
+    assert body["not_loaded"] == ["farmers_markets"]
+
+
+def test_neighborhoods_need_both_the_outlines_and_a_list(conn):
+    response = client.get("/v1/neighborhoods/attractions")
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Neighborhoods have not been loaded yet"
+    save_areas(conn, ("East", -122.33))
+    response = client.get("/v1/neighborhoods/attractions")
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Places to visit have not been loaded yet"
