@@ -27,6 +27,7 @@ export type BuildingPermits = {
     publisher: string;
     url: string;
     last_updated: string;
+    source_updated_at: string | null;
     last_attempt_failed: boolean;
   };
   period: { first_day: string; last_day: string };
@@ -70,7 +71,9 @@ export function getBuildingPermits(
 
 /** Fetch JSON, or throw an error whose message can be shown to the reader. */
 async function fetchJson<T>(url: string, init: RequestInit): Promise<T> {
-  const response = await fetch(url, init);
+  const response = await fetch(url, init).catch(() => {
+    throw new Error("Could not connect. Check your connection and try again.");
+  });
   if (response.ok) return response.json();
   const detail = await response.json().then(
     (body) => body.detail,
@@ -87,6 +90,14 @@ const dayFormat = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
   timeZone: "UTC",
 });
+
+/** Format a moment in Seattle's time zone. */
+export const formatTime = (moment: string) =>
+  new Date(moment).toLocaleString("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "America/Los_Angeles",
+  });
 
 /** Format a plain date such as 2026-12-20 without shifting its time zone. */
 export const formatDay = (day: string) =>

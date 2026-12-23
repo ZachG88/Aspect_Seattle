@@ -11,6 +11,7 @@ maplibregl.setWorkerUrl(
   new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href,
 );
 
+const LOAD_TIMEOUT_MS = 10_000;
 const METERS_PER_MILE = 1609.344;
 const METERS_PER_DEGREE = 111_195;
 
@@ -78,10 +79,15 @@ export default function PermitMap(props: Props) {
       .setLngLat([longitude, latitude])
       .addTo(map);
 
-    map.on("error", () => {
-      if (!map.isStyleLoaded()) setFailed(true);
-    });
+    // Once the map has loaded, a missing background tile is only a gap in it.
+    let loaded = false;
+    const fail = () => {
+      if (!loaded) setFailed(true);
+    };
+    const timer = setTimeout(fail, LOAD_TIMEOUT_MS);
+    map.on("error", fail);
     map.on("load", () => {
+      loaded = true;
       setFailed(false);
       map.addSource("area", {
         type: "geojson",
@@ -145,7 +151,10 @@ export default function PermitMap(props: Props) {
         map.getCanvas().style.cursor = "";
       });
     });
-    return () => map.remove();
+    return () => {
+      clearTimeout(timer);
+      map.remove();
+    };
   }, [latitude, longitude, radiusMiles, permits]);
 
   return (

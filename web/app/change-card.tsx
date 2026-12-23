@@ -1,6 +1,7 @@
 import {
   type BuildingPermits,
   formatDay,
+  formatTime,
   KINDS,
   type Kind,
 } from "./api";
@@ -94,14 +95,10 @@ export default function ChangeCard({
             `Nearby counts leave out permits with no location: ${data.citywide_without_location} citywide in this period.`}
         </p>
         <p>
-          Source: <a href={source.url}>{source.name}</a>, {source.publisher}.
-          Last updated here{" "}
-          {new Date(source.last_updated).toLocaleString("en-US", {
-            dateStyle: "medium",
-            timeStyle: "short",
-            timeZone: "America/Los_Angeles",
-          })}{" "}
-          Seattle time.
+          Source: <a href={source.url}>{source.name}</a>, {source.publisher}.{" "}
+          {source.source_updated_at &&
+            `Updated by the city ${formatTime(source.source_updated_at)}. `}
+          Downloaded {formatTime(source.last_updated)}. Times are Seattle time.
         </p>
         {source.last_attempt_failed && (
           <p className="warning">

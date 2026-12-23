@@ -35,7 +35,6 @@ export default function Explorer() {
     const controller = new AbortController();
     setMatches([]);
     setPlace(null);
-    setData(null);
     setError(null);
     findAddress(search.address, controller.signal).then(
       (found) => {
@@ -92,8 +91,8 @@ export default function Explorer() {
           <button type="submit">Search</button>
         </div>
         <p className="hint">
-          We look up the address on our own server and don&apos;t save it. The map
-          background comes from OpenFreeMap, which can see the area you view.
+          The address goes only to our own server. The map background comes from
+          OpenFreeMap, which can see your IP address and the area you view.
         </p>
       </form>
 

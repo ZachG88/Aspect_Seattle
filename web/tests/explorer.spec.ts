@@ -48,18 +48,18 @@ const REPORT = {
 type Options = {
   address?: (route: Route) => Promise<void>;
   report?: object;
-  map?: boolean;
+  permits?: (route: Route) => Promise<void> | undefined;
+  map?: (route: Route) => Promise<void>;
 };
 
 /** Answer every request the page makes, so no test reaches a live site. */
 async function open(page: Page, options: Options = {}) {
-  const asked: { days: string | null; latitude: string | null }[] = [];
+  const asked: Record<string, string>[] = [];
   await page.route(
     (url) => url.hostname !== "localhost",
-    (route) =>
-      options.map === false
-        ? route.abort()
-        : route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
+    options.map ??
+      ((route) =>
+        route.fulfill({ json: { version: 8, sources: {}, layers: [] } })),
   );
   await page.route(
     "**/v1/address",
@@ -67,8 +67,11 @@ async function open(page: Page, options: Options = {}) {
   );
   await page.route("**/v1/building-permits?*", (route) => {
     const query = new URL(route.request().url()).searchParams;
-    asked.push({ days: query.get("days"), latitude: query.get("latitude") });
-    return route.fulfill({ json: { ...REPORT, ...options.report } });
+    asked.push(Object.fromEntries(query));
+    return (
+      options.permits?.(route) ??
+      route.fulfill({ json: { ...REPORT, ...options.report } })
+    );
   });
   await page.goto("/");
   return asked;
@@ -79,14 +82,43 @@ async function search(page: Page, text = "1 Pine St") {
   await page.keyboard.press("Enter");
 }
 
+const mapOf = (page: Page) =>
+  page.getByRole("region", { name: /Map of permits/ });
+
+/** A permit 0.3 miles north of the address. One degree is 111,195 metres. */
+const NORTH = {
+  ...permit("NORTH", "alteration"),
+  latitude: PINE.latitude + (0.3 * 1609.344) / 111_195,
+  longitude: PINE.longitude,
+};
+
+/**
+ * Click where NORTH belongs until its popup opens. The circle, half a mile in
+ * radius, fills the height of the map except for a margin of 16 pixels.
+ */
+async function clickNorth(page: Page) {
+  await expect(async () => {
+    const box = (await mapOf(page).boundingBox())!;
+    const pixelsPerMile = (box.height / 2 - 16) / 0.5;
+    await page.mouse.click(
+      box.x + box.width / 2,
+      box.y + box.height / 2 - 0.3 * pixelsPerMile,
+    );
+    await expect(page.locator(".maplibregl-popup")).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 15_000 });
+}
+
 const card = (page: Page) => page.getByRole("region", { name: "Change" });
 
 test("shows each number with its comparison, dates and source", async ({
   page,
 }) => {
-  await open(page);
+  const asked = await open(page);
   await search(page);
   await expect(page.getByRole("status").first()).toContainText(PINE.address);
+  expect(asked).toEqual([
+    { latitude: "47.6", longitude: "-122.33", radius_miles: "0.5", days: "90" },
+  ]);
   await expect(card(page)).toContainText("12 building permits issued within 0.5 miles");
   await expect(card(page)).toContainText("Sep 22, 2026 to Dec 20, 2026");
   await expect(page.getByRole("row", { name: /Nearby/ })).toHaveText("Nearby127.5");
@@ -100,7 +132,8 @@ test("shows each number with its comparison, dates and source", async ({
     "Demolition: 2",
     "Other: 1",
     "no location: 3 citywide",
-    "Dec 22, 2026, 4:18 PM Seattle time",
+    "Updated by the city Dec 21, 2026, 6:00 PM. Downloaded Dec 22, 2026, 4:18 PM.",
+    "The last few days may be missing permits the city recorded late.",
   ])
     await expect(card(page)).toContainText(text);
   await expect(card(page).getByRole("link", { name: "Building Permits" })).toHaveAttribute(
@@ -113,6 +146,9 @@ test("shows each number with its comparison, dates and source", async ({
 test("lists ten permits and the rest on request", async ({ page }) => {
   await open(page);
   await search(page);
+  await expect(card(page).getByRole("listitem").filter({ hasText: "P9 TEST ST" })).toContainText(
+    "Addition or alteration, issued Dec 1, 2026. Status: Issued",
+  );
   await expect(card(page).getByText("P9 TEST ST")).toBeVisible();
   await expect(card(page).getByText("P10 TEST ST")).toBeHidden();
   await card(page).getByText("Show 2 more").click();
@@ -151,7 +187,8 @@ test("asks which address when several match", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(card(page)).toBeVisible();
   await expect(choice).toHaveAttribute("aria-pressed", "true");
-  expect(asked).toEqual([{ days: "90", latitude: "47.65" }]);
+  expect(asked).toHaveLength(1);
+  expect(asked[0]).toMatchObject({ days: "90", latitude: "47.65" });
 });
 
 test("changing the period asks for new figures", async ({ page }) => {
@@ -160,6 +197,49 @@ test("changing the period asks for new figures", async ({ page }) => {
   await expect(card(page)).toBeVisible();
   await page.getByLabel("1 year").check();
   await expect.poll(() => asked.map((a) => a.days)).toEqual(["90", "365"]);
+});
+
+test("clears old figures while new ones load, and says when they fail", async ({
+  page,
+}) => {
+  let answer: (() => void) | undefined;
+  await open(page, {
+    permits: (route) => {
+      if (!route.request().url().includes("days=365")) return;
+      return new Promise((resolve) => {
+        answer = () =>
+          resolve(route.fulfill({ status: 503, json: { detail: "Database unavailable" } }));
+      });
+    },
+  });
+  await search(page);
+  await expect(card(page)).toBeVisible();
+  await page.getByLabel("1 year").check();
+  await expect(card(page)).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveText("Loading…");
+  await expect.poll(() => answer).toBeDefined();
+  answer!();
+  await expect(page.getByRole("status")).toHaveText("Database unavailable");
+  await expect(card(page)).toHaveCount(0);
+});
+
+test("clears old figures when a new search starts", async ({ page }) => {
+  let searches = 0;
+  await open(page, {
+    address: (route) =>
+      searches++ ? new Promise(() => {}) : route.fulfill({ json: { matches: [PINE] } }),
+  });
+  await search(page);
+  await expect(card(page)).toBeVisible();
+  await search(page, "2 Pine St");
+  await expect(card(page)).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveText("Loading…");
+});
+
+test("gives a plain message when the visitor is offline", async ({ page }) => {
+  await open(page, { address: (route) => route.abort() });
+  await search(page);
+  await expect(page.getByRole("status")).toContainText("Could not connect");
 });
 
 test("shows the API's message and no figures when an address is refused", async ({
@@ -194,7 +274,7 @@ test("keeps the card when the map cannot load, on a phone-sized screen", async (
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 800 });
-  await open(page, { map: false });
+  await open(page, { map: (route) => route.abort() });
   await search(page);
   await expect(page.getByText("The map could not be loaded")).toBeVisible();
   await expect(card(page)).toContainText("12 building permits");
@@ -204,25 +284,64 @@ test("keeps the card when the map cannot load, on a phone-sized screen", async (
   expect(overflow).toBe(0);
 });
 
-test("draws permits on the map and describes the ones clicked", async ({ page }) => {
-  await open(page);
+test("says so when the map service does not answer", async ({ page }) => {
+  await page.clock.install();
+  await open(page, { map: () => new Promise(() => {}) });
   await search(page);
-  const map = page.getByRole("region", { name: /Map of permits/ });
-  await expect(map.locator("canvas")).toBeVisible();
-  // The made-up permits sit just north-west of the centre of the map.
-  await expect(async () => {
-    const box = (await map.boundingBox())!;
-    for (let x = 0; x <= 40; x += 5)
-      for (let y = 0; y <= 60; y += 5) {
-        await page.mouse.click(
-          box.x + box.width / 2 - x,
-          box.y + box.height / 2 - y,
-        );
-        if (await page.locator(".maplibregl-popup").count()) return;
-      }
-    throw new Error("no permit was clicked");
-  }).toPass();
+  await expect(mapOf(page)).toBeVisible();
+  await expect(page.getByText("The map could not be loaded")).toHaveCount(0);
+  await page.clock.fastForward(10_000);
+  await expect(page.getByText("The map could not be loaded")).toBeVisible();
+});
+
+test("draws permits to scale inside the search area", async ({ page }) => {
+  await open(page, { report: { permits: [NORTH] } });
+  await search(page);
+  await expect(mapOf(page).locator("canvas")).toBeVisible();
+  await clickNorth(page);
   await expect(page.locator(".maplibregl-popup")).toContainText(
     "Addition or alteration, issued Dec 1, 2026.",
   );
+});
+
+test("keeps the map when a background tile fails after it has loaded", async ({
+  page,
+}) => {
+  let broken = false;
+  const pixel = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  await open(page, {
+    report: { permits: [NORTH] },
+    map: (route) => {
+      if (!route.request().url().endsWith(".png"))
+        return route.fulfill({
+          json: {
+            version: 8,
+            sources: {
+              tiles: {
+                type: "raster",
+                tiles: ["https://tiles.example.org/{z}/{x}/{y}.png"],
+                tileSize: 256,
+              },
+            },
+            layers: [{ id: "tiles", type: "raster", source: "tiles" }],
+          },
+        });
+      return broken
+        ? route.abort()
+        : route.fulfill({ contentType: "image/png", body: pixel });
+    },
+  });
+  await search(page);
+  await clickNorth(page);
+  const failure = page.waitForEvent("requestfailed", (request) =>
+    request.url().endsWith(".png"),
+  );
+  broken = true;
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await failure;
+  await page.waitForTimeout(500);
+  await expect(page.getByText("The map could not be loaded")).toHaveCount(0);
 });
