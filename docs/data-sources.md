@@ -205,6 +205,18 @@ Dates come from `feed_info`, except Washington State Ferries, which has no `feed
 - **`route_type` for the monorail** is 12 in its own feed but 2 (rail) in the consolidated file.
 - Some text files begin with a byte order mark, which must be skipped when reading column names.
 
+**What we store:** for stops within half a mile of any address in the city, the departures someone can board on one typical weekday, Saturday and Sunday, with each trip's route, direction, agency and type of vehicle. A refresh reads all seven feeds and replaces everything, or keeps the old schedules if any feed fails or loses more than half its departures.
+
+**How the measures are counted** (the code is in `db/transit.py`)
+
+- **Nearby** means within half a mile, in a straight line.
+- **Typical day:** of the next 42 days that every feed covers, the one closest to each feed's usual (median) number of trips. The earliest wins a tie. A shorter window could settle on a school holiday, when Metro's school routes (981 to 989) do not run.
+- **Trips:** trips that someone can board at a nearby stop. Each counts once, however many nearby stops it makes, and a doubled ferry sailing counts once. A trip belongs to the day it is scheduled under, even after midnight. **Evening** trips have a nearby departure at 7 PM or later on a weekday.
+- **Frequent routes:** routes with at least 52 weekday departures from 6 AM up to 7 PM, in one direction at one nearby stop. That averages one every 15 minutes; it does not promise even gaps.
+- **Citywide comparison:** the middle value among 2,000 addresses from the city's list. They are picked by a hash of the address ID, so they stay the same between refreshes.
+
+**Downloading:** Kitsap Transit's server refuses Python's default name for itself (error 406), so the loader calls itself `transit-schedule-loader`.
+
 **What schedules cannot show**
 
 - Lateness, cancellations or crowding. These are planned times.
