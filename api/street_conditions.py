@@ -270,7 +270,9 @@ def street_squares(
     Each square counts all of its requests, so it stays the same as the map
     moves. Squares without any are left out.
     """
-    if not 0 < north - south <= MAX_VIEW_NORTH or not 0 < east - west <= MAX_VIEW_EAST:
+    # Rounded, because 47.61 - 47.55 comes out just above 0.06.
+    height, width = round(north - south, 9), round(east - west, 9)
+    if not 0 < height <= MAX_VIEW_NORTH or not 0 < width <= MAX_VIEW_EAST:
         raise HTTPException(
             422,
             f"The view must be at most {MAX_VIEW_NORTH} degrees from south to north"

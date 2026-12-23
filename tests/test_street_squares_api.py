@@ -95,5 +95,10 @@ def test_refuses_a_view_that_is_too_large_or_backwards(requests, view):
     assert get(*view).status_code == 422
 
 
+def test_accepts_the_largest_view(requests):
+    # In decimals, 47.61 - 47.55 comes out just above 0.06.
+    assert get(47.55, -120.1, 47.61, -120.0).status_code == 200
+
+
 def test_unavailable_before_the_first_load(database_url):
     assert get(47.60, -120, 47.61, -119.99).status_code == 503
