@@ -408,6 +408,14 @@ def test_needs_the_addresses_first(conn, monkeypatch):
         run(lambda url: feed(ONE), MONDAY)
 
 
+def test_counts_the_addresses_before_searching_them(conn, load):
+    """Without a fresh count, Postgres searches every address for every stop."""
+    known = "SELECT reltuples FROM pg_class WHERE relname = 'source_record'"
+    assert conn.execute(known).fetchone() == (-1,)  # Never counted.
+    load(Bus=feed(ONE))
+    assert conn.execute(known).fetchone() == (2,)
+
+
 def test_shows_progress(load, monkeypatch, capsys):
     monkeypatch.setattr(transit, "PROGRESS_EVERY", 1)
     load(One=feed(ONE), Two=feed(ONE))

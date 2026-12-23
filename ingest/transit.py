@@ -202,6 +202,9 @@ def run(fetch: FetchBytes = fetch_bytes, today: date | None = None) -> int:
             """,
             [KEY, ", ".join(FEEDS)],
         )
+        # Right after the addresses load, Postgres may still think there are none.
+        # It then compares every stop with every address, which takes minutes.
+        conn.execute("ANALYZE source_record")
 
     with refresh(KEY) as r:
         before = _count_by_feed(r.conn)
