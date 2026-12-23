@@ -39,7 +39,7 @@ export const PRICE_COLORS = [
   { atLeast: 0, color: GREENS[0], label: "Under $600,000" },
   { atLeast: 600_000, color: GREENS[1], label: "$600,000 to $799,999" },
   { atLeast: 800_000, color: GREENS[2], label: "$800,000 to $999,999" },
-  { atLeast: 1_000_000, color: GREENS[3], label: "$1 to $1.24 million" },
+  { atLeast: 1_000_000, color: GREENS[3], label: "$1 million to $1,249,999" },
   { atLeast: 1_250_000, color: GREENS[4], label: "$1.25 million or more" },
 ];
 
