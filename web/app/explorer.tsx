@@ -191,6 +191,12 @@ export default function Explorer() {
     setText("");
   }
 
+  /** The button pressed is about to go, so keep the keyboard nearby. */
+  function addChoice(found: Place) {
+    addFound(found);
+    input.current?.focus();
+  }
+
   function remove(gone: Place) {
     setCompared((list) => list.filter((p) => nameOf(p) !== nameOf(gone)));
     setAdded(null);
@@ -344,7 +350,7 @@ export default function Explorer() {
                 type="button"
                 onClick={() => {
                   if (comparing) {
-                    addFound(area);
+                    addChoice(area);
                     return;
                   }
                   returnToMap();
@@ -365,7 +371,7 @@ export default function Explorer() {
               <button
                 type="button"
                 aria-pressed={match === place}
-                onClick={() => (comparing ? addFound(match) : choose(match))}
+                onClick={() => (comparing ? addChoice(match) : choose(match))}
               >
                 {match.address}
               </button>

@@ -2374,6 +2374,12 @@ test("compares an address with a neighborhood, and says how they differ", async 
   await expect(streets.nth(0)).toContainText("A1 PINE ST1,240 requests");
   await expect(streets.nth(0)).toContainText("Typical");
   await expect(streets.nth(1)).toContainText("BBallard100 requests");
+  // The legend's marks for the rest of the city are only on the address, and
+  // nothing on the neighborhood's scale looks like them.
+  const line = (index: number) => streets.nth(index).locator(".strip .line");
+  await expect(line(0).locator(".band, .middle")).toHaveCount(2);
+  await expect(line(1).locator("span")).toHaveCount(1);
+  await expect(line(1).locator("[data-colored]")).toHaveCount(0);
   for (const text of [
     "Places differ in size, so compare the changes, not the counts.",
     "An address can share records with a neighborhood it is in or near.",
@@ -2401,7 +2407,24 @@ test("asks which neighborhood to compare when an area has several", async ({ pag
     .getByRole("button", { name: "Broadway" })
     .click();
   await expect(page.getByRole("list", { name: "Matching neighborhoods" })).toHaveCount(0);
+  await expect(page.getByLabel("Add a Seattle address")).toBeFocused();
   await expect(row(page, "Transit").getByRole("listitem")).toHaveText([/^ABallard/, /^BBroadway/]);
+});
+
+test("keeps a hidden total apart from its usual count", async ({ page }) => {
+  const [streets, fire] = HOOD_COUNTS.layers;
+  const hidden = { ...HIDDEN, past: [27, 27], past_average: 27, per_square_mile: null, by_kind: {} };
+  const neighborhoods = { ...fire.neighborhoods, Broadway: hidden };
+  await open(page, {
+    hoodCounts: (route) =>
+      route.fulfill({
+        json: { ...HOOD_COUNTS, layers: [streets, { ...fire, neighborhoods }] },
+      }),
+  });
+  await compareAreas(page, "Ballard", "Broadway");
+  await expect(
+    row(page, "Fire and medical activity").getByRole("listitem").nth(1),
+  ).toHaveText("BBroadwayHidden Usually about 27");
 });
 
 test("never shows the old period for a neighborhood, and says when figures fail", async ({

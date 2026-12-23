@@ -14,7 +14,7 @@ import {
 } from "./api";
 import { formatPeriod, SourceNote } from "./card-parts";
 import type { CityData } from "./city";
-import { changeColor, changeShade } from "./city-figures";
+import { changeShade } from "./city-figures";
 import {
   againstUsual,
   CALLS_CAVEAT,
@@ -314,25 +314,24 @@ function areaCell(
   const layer = counts.data.layers.find((one) => one.key === key);
   const figures = layer?.neighborhoods[name];
   if (!layer || !figures) return { dates: null, body: <p>Not loaded yet.</p> };
-  const { count, change, per_square_mile: rate } = figures;
+  const { count, change, past_average, per_square_mile: rate } = figures;
   return {
     dates: formatPeriod(layer.period),
     body: (
       <>
         <p>
           <strong className="big">{count === null ? "Hidden" : number(count)}</strong>{" "}
-          {count !== null && LAYERS[key].noun}
-          {againstUsual(figures)}
+          {count === null
+            ? past_average !== null && `Usually about ${number(past_average)}`
+            : `${LAYERS[key].noun}${againstUsual(figures)}`}
         </p>
         {rate !== null && <p>{number(rate)} per square mile</p>}
         {change === null ? (
           <Unjudged figures={figures} />
         ) : (
-          <Strip
-            change={{ citywide: null, verdict: null }}
-            at={change}
-            color={changeColor(change)}
-          />
+          // No map color, because its strip marks the usual count with the line
+          // that means the middle Seattle address here.
+          <Strip change={{ citywide: null, verdict: null }} at={change} />
         )}
       </>
     ),
