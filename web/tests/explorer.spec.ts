@@ -916,6 +916,7 @@ test("shows the fire card alone, without a map, when the others fail", async ({
     permits: down,
     streetsRoute: down,
     transit: down,
+    parks: down,
     fire: {
       nearby: { ...FIRE.nearby, calls: 1 },
       citywide_without_location: 0,
@@ -1604,6 +1605,7 @@ test("offers the fire and medical map when the other layers fail", async ({ page
     permits: down,
     streetsRoute: down,
     transit: down,
+    parks: down,
     fire: { map: CALL_MAP },
   });
   await search(page);
