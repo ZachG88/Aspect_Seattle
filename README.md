@@ -5,9 +5,9 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 9:00 PM Pacific, in [PR 39](https://github.com/ZachG88/Aspect_Seattle/pull/39)
+**Last updated:** December 22, 2026, 9:05 PM Pacific, in [PR 39](https://github.com/ZachG88/Aspect_Seattle/pull/39)
 
-**Now:** all four layers work from start to finish: building permits, street conditions, fire and medical activity, and transit. All four are on `main` ([PR 31](https://github.com/ZachG88/Aspect_Seattle/pull/31)). Run the site locally and search a Seattle address. It shows permits, street requests and transit stops on a map, and a card for each layer. Fire and medical calls appear only as area totals: exact on their card, and as ranges for quarter-mile squares on the map. The first three cards compare with past years and the whole city, and chart each past year and the last 60 months. The transit card compares with the middle Seattle address and charts trips by hour, because schedules have no past data. On `dev`, a "What changed" view above the map also shows how each of the first three layers changed over 30, 60 and 90 days and a year, and whether that is unusual for Seattle. You can also compare up to four addresses side by side ([PR 37](https://github.com/ZachG88/Aspect_Seattle/pull/37)). Counts for each of the city's 94 neighborhoods are also stored, ready for the new main map, but nothing shows them yet. It is not online yet.
+**Now:** all four layers work from start to finish: street conditions, fire and medical activity, transit, and building permits. All four are on `main` ([PR 31](https://github.com/ZachG88/Aspect_Seattle/pull/31)). Run the site locally and search a Seattle address. It shows street requests, transit stops and permits on a map, and a card for each layer. Fire and medical calls appear only as area totals: exact on their card, and as ranges for quarter-mile squares on the map. The street, fire and medical, and permit cards compare with past years and the whole city, and chart each past year and the last 60 months. The transit card compares with the middle Seattle address and charts trips by hour, because schedules have no past data. On `dev`, a "What changed" view above the map also shows how each of those three layers changed over 30, 60 and 90 days and a year, and whether that is unusual for Seattle. The `dev` site also has the "Shoreline" look Zach picked, with building permits after the living conditions ([PR 38](https://github.com/ZachG88/Aspect_Seattle/pull/38)). You can also compare up to four addresses side by side ([PR 37](https://github.com/ZachG88/Aspect_Seattle/pull/37)). Counts for each of the city's 94 neighborhoods are also stored, ready for the new main map, but nothing shows them yet. It is not online yet.
 
 This section describes the `dev` branch and changes when a pull request merges. For anything newer, see the [open pull requests](https://github.com/ZachG88/Aspect_Seattle/pulls) and [recent merges](https://github.com/ZachG88/Aspect_Seattle/pulls?q=is%3Apr+is%3Amerged+sort%3Aupdated-desc).
 
@@ -39,6 +39,7 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 - Try the "What changed" view, using the steps in [PR 33](https://github.com/ZachG88/Aspect_Seattle/pull/33).
 - Try comparing addresses, using the steps in [PR 37](https://github.com/ZachG88/Aspect_Seattle/pull/37).
 - Try the transit card and map, using the steps in [PR 29](https://github.com/ZachG88/Aspect_Seattle/pull/29).
+- Look over the new colors, font and card order, using the steps in [PR 38](https://github.com/ZachG88/Aspect_Seattle/pull/38).
 - Before launch, send Sound Transit a question about its data terms. A draft is in the transit thread.
 
 ### Up next
@@ -89,7 +90,7 @@ Both use the same API, so the site never shows a number that a researcher cannot
 A resident enters an address and gets:
 
 - A map of activity within a chosen distance (default: half a mile)
-- Four cards: change, street conditions, fire and medical activity, transit
+- Four cards: street conditions, fire and medical activity, transit, change
 - A "what changed" view covering the last 30, 60 and 90 days and year, with charts of past years
 - A short plain-English summary built only from the computed numbers
 
@@ -154,7 +155,6 @@ Planned for December 23, 2026. The aim is a site people can explore and compare 
 
 - **Start from a map of Seattle:** the main page is a citywide map that people can explore without entering an address.
 - **Compare addresses:** done for up to four addresses in [PR 37](https://github.com/ZachG88/Aspect_Seattle/pull/37). Comparing neighborhoods comes with the map.
-- **Put living conditions first:** reorder the cards so building permits sit lower on the page.
 - **Housing:** median prices and homes available.
 - **Parks and attractions:** public parks and things to visit nearby.
 

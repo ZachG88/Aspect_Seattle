@@ -217,6 +217,18 @@ const layer = (key: string, name: string, more: object = {}) => ({
 const CHANGES = {
   radius_miles: 0.5,
   layers: [
+    layer("service_requests", "Customer Service Requests", {
+      count: 1240,
+      past_average: 1200.5,
+      change: 0.0329,
+      biggest_difference: { name: "storm_drains", count: 72, past_average: 9.5 },
+    }),
+    layer("fire_calls", "Fire Calls", {
+      count: 700,
+      past_average: 698,
+      change: 0.0029,
+      biggest_difference: { name: "other", count: 30, past_average: 28 },
+    }),
     {
       ...layer("building_permits", "Building Permits"),
       periods: [
@@ -233,18 +245,6 @@ const CHANGES = {
         change(365, { verdict: "unusual_rise" }),
       ],
     },
-    layer("service_requests", "Customer Service Requests", {
-      count: 1240,
-      past_average: 1200.5,
-      change: 0.0329,
-      biggest_difference: { name: "storm_drains", count: 72, past_average: 9.5 },
-    }),
-    layer("fire_calls", "Fire Calls", {
-      count: 700,
-      past_average: 698,
-      change: 0.0029,
-      biggest_difference: { name: "other", count: 30, past_average: 28 },
-    }),
   ],
   not_loaded: [] as string[],
 };
@@ -774,13 +774,45 @@ test("keeps the other cards when fire and medical calls fail", async ({ page }) 
   await expect(mapOf(page)).toBeVisible();
 });
 
+test("puts living conditions before building permits", async ({ page }) => {
+  await open(page, { fire: { map: CALL_MAP } });
+  await search(page);
+  await expect(card(page)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+    "Compare addresses",
+    /^What changed near/,
+    "Street conditions",
+    "Fire and medical activity",
+    "Transit",
+    "Change",
+  ]);
+  await expect(page.locator("label", { has: page.getByRole("checkbox") })).toHaveText([
+    "Street requests",
+    "Fire and medical calls",
+    "Transit stops",
+    "Building permits",
+  ]);
+});
+
+test("loads its font from our own site", async ({ page }) => {
+  const fonts: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "font") fonts.push(new URL(request.url()).hostname);
+  });
+  await open(page);
+  await expect
+    .poll(() => page.evaluate(() => [...document.fonts].some((f) => f.status === "loaded")))
+    .toBe(true);
+  expect(new Set(fonts)).toEqual(new Set(["localhost"]));
+});
+
 test("shows no figures or map when every layer fails", async ({ page }) => {
   const down = (route: Route) =>
     route.fulfill({ status: 503, json: { detail: "Database unavailable" } });
   await open(page, { permits: down, streetsRoute: down, fireRoute: down, transit: down });
   await search(page);
   await expect(page.getByRole("status")).toHaveText(
-    "Building permits: Database unavailable Street conditions: Database unavailable Fire and medical activity: Database unavailable Transit: Database unavailable",
+    "Street conditions: Database unavailable Fire and medical activity: Database unavailable Transit: Database unavailable Building permits: Database unavailable",
   );
   await expect(card(page)).toHaveCount(0);
   await expect(mapOf(page)).toHaveCount(0);
@@ -1431,22 +1463,22 @@ test("says what changed in each layer, and whether it is unusual", async ({ page
     "Biggest difference: other, 1 (usually about 5.4).",
     "Sep 23, 2026 to Dec 21, 2026",
   ])
-    await expect(layers.nth(0)).toContainText(text);
+    await expect(layers.nth(2)).toContainText(text);
   for (const text of [
     "Typical",
     "1,240 requests, usually about 1,200.5 (3% more)",
     "Within the range for 8 in 10 Seattle addresses.",
     "Biggest difference: clogged storm drains, 72 (usually about 9.5).",
   ])
-    await expect(layers.nth(1)).toContainText(text);
-  await expect(layers.nth(2)).toContainText("(about the same)");
-  await expect(layers.nth(2)).toContainText("Biggest difference: everything else, 30");
+    await expect(layers.nth(0)).toContainText(text);
+  await expect(layers.nth(1)).toContainText("(about the same)");
+  await expect(layers.nth(1)).toContainText("Biggest difference: everything else, 30");
   await expect(whatChanged(page).getByRole("row")).toHaveText([
-    "PeriodBuilding permitsStreet requestsFire and medical calls",
-    "30 days Too few to judge3% more Typicalabout the same Typical",
-    "60 days100% more No citywide comparison3% more Typicalabout the same Typical",
-    "90 days53% fewer Unusual drop3% more Typicalabout the same Typical",
-    "1 year100% more Unusual rise3% more Typicalabout the same Typical",
+    "PeriodStreet requestsFire and medical callsBuilding permits",
+    "30 days3% more Typicalabout the same Typical Too few to judge",
+    "60 days3% more Typicalabout the same Typical100% more No citywide comparison",
+    "90 days3% more Typicalabout the same Typical53% fewer Unusual drop",
+    "1 year3% more Typicalabout the same Typical100% more Unusual rise",
   ]);
   for (const text of [
     "Transit is not here, because schedules have no past to compare with.",
@@ -1456,21 +1488,21 @@ test("says what changed in each layer, and whether it is unusual", async ({ page
   ])
     await expect(whatChanged(page)).toContainText(text);
   await expect(whatChanged(page).getByRole("link")).toHaveText([
-    "Building Permits",
     "Customer Service Requests",
     "Fire Calls",
+    "Building Permits",
   ]);
   expect(asked).toEqual(["?latitude=47.6&longitude=-122.33"]);
 
   // The answer covers every period, so choosing one asks for nothing new.
   await page.getByLabel("30 days").check();
-  await expect(layers.nth(0)).toContainText("1 permits, usually about 4.5");
-  await expect(layers.nth(0)).toContainText("Usually fewer than 10 permits");
-  await expect(layers.nth(0)).not.toContainText("%");
+  await expect(layers.nth(2)).toContainText("1 permits, usually about 4.5");
+  await expect(layers.nth(2)).toContainText("Usually fewer than 10 permits");
+  await expect(layers.nth(2)).not.toContainText("%");
   await page.getByLabel("60 days").check();
-  await expect(layers.nth(0)).toContainText("We have no citywide range for this period");
+  await expect(layers.nth(2)).toContainText("We have no citywide range for this period");
   await page.getByLabel("1 year").check();
-  await expect(layers.nth(0)).toContainText("and the highest in 3 years.");
+  await expect(layers.nth(2)).toContainText("and the highest in 3 years.");
   expect(asked).toHaveLength(1);
 });
 
@@ -1504,7 +1536,7 @@ test("keeps the cards when what changed fails, and names layers not loaded", asy
         : route.fulfill({
             json: {
               ...CHANGES,
-              layers: CHANGES.layers.slice(0, 1),
+              layers: CHANGES.layers.slice(-1),
               not_loaded: ["service_requests", "fire_calls"],
             },
           }),
@@ -1530,7 +1562,7 @@ test("draws the change and the city's range to scale, also in high contrast mode
   await open(page);
   await search(page);
   // From none at the start, through the usual count halfway, to double at the end.
-  const line = whatChanged(page).locator(".strip .line").first();
+  const line = whatChanged(page).locator(".strip .line").last();
   const place = async (selector: string) => {
     const whole = (await line.boundingBox())!;
     const part = (await line.locator(selector).boundingBox())!;
@@ -1646,9 +1678,9 @@ test("compares addresses side by side, using only the API's figures", async ({ p
   await expect(comparison(page)).toContainText("no address gets an overall score");
   // One note for each source, though both places use all four.
   await expect(comparison(page).locator("footer").getByRole("link")).toHaveText([
-    "Building Permits",
     "Customer Service Requests",
     "Fire Calls",
+    "Building Permits",
     "Transit agency schedules",
   ]);
   await expect(comparison(page)).toContainText("Transit data provided by Agency B.");
