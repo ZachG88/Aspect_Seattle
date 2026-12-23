@@ -5,9 +5,9 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 5:15 PM Pacific, in [PR 11](https://github.com/ZachG88/Aspect_Seattle/pull/11)
+**Last updated:** December 22, 2026, 5:20 PM Pacific, in [PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12)
 
-**Now:** building permits, the first of four layers. The data downloads into the database, and the API serves it and finds addresses. The site shows no data yet.
+**Now:** building permits, the first of four layers, work from start to finish. Run the site locally, search a Seattle address, and it shows nearby permits on a map with a card comparing them to past years and the whole city. It is not online yet.
 
 This section describes the `dev` branch and changes when a pull request merges. For anything newer, see the [open pull requests](https://github.com/ZachG88/Aspect_Seattle/pulls) and [recent merges](https://github.com/ZachG88/Aspect_Seattle/pulls?q=is%3Apr+is%3Amerged+sort%3Aupdated-desc).
 
@@ -16,9 +16,9 @@ This section describes the `dev` branch and changes when a pull request merges. 
 | Step | Status |
 |---|---|
 | 1. Repo setup, schema and tests | ✅ Done ([PR 1](https://github.com/ZachG88/Aspect_Seattle/pull/1)) |
-| 2. Building permits, start to finish | 🔨 In progress |
+| 2. Building permits, start to finish | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12) added the card and map) |
 | 3. Remaining three layers | Not started |
-| 4. "What changed" view and citywide comparisons | Not started, except permit comparisons in the API |
+| 4. "What changed" view and citywide comparisons | Not started, except permit comparisons on the card |
 | 5. Plain-English summary | Not started |
 | 6. Public launch and feedback | Not started |
 
@@ -26,7 +26,7 @@ This section describes the `dev` branch and changes when a pull request merges. 
 
 | Layer | Source checked | Ingestion | API | Card and map |
 |---|---|---|---|---|
-| Building permits | ✅ Done | ✅ Done ([PR 4](https://github.com/ZachG88/Aspect_Seattle/pull/4)) | ✅ Done ([PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6), more tests in [PR 11](https://github.com/ZachG88/Aspect_Seattle/pull/11)) | 🔨 Built, no pull request yet |
+| Building permits | ✅ Done | ✅ Done ([PR 4](https://github.com/ZachG88/Aspect_Seattle/pull/4)) | ✅ Done ([PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6), more tests in [PR 11](https://github.com/ZachG88/Aspect_Seattle/pull/11)) | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12)) |
 | Street conditions | ✅ Done | Not started | Not started | Not started |
 | Fire and medical activity | ✅ Done | Not started | Not started | Not started |
 | Transit | Partly: agency feeds not opened yet | Not started | Not started | Not started |
@@ -35,11 +35,11 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 
 ### Needs Zach
 
-Nothing right now.
+- Try building permits, using the list in the `dev` to `main` pull request once it opens.
 
 ### Up next
 
-1. Open the permit card and map.
+1. Open the `dev` to `main` pull request for building permits.
 2. Start the remaining three layers.
 
 ### Known gaps
