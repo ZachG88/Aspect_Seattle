@@ -3487,6 +3487,24 @@ test("keeps the main map's other layers when places to visit fail", async ({ pag
   );
 });
 
+test("shows the map's other layers while places to visit are still loading", async ({ page }) => {
+  let answer = () => {};
+  const wait = new Promise<void>((done) => (answer = done));
+  await open(page, {
+    hoodAttractions: async (route) => {
+      await wait;
+      await route.fulfill({ json: HOOD_ATTRACTIONS });
+    },
+  });
+  await expect(panel(page)).toContainText("180 street requests citywide");
+  await panel(page).locator(".areas").getByRole("button", { name: "Ballard" }).click();
+  await expect(topicCard(page, "Places to visit")).toContainText("Loading…");
+  await tab(page, "Places").click();
+  await expect(panel(page).getByRole("status")).toHaveText("Loading…");
+  answer();
+  await expect(topicCard(page, "Places to visit")).toContainText("Ship Museum");
+});
+
 test("says on the main map which lists of places are missing", async ({ page }) => {
   await open(page, {
     hoodAttractions: (route) =>
