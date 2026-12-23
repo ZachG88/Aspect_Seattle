@@ -17,20 +17,25 @@ export type Permit = {
 
 type Counts = {
   issued: number;
-  past: { first_day: string; last_day: string; issued: number }[];
+  past: (Period & { issued: number })[];
   past_average: number | null;
 };
 
+export type Source = {
+  name: string;
+  publisher: string;
+  url: string;
+  last_updated: string;
+  source_updated_at: string | null;
+  last_attempt_failed: boolean;
+};
+
+/** Both days are included. */
+export type Period = { first_day: string; last_day: string };
+
 export type BuildingPermits = {
-  source: {
-    name: string;
-    publisher: string;
-    url: string;
-    last_updated: string;
-    source_updated_at: string | null;
-    last_attempt_failed: boolean;
-  };
-  period: { first_day: string; last_day: string };
+  source: Source;
+  period: Period;
   nearby: Counts & { by_kind: Record<Kind, number> };
   citywide: Counts;
   citywide_without_location: number;
@@ -54,19 +59,34 @@ export function findAddress(address: string, signal: AbortSignal) {
   });
 }
 
-export function getBuildingPermits(
+export type Loaded<T> = { data: T } | { error: string };
+
+export type Reports = {
+  permits: Loaded<BuildingPermits>;
+};
+
+/** Every layer near a place. One that fails does not stop the others. */
+export async function getReports(
   place: Address,
   radiusMiles: number,
   days: number,
   signal: AbortSignal,
-) {
+): Promise<Reports> {
   const query = new URLSearchParams({
     latitude: String(place.latitude),
     longitude: String(place.longitude),
     radius_miles: String(radiusMiles),
     days: String(days),
   });
-  return fetchJson<BuildingPermits>(`/v1/building-permits?${query}`, { signal });
+  const load = <T>(path: string): Promise<Loaded<T>> =>
+    fetchJson<T>(`${path}?${query}`, { signal }).then(
+      (data) => ({ data }),
+      (reason: Error) => ({ error: reason.message }),
+    );
+  const [permits] = await Promise.all([
+    load<BuildingPermits>("/v1/building-permits"),
+  ]);
+  return { permits };
 }
 
 /** Fetch JSON, or throw an error whose message can be shown to the reader. */
