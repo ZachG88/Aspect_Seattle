@@ -1,7 +1,7 @@
 /**
  * Shapes returned by the API. See api/address.py, api/building_permits.py,
  * api/street_conditions.py, api/fire_calls.py, api/changes.py, api/parks.py,
- * api/neighborhoods.py and api/home_sales.py.
+ * api/attractions.py, api/neighborhoods.py and api/home_sales.py.
  */
 
 export type Address = { address: string; latitude: number; longitude: number };
@@ -247,6 +247,49 @@ export type FireCalls = {
   map: { period: Period; squares: CallSquare[] } | null;
 };
 
+export type AttractionKind =
+  | "museums_and_sights"
+  | "viewpoints"
+  | "libraries"
+  | "farmers_markets";
+
+export type Attraction = {
+  kind: AttractionKind;
+  name: string;
+  address: string | null;
+  website: string | null;
+  /** Days or months, when it is open only on some. */
+  open: string | null;
+  miles: number;
+  latitude: number;
+  longitude: number;
+};
+
+export type Attractions = {
+  radius_miles: number;
+  nearby: number;
+  /** The middle sampled address. Null until the city's addresses are loaded. */
+  citywide: { nearby: number; addresses: number } | null;
+  kinds: {
+    key: AttractionKind;
+    source: Source;
+    nearby: number;
+    /** The closest one, however far away. */
+    nearest: { name: string; open: string | null; miles: number };
+    citywide_nearest_miles: number | null;
+  }[];
+  not_loaded: AttractionKind[];
+  /** Closest first. */
+  places: Attraction[];
+};
+
+export const ATTRACTIONS: Record<AttractionKind, { one: string; many: string }> = {
+  museums_and_sights: { one: "Museum or sight", many: "Museums and sights" },
+  viewpoints: { one: "Viewpoint", many: "Viewpoints" },
+  libraries: { one: "Library", many: "Libraries" },
+  farmers_markets: { one: "Farmers market", many: "Farmers markets" },
+};
+
 export type Home = "house" | "townhouse" | "condo";
 
 export const HOMES: Record<Home, string> = {
@@ -395,6 +438,7 @@ export type Reports = {
   fire: Loaded<FireCalls>;
   transit: Loaded<Transit>;
   parks: Loaded<Parks>;
+  attractions: Loaded<Attractions>;
   homes: Loaded<HomeSales>;
 };
 
@@ -416,18 +460,19 @@ export async function getReports(
       (data) => ({ data }),
       (reason: Error) => ({ error: reason.message }),
     );
-  const [permits, streets, fire, transit, parks, homes] = await Promise.all([
+  const [permits, streets, fire, transit, parks, attractions, homes] = await Promise.all([
     load<BuildingPermits>("/v1/building-permits"),
     load<StreetConditions>("/v1/street-conditions"),
     load<FireCalls>("/v1/fire-calls"),
     // It ignores the period and radius: schedules have dates of their own.
     load<Transit>("/v1/transit"),
-    // So does this: the lists of parks have no past.
+    // So do these: the lists of parks and places have no past.
     load<Parks>("/v1/parks"),
+    load<Attractions>("/v1/attractions"),
     // And this: a median needs a full year of sales.
     load<HomeSales>("/v1/home-sales"),
   ]);
-  return { permits, streets, fire, transit, parks, homes };
+  return { permits, streets, fire, transit, parks, attractions, homes };
 }
 
 /** What changed near a place, over every period at once. */
@@ -529,6 +574,13 @@ export const formatTime = (moment: string) =>
   new Date(moment).toLocaleString("en-US", {
     dateStyle: "medium",
     timeStyle: "short",
+    timeZone: "America/Los_Angeles",
+  });
+
+/** The day in Seattle when something happened. */
+export const formatDate = (moment: string) =>
+  new Date(moment).toLocaleDateString("en-US", {
+    dateStyle: "medium",
     timeZone: "America/Los_Angeles",
   });
 
