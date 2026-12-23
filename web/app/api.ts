@@ -2,7 +2,8 @@
  * Shapes returned by the API. See api/address.py, api/building_permits.py,
  * api/street_conditions.py, api/fire_calls.py, api/fire_stations.py,
  * api/transit.py, api/changes.py, api/parks.py, api/attractions.py,
- * api/neighborhoods.py, api/home_sales.py and api/rents.py.
+ * api/neighborhoods.py, api/home_sales.py, api/rents.py and
+ * api/homes_for_sale.py.
  */
 
 export type Address = { address: string; latitude: number; longitude: number };
@@ -355,6 +356,15 @@ export type ApartmentRents = {
   citywide: { year: number; figures: RentFigures & { tracts: number } }[];
 };
 
+export type MonthCount = { year: number; month: number; homes: number | null };
+
+/** The latest month, then the same month in past years, in both lists. */
+export type HomesForSale = {
+  source: Source;
+  zip: { zip: string; months: MonthCount[] } | null;
+  citywide: MonthCount[];
+};
+
 /** A null median means too few homes sold to give one. */
 export type Sales = { sales: number; median_price: number | null };
 
@@ -498,6 +508,7 @@ export type Reports = {
   attractions: Loaded<Attractions>;
   homes: Loaded<HomeSales>;
   rents: Loaded<ApartmentRents>;
+  forSale: Loaded<HomesForSale>;
 };
 
 /** Every layer near a place. One that fails does not stop the others. */
@@ -518,7 +529,7 @@ export async function getReports(
       (data) => ({ data }),
       (reason: Error) => ({ error: reason.message }),
     );
-  const [permits, streets, fire, transit, parks, attractions, homes, rents] = await Promise.all([
+  const [permits, streets, fire, transit, parks, attractions, homes, rents, forSale] = await Promise.all([
     load<BuildingPermits>("/v1/building-permits"),
     load<StreetConditions>("/v1/street-conditions"),
     load<FireCalls>("/v1/fire-calls"),
@@ -531,8 +542,10 @@ export async function getReports(
     load<HomeSales>("/v1/home-sales"),
     // And this: the city gives rents by year.
     load<ApartmentRents>("/v1/rents"),
+    // And this: the counts are by month.
+    load<HomesForSale>("/v1/homes-for-sale"),
   ]);
-  return { permits, streets, fire, transit, parks, attractions, homes, rents };
+  return { permits, streets, fire, transit, parks, attractions, homes, rents, forSale };
 }
 
 /** What changed near a place, over every period at once. */

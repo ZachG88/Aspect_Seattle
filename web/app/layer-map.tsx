@@ -242,15 +242,16 @@ export default function LayerMap(props: Props) {
     if (!container.current) return;
     setFailed(false);
     const ring = circle({ latitude, longitude, radiusMiles });
+    const bounds = ring.reduce(
+      (all, point) => all.extend(point),
+      new maplibregl.LngLatBounds(),
+    );
     let map: maplibregl.Map;
     try {
       map = new maplibregl.Map({
         container: container.current,
         style: STYLE_URL,
-        bounds: ring.reduce(
-          (bounds, point) => bounds.extend(point),
-          new maplibregl.LngLatBounds(),
-        ),
+        bounds,
         fitBoundsOptions: { padding: 16 },
         cooperativeGestures: true,
       });
@@ -260,6 +261,19 @@ export default function LayerMap(props: Props) {
       return;
     }
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+    // The map changes size as the page fills in. Keep the whole circle in view
+    // unless the visitor has moved the map. A resize alone keeps the center and
+    // zoom, so any difference is theirs.
+    const view = () => {
+      const { lng, lat } = map.getCenter();
+      return [lng, lat, map.getZoom()];
+    };
+    let fitted = view();
+    map.on("resize", () => {
+      if (view().some((value, i) => Math.abs(value - fitted[i]) > 1e-6)) return;
+      map.fitBounds(bounds, { padding: 16, animate: false });
+      fitted = view();
+    });
     new maplibregl.Marker({ color: INK })
       .setLngLat([longitude, latitude])
       .addTo(map);

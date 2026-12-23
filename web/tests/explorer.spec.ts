@@ -586,6 +586,23 @@ const HOOD_HOMES = {
   },
 };
 
+const FOR_SALE = {
+  source: { ...REPORT.source, name: "For-Sale Inventory", source_updated_at: null },
+  zip: {
+    zip: "98101",
+    months: [
+      { year: 2026, month: 11, homes: 60 },
+      { year: 2025, month: 11, homes: 80 },
+      { year: 2024, month: 11, homes: null },
+    ],
+  },
+  citywide: [
+    { year: 2026, month: 11, homes: 1500 },
+    { year: 2025, month: 11, homes: 1000 },
+    { year: 2024, month: 11, homes: 900 },
+  ],
+};
+
 const RENTS = {
   source: { ...REPORT.source, name: "Apartment Rents" },
   tract: {
@@ -623,6 +640,7 @@ type Options = {
   attractions?: (route: Route) => Promise<void>;
   homes?: (route: Route) => Promise<void>;
   rents?: (route: Route) => Promise<void>;
+  forSale?: (route: Route) => Promise<void>;
   hoodHomes?: (route: Route) => Promise<void>;
   outlines?: (route: Route) => Promise<void>;
   hoodCounts?: (route: Route) => Promise<void>;
@@ -690,6 +708,10 @@ async function open(page: Page, options: Options = {}) {
   await page.route(
     "**/v1/home-sales?*",
     options.homes ?? ((route) => route.fulfill({ json: HOMES })),
+  );
+  await page.route(
+    "**/v1/homes-for-sale?*",
+    options.forSale ?? ((route) => route.fulfill({ json: FOR_SALE })),
   );
   await page.route(
     "**/v1/rents?*",
@@ -1186,6 +1208,7 @@ test("shows the fire card alone, without a map, when the others fail", async ({
     attractions: down,
     homes: down,
     rents: down,
+    forSale: down,
     fire: {
       nearby: { ...FIRE.nearby, calls: 1 },
       citywide_without_location: 0,
@@ -1233,6 +1256,7 @@ test("puts living conditions before building permits", async ({ page }) => {
     "Parks",
     "Places to visit",
     "Home prices",
+    "Homes for sale",
     "Apartment rents",
     "Building permits",
   ]);
@@ -1272,10 +1296,11 @@ test("shows no figures or map when every layer fails", async ({ page }) => {
     attractions: down,
     homes: down,
     rents: down,
+    forSale: down,
   });
   await search(page);
   await expect(message(page)).toHaveText(
-    "Street requests: Database unavailable Fire and medical activity: Database unavailable Transit: Database unavailable Parks: Database unavailable Places to visit: Database unavailable Home prices: Database unavailable Apartment rents: Database unavailable Building permits: Database unavailable",
+    "Street requests: Database unavailable Fire and medical activity: Database unavailable Transit: Database unavailable Parks: Database unavailable Places to visit: Database unavailable Home prices: Database unavailable Homes for sale: Database unavailable Apartment rents: Database unavailable Building permits: Database unavailable",
   );
   await expect(card(page)).toHaveCount(0);
   await expect(mapOf(page)).toHaveCount(0);
@@ -2322,6 +2347,42 @@ test("maps fire and medical calls as ranges, in place of the street squares", as
   await expect(popup).toHaveCount(0);
 });
 
+test("keeps the visitor's own view of the map when the page changes size", async ({
+  page,
+}) => {
+  await open(page);
+  await search(page);
+  // How far the address's pin is from the middle of the map.
+  const offset = async () => {
+    const map = (await mapOf(page).boundingBox())!;
+    const pin = (await mapOf(page).locator(".maplibregl-marker").boundingBox())!;
+    return Math.round(pin.x + pin.width / 2) - Math.round(map.x + map.width / 2);
+  };
+  await mapOf(page).scrollIntoViewIfNeeded();
+  await expect.poll(async () => Math.abs(await offset())).toBeLessThanOrEqual(1);
+
+  // Zooming in to the right of the pin pushes it to the left.
+  const box = (await mapOf(page).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2 + 100, box.y + box.height / 2);
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -300);
+  await page.keyboard.up("Control");
+  await expect.poll(offset).toBeLessThan(-20);
+  let moved = 0;
+  await expect(async () => {
+    const before = await offset();
+    await page.waitForTimeout(300);
+    moved = await offset();
+    expect(moved).toBe(before);
+  }).toPass();
+
+  await page.setViewportSize({ width: 1000, height: 720 });
+  await expect.poll(async () => (await mapOf(page).boundingBox())!.width).not.toBe(box.width);
+  // Long enough for the map to redraw at its new size.
+  await page.waitForTimeout(500);
+  expect(Math.abs((await offset()) - moved)).toBeLessThanOrEqual(1);
+});
+
 test("offers the fire and medical map when the other layers fail", async ({ page }) => {
   const down = (route: Route) =>
     route.fulfill({ status: 503, json: { detail: "Database unavailable" } });
@@ -2333,6 +2394,7 @@ test("offers the fire and medical map when the other layers fail", async ({ page
     attractions: down,
     homes: down,
     rents: down,
+    forSale: down,
     fire: { map: CALL_MAP },
   });
   await search(page);
@@ -3651,6 +3713,7 @@ test("keeps the map beside an address's figures, and jumps between them", async 
     "Parks",
     "Places to visit",
     "Home prices",
+    "Homes for sale",
     "Apartment rents",
     "Permits",
   ]);
@@ -3711,6 +3774,7 @@ test("uses the whole page when an address has no figures", async ({ page }) => {
     attractions: fail,
     homes: fail,
     rents: fail,
+    forSale: fail,
     changes: fail,
   });
   await search(page);
@@ -4319,5 +4383,43 @@ test("says when the city gives no rent around an address", async ({ page }) => {
     await expect(rentCard(page).getByRole("row").nth(1)).toHaveText(
       "Typical monthly rentNo data$2,000",
     );
+  }
+});
+
+const forSaleCard = (page: Page) =>
+  page.getByRole("region", { name: "Homes for sale", exact: true });
+
+test("shows homes for sale in the zip code, against the same month before", async ({ page }) => {
+  await open(page);
+  await search(page);
+  const forSale = forSaleCard(page);
+  await expect(forSale.locator(".headline")).toHaveText(
+    "60 homes listed for sale in zip code 98101 in November 2026",
+  );
+  const here = forSale.getByRole("group", { name: "Zip code 98101, homes for sale by year" });
+  await expect(here.getByRole("listitem")).toHaveText(["202660", "202580", "2024No data"]);
+  // The most in this chart is 80, so 60 fills 75% of its track.
+  const width = async (part: string) =>
+    (await here.getByRole("listitem").first().locator(part).boundingBox())!.width;
+  expect((await width(".bar")) / (await width(".track"))).toBeCloseTo(0.75, 2);
+  await expect(here.locator(".bar")).toHaveCount(2);
+  await expect(
+    forSale.getByRole("group", { name: "Citywide, homes for sale by year" }).getByRole("listitem"),
+  ).toHaveText(["20261,500", "20251,000", "2024900"]);
+  await expect(forSale.getByRole("link", { name: "For-Sale Inventory" })).toBeVisible();
+  await expect(forSale).toContainText("Data provided by Zillow");
+});
+
+test("says when a zip code has no count of homes for sale", async ({ page }) => {
+  const months = FOR_SALE.zip.months.map((one) => ({ ...one, homes: null }));
+  for (const zip of [null, { zip: "98195", months }]) {
+    await open(page, {
+      forSale: (route) => route.fulfill({ json: { ...FOR_SALE, zip } }),
+    });
+    await search(page);
+    await expect(forSaleCard(page).locator(".headline")).toHaveText(
+      "Zillow gives no count for the zip code of this address in November 2026",
+    );
+    await expect(forSaleCard(page).getByRole("group")).toHaveCount(1);
   }
 });

@@ -13,6 +13,7 @@ This records what each version 1 source contains and allows. "Last 12 months" me
 | [Real Time Fire 911 Calls](#real-time-fire-911-calls) | 7, confirmed | Street address or intersection, and point | Every 5 minutes | Allowed (public domain) | Same |
 | [Home sales](#home-sales) | 24, confirmed | Joined by parcel number | Weekly, it seems | **Needs King County's permission** | Asked, no answer yet |
 | [Apartment rents and vacancy](#apartment-rents-and-vacancy) (2 lists) | Used ones confirmed 2026-12-23 | Census tract | Yearly, it seems | Allowed (public domain) | Not required; the city names CoStar Group as its source |
+| [Homes for sale](#homes-for-sale) (2 files) | Confirmed 2026-12-23 | Zip code and city | Monthly | **Unconfirmed:** Zillow's full terms are unread | Credit Zillow |
 | [Neighborhood outlines](#neighborhoods) | 3 used, confirmed | Outlines | Rarely | Allowed (public domain) | Not required; the city calls them unofficial |
 | [Fire stations](#fire-stations) | 2 used, confirmed | Points | Rarely; last edited in November 2023 | **Gap:** no license stated | None stated |
 | [Parks](#parks) (5 lists) | Used ones confirmed 2026-12-23 | Outlines and points | Edited December 2026; the city says weekly for some | **Gap:** no license stated | None stated; credit Seattle Parks and Recreation |
@@ -308,6 +309,24 @@ Checked 2026-12-23. This is a phase 2 layer. It gives the rent and vacancy of ap
 - **New buildings raise vacancy** while they fill up, and change the mix of rents, so a jump in one tract may be one building. In 2025 the highest vacancy is 33%, in a tract with 416 apartments. *Inference.*
 - **Neighborhoods have no figure yet.** Tract lines and neighborhood lines differ, and medians cannot be combined.
 
+## Homes for sale
+
+Checked 2026-12-23. This is a phase 2 layer. It gives the number of homes listed for sale in an address's zip code and in Seattle, by month.
+
+**Not to be published yet.** Zillow says its data is ["free for public use"](https://zillowgroup.com/developers/api/public-data/real-estate-metrics) under its [terms of use](https://www.zillow.com/z/corp/terms/), with "proper and clear attribution". We could not open the full terms, so whether they allow a site that may later carry sponsors is unknown. On 2026-12-23 Zach chose to build with the counts in the meantime, on a site only Zach runs. Confirm the terms before launch.
+
+- **Source:** Zillow's For-Sale Inventory, raw monthly counts for houses and condos, in one file for [cities](https://files.zillowstatic.com/research/public_csvs/invt_fs/City_invt_fs_uc_sfrcondo_month.csv) and one for [zip codes](https://files.zillowstatic.com/research/public_csvs/invt_fs/Zip_invt_fs_uc_sfrcondo_month.csv).
+- **What it counts:** "the count of unique listings that were active at any time in a given month" ([Zillow](https://www.zillow.com/research/data/)). So it is higher than the number for sale on any one day.
+- **Coverage:** every month from January 2018 to November 2026. Zillow says it updates the counts monthly.
+- **Comparison:** the same month in each of the past five years, because sales are seasonal, and the whole city.
+
+**Limits**
+
+- **The files could disappear.** Zillow's download page offers this measure for metro areas only. The city and zip code files are at matching addresses that the page does not list.
+- **Zip codes are not distances.** We use the zip code of the nearest Seattle address. Some reach into the next city, and their count covers all of it. So zip codes do not add up to the city.
+- **Two zip codes have no count:** 98134 (SoDo) and 98195 (the University of Washington), with about 2,100 addresses, or 1%. The card says that Zillow gives none.
+- **Zillow's own listings.** Homes sold without being listed there are not counted.
+
 ## What counts as unusual
 
 Zach approved this rule on 2026-12-22 (Pacific). It covers permits, street requests, and fire and medical calls, for the last 30, 60, 90 and 365 days. Transit has no past data. The code is in `api/changes.py` and `ingest/change_ranges.py`.
@@ -462,7 +481,7 @@ Checked 2026-12-23. Search runs on our own server, so a typed address is never s
 
 **Map background:** [OpenFreeMap](https://openfreemap.org/tos/), free with no key. It comes "as-is" and may stop without notice. A visitor's browser contacts it directly, so OpenFreeMap can see their IP address and which part of the map they view, but not the address they typed. If it fails, the site still shows the card and the list. The map credits OpenFreeMap, OpenMapTiles and OpenStreetMap.
 
-**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits`, `/v1/street-conditions`, `/v1/fire-calls`, `/v1/transit`, `/v1/changes`, `/v1/parks`, `/v1/attractions`, `/v1/home-sales` and `/v1/rents` take coordinates in their URLs. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
+**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits`, `/v1/street-conditions`, `/v1/fire-calls`, `/v1/transit`, `/v1/changes`, `/v1/parks`, `/v1/attractions`, `/v1/home-sales`, `/v1/rents` and `/v1/homes-for-sale` take coordinates in their URLs. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
 
 ## How this was checked
 
