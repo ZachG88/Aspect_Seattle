@@ -1077,7 +1077,7 @@ main:has(.city) > .matches {
   }
 
   .city.opened {
-    grid-template-rows: minmax(0, 1fr) 48%;
+    grid-template-rows: minmax(0, 1fr) 40%;
   }
 
   .city.expanded {
@@ -1103,18 +1103,18 @@ main:has(.city) > .matches {
     top: 4rem;
   }
 
-  /* The legend has the bottom of the map to itself. */
-  .city-map .maplibregl-ctrl-bottom-right {
-    top: 4rem;
-    right: 3.5rem;
-    bottom: auto;
+  /* One line below the legend. */
+  .city-map .maplibregl-ctrl-attrib {
+    margin: 0;
+    padding: 0 0.4rem;
+    border-radius: 0;
     font-size: 0.6rem;
     white-space: nowrap;
   }
 
   .legend-box {
     left: 0.5rem;
-    bottom: 0.5rem;
+    bottom: 1.6rem;
     max-width: calc(100% - 1rem);
     padding: 0.4rem 0.6rem;
   }
@@ -1146,6 +1146,17 @@ main:has(.city) > .matches {
 }
 
 @media (forced-colors: active) {
+  :is(.tabs, .topics) button[aria-pressed="true"] {
+    color: HighlightText;
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .panel .topics button[aria-pressed="true"] {
+    color: HighlightText;
+    background: Highlight;
+  }
+
   .legend-box li span,
   .areas .swatch,
   .dots circle {

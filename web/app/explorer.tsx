@@ -44,6 +44,7 @@ export default function Explorer() {
   const [exploring, setExploring] = useState(true);
   const [days, setDays] = useState(90);
   const city = useCityData(days);
+  const [mapFocus, setMapFocus] = useState(0);
   const [reports, setReports] = useState<Reports | null>(null);
   const [changes, setChanges] = useState<Loaded<Changes> | null>(null);
   const [shown, setShown] = useState<Shown>({
@@ -133,6 +134,12 @@ export default function Explorer() {
     setAreas([]);
     setError(null);
     setText("");
+  }
+
+  /** From a button that is about to go, so the keyboard moves to the panel. */
+  function returnToMap() {
+    showMap();
+    setMapFocus((count) => count + 1);
   }
 
   function submit(event: FormEvent) {
@@ -320,7 +327,7 @@ export default function Explorer() {
               <button
                 type="button"
                 onClick={() => {
-                  showMap();
+                  returnToMap();
                   openNeighborhood(name);
                 }}
               >
@@ -348,7 +355,7 @@ export default function Explorer() {
       )}
 
       {onMap ? (
-        <City data={city} days={days}>
+        <City data={city} days={days} focus={mapFocus}>
           {compareCard}
         </City>
       ) : comparing ? (
@@ -375,7 +382,7 @@ export default function Explorer() {
         </section>
       ) : (
         <>
-          <button type="button" className="plain" onClick={showMap}>
+          <button type="button" className="plain" onClick={returnToMap}>
             Back to the map of Seattle
           </button>
           {compareCard}

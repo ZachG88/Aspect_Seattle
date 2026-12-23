@@ -44,7 +44,7 @@ export function blockColors(days: number) {
   });
 }
 
-/** Where there is no color to give: too few to judge, hidden, or not loaded. */
+/** No color where a figure is too small to judge, hidden, or not loaded. */
 export type Shade = { color: string | null; text: string };
 
 export const changeColor = (change: number) =>
@@ -53,7 +53,9 @@ export const changeColor = (change: number) =>
 export function changeShade(figures: AreaFigures | undefined): Shade {
   if (!figures) return { color: null, text: "Not loaded" };
   const { count, change, past, past_average } = figures;
-  if (count === null) return { color: null, text: "Too few to show" };
+  // The API also hides larger totals that would give a small one away, so do
+  // not say that a hidden one is small.
+  if (count === null) return { color: null, text: "Hidden" };
   if (change !== null)
     return {
       color: changeColor(change),
@@ -65,7 +67,7 @@ export function changeShade(figures: AreaFigures | undefined): Shade {
   if (past.length === 0) return { color: null, text: "No past years to compare" };
   return {
     color: null,
-    text: past_average === null ? "Past years too few to show" : "Too few to judge",
+    text: past_average === null ? "Past years hidden" : "Too few to judge",
   };
 }
 
@@ -83,6 +85,14 @@ export const slug = (name: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
+
+/** Each larger area with its neighborhoods, in the order given. */
+export function byDistrict(all: Neighborhood[]) {
+  const districts = new Map<string, Neighborhood[]>();
+  for (const one of all)
+    districts.set(one.district, [...(districts.get(one.district) ?? []), one]);
+  return [...districts];
+}
 
 /** By name, by another name for it, or by the larger area it is part of. */
 export function findNeighborhoods(all: Neighborhood[], text: string) {

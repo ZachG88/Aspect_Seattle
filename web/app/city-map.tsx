@@ -4,7 +4,7 @@ import type * as GeoJSON from "geojson";
 import * as maplibregl from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import type { Neighborhood, Square, View } from "./api";
-import type { Shade } from "./city-figures";
+import { byDistrict, type Shade } from "./city-figures";
 import {
   INK,
   LOAD_TIMEOUT_MS,
@@ -63,8 +63,7 @@ function boundsOf(neighborhoods: Neighborhood[]) {
 
 /** One name for each larger area, in the middle of its neighborhoods. */
 function districtLabels(neighborhoods: Neighborhood[]) {
-  const districts = Map.groupBy(neighborhoods, (n) => n.district);
-  return [...districts].map(([name, members]) => {
+  return byDistrict(neighborhoods).map(([name, members]) => {
     const size = members.reduce((sum, n) => sum + n.square_miles, 0);
     const middle = (side: "latitude" | "longitude") =>
       members.reduce((sum, n) => sum + n.label[side] * n.square_miles, 0) / size;
@@ -79,7 +78,7 @@ function districtLabels(neighborhoods: Neighborhood[]) {
 function room(map: maplibregl.Map) {
   const { clientWidth: width, clientHeight: height } = map.getContainer();
   return width < 600 || height < 400
-    ? { top: 92, bottom: 116, left: 16, right: 16 }
+    ? { top: 68, bottom: 128, left: 16, right: 16 }
     : { top: 72, bottom: 32, left: width > 800 ? 200 : 32, right: 32 };
 }
 
@@ -106,6 +105,8 @@ export default function CityMap(props: Props) {
         container: container.current,
         style: STYLE_URL,
         minZoom: 8,
+        // Always open: folding it away would hide the credits.
+        attributionControl: { compact: false },
         dragRotate: false,
         pitchWithRotate: false,
         touchPitch: false,

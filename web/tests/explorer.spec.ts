@@ -1,4 +1,4 @@
-import { expect, type Page, type Route, test } from "@playwright/test";
+import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
 
 /** Made-up API replies. Every number on the page must come from these. */
 const PINE = {
@@ -2043,6 +2043,9 @@ test("starts from the whole city, with no address needed", async ({ page }) => {
   await expect(panel(page).locator(".areas").getByRole("button").nth(1)).toHaveText(
     "Broadway 1,638 trips a weekday",
   );
+  await expect(panel(page)).toContainText(
+    "Counted on Dec 28, 2026, a typical weekday in schedules for",
+  );
   await tab(page, "Permits").click();
   await expect(panel(page)).toContainText("Building permits: not loaded yet");
   expect(asked).toEqual([]);
@@ -2093,7 +2096,11 @@ test("says a small fire and medical total is hidden, and never calls it zero", a
   await open(page, { path: "/#madison-park" });
   await tab(page, "Fire and medical").click();
   const fire = topicCard(page, "Fire and medical activity");
-  await expect(fire).toContainText("Too few to show");
+  // It may be hidden only to protect another total, so the page cannot say why.
+  await expect(fire.getByRole("heading", { level: 3 })).toHaveText(
+    "Fire and medical activity Hidden",
+  );
+  await expect(fire).not.toContainText("Too few");
   await expect(fire.getByRole("group").getByRole("listitem")).toHaveText([
     "2026Hidden",
     "2025Hidden",
@@ -2103,7 +2110,7 @@ test("says a small fire and medical total is hidden, and never calls it zero", a
   await expect(fire).not.toContainText("per square mile");
   await expect(fire).not.toContainText("Usually");
   await panel(page).getByRole("button", { name: "All of Seattle" }).click();
-  await expect(panel(page)).toContainText("1 has too few to judge or show.");
+  await expect(panel(page)).toContainText("1 has too few to judge, or is hidden.");
 });
 
 test("asks for the chosen period, and keeps the old dates until it arrives", async ({
@@ -2150,6 +2157,10 @@ test("finds a neighborhood by any of its names without an address lookup", async
   await choices.getByRole("button", { name: "Broadway" }).click();
   await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Broadway");
   await expect(choices).toHaveCount(0);
+  // Choosing the one already open changes nothing else, but still moves there.
+  await search(page, "Capitol Hill");
+  await choices.getByRole("button", { name: "Broadway" }).click();
+  await expect(panel(page).getByRole("heading", { level: 2 })).toBeFocused();
   expect(lookups).toEqual([]);
 });
 
@@ -2165,6 +2176,7 @@ test("moves between the map and an address, which never enters the URL", async (
   await page.getByRole("button", { name: "Add to comparison" }).click();
   await page.getByRole("button", { name: "Back to the map of Seattle" }).click();
   await expect(cityMap(page)).toBeVisible();
+  await expect(panel(page).getByRole("heading", { name: "Broadway" })).toBeFocused();
   await expect(panel(page).getByRole("list", { name: "Addresses to compare" })).toHaveText(
     /1 PINE ST/,
   );
@@ -2250,6 +2262,28 @@ test("still finds addresses when the neighborhoods are not loaded", async ({ pag
   );
   await search(page);
   await expect(streetCard(page)).toBeVisible();
+});
+
+test("keeps a neighborhood's other layers when one is not loaded", async ({ page }) => {
+  await open(page, { path: "/#ballard" });
+  await tab(page, "Permits").click();
+  await expect(panel(page)).toContainText("Building permits: not loaded yet.");
+  await expect(topicCard(page, "Street conditions")).toContainText("100");
+  await expect(topicCard(page, "Building permits")).toContainText("Not loaded");
+});
+
+test("shows which tab and topic are picked in high contrast mode", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await open(page, { path: "/#ballard" });
+  const graffiti = panel(page).getByRole("button", { name: /^Graffiti/ });
+  await graffiti.click();
+  const color = (button: Locator) =>
+    button.evaluate((element) => getComputedStyle(element).backgroundColor);
+  expect(await color(tab(page, "Streets"))).not.toBe(await color(tab(page, "Transit")));
+  await page.mouse.move(0, 0);
+  expect(await color(graffiti)).not.toBe(
+    await color(panel(page).getByRole("button", { name: /^Dumping/ })),
+  );
 });
 
 test("lists the neighborhoods when the map cannot be drawn", async ({ page }) => {

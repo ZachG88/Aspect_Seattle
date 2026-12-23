@@ -30,6 +30,7 @@ import {
 import { formatPeriod, SourceNote } from "./card-parts";
 import {
   blockColors,
+  byDistrict,
   CHANGE_COLORS,
   changeColor,
   changeShade,
@@ -127,10 +128,13 @@ export const openNeighborhood = (name: string | null) => {
 export default function City({
   data,
   days,
+  focus,
   children,
 }: {
   data: CityData;
   days: number;
+  /** Goes up each time the keyboard should move to the panel's title. */
+  focus: number;
   /** Shown at the top of the panel. */
   children?: ReactNode;
 }) {
@@ -202,6 +206,10 @@ export default function City({
     panel.current?.scrollTo(0, 0);
     title.current?.focus({ preventScroll: true });
   }, [neighborhoods, name]);
+
+  useEffect(() => {
+    if (focus) title.current?.focus({ preventScroll: true });
+  }, [focus]);
 
   function choose(next: Measure) {
     if (next === measure) return;
@@ -287,11 +295,12 @@ export default function City({
             ? selected.name
             : `${kind && measure !== "transit" ? NAMES[measure][kind] : MEASURES[measure].title} across Seattle`}
         </h2>
-        {problem ? (
+        {problem && (
           <p className="warning" role="status">
-            {problem}. You can still search for an address.
+            {problem.replace(/\.$/, "")}. You can still search for an address.
           </p>
-        ) : !neighborhoods || !counts || !transit ? (
+        )}
+        {problem && !(selected && counts && transit) ? null : !neighborhoods || !counts || !transit ? (
           <p role="status">Loading…</p>
         ) : selected ? (
           <>
@@ -388,7 +397,7 @@ function Legend({
       {!blockDays && measure !== "transit" && (
         <p>
           <span className="swatch striped" aria-hidden="true" />
-          Striped: too few to judge{measure === "fire_calls" && " or show"}.
+          Striped: too few to judge{measure === "fire_calls" && ", or hidden"}.
         </p>
       )}
       {children && <p>{children}</p>}
@@ -430,18 +439,22 @@ function Overview({
   const above = changes.filter(({ change }) => change >= 0.1).length;
   const below = changes.filter(({ change }) => change < -0.1).length;
   const left = neighborhoods.length - changes.length;
-  const districts = [...Map.groupBy(neighborhoods, (n) => n.district)].sort(
-    ([a], [b]) => a.localeCompare(b),
-  );
+  const districts = byDistrict(neighborhoods).sort(([a], [b]) => a.localeCompare(b));
   return (
     <>
       {measure === "transit" ? (
         transit && (
-          <p>
-            The middle Seattle address has{" "}
-            <strong>{number(transit.citywide.weekday)}</strong> trips within half a
-            mile each weekday.
-          </p>
+          <>
+            <p>
+              The middle Seattle address has{" "}
+              <strong>{number(transit.citywide.weekday)}</strong> trips within half a
+              mile each weekday.
+            </p>
+            <p className="meta">
+              Counted on {formatDay(transit.typical_days.weekday)}, a typical weekday
+              in schedules for {formatPeriod(transit.schedule)}.
+            </p>
+          </>
         )
       ) : (
         <>
@@ -471,7 +484,7 @@ function Overview({
                 {above === 1 ? "is" : "are"} at least 10% above the usual and {below}{" "}
                 {below === 1 ? "is" : "are"} more than 10% below.
                 {left > 0 &&
-                  ` ${left} ${left === 1 ? "has" : "have"} too few to judge${measure === "fire_calls" ? " or show" : ""}.`}
+                  ` ${left} ${left === 1 ? "has" : "have"} too few to judge${measure === "fire_calls" ? `, or ${left === 1 ? "is" : "are"} hidden` : ""}.`}
               </p>
               <Dots changes={changes} onHot={onHot} />
             </>
