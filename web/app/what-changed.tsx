@@ -6,7 +6,7 @@ import {
   type LayerKey,
   TOPICS,
 } from "./api";
-import { about, against, baseline, formatPeriod, SourceNote } from "./card-parts";
+import { about, against, baseline, formatPeriod, SourceNote, yearRule } from "./card-parts";
 
 export const LAYERS: Record<LayerKey, { title: string; noun: string }> = {
   building_permits: { title: "Building permits", noun: "permits" },
@@ -62,6 +62,9 @@ export default function WhatChanged({
       <p className="meta">
         Within 0.5 miles, compared with the average for the same dates in the
         years named beside each count.
+        {yearRule(
+          data.layers.map(({ periods }) => periods.find((one) => one.days === days)!.period),
+        )}
       </p>
       <StripLegend />
 

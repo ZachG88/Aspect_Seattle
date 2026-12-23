@@ -24,11 +24,18 @@ export function baseline(period: Period, years: number) {
   return years === 1 ? `${last} figure` : `${last - years + 1}–${last} average`;
 }
 
+const crossesNewYear = ({ first_day, last_day }: Period) =>
+  first_day.slice(0, 4) !== last_day.slice(0, 4);
+
 /** Says which dates the averages cover. A span over New Year needs the rule. */
-export const sameDates = ({ first_day, last_day }: Period) =>
-  first_day.slice(0, 4) === last_day.slice(0, 4)
-    ? "the same dates each year"
-    : "the same dates each year, named by the year they end in";
+export const sameDates = (period: Period) =>
+  crossesNewYear(period)
+    ? "the same dates each year, named by the year they end in"
+    : "the same dates each year";
+
+/** The same rule, where the years are named further down. */
+export const yearRule = (periods: Period[]) =>
+  periods.some(crossesNewYear) ? " Years are named by the year they end in." : "";
 
 /** Follows a count, such as ", 19% fewer than the 2022–2025 average of about 956". */
 export function against(

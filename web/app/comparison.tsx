@@ -16,7 +16,7 @@ import {
   type Source,
   type Transit,
 } from "./api";
-import { about, against, baseline, formatPeriod, SourceNote } from "./card-parts";
+import { about, against, baseline, formatPeriod, SourceNote, yearRule } from "./card-parts";
 import type { CityData } from "./city";
 import { changeShade, dollars, parkShare } from "./city-figures";
 import { HOMES_LEFT_OUT, HOMES_NOTE } from "./homes";
@@ -178,6 +178,14 @@ export default function Comparison({
       <p className="meta">
         Changes are against the average for the same dates in the years named
         with each count.
+        {yearRule([
+          ...changes.flatMap(({ layers }) =>
+            layers.flatMap(({ periods }) =>
+              periods.flatMap((one) => (one.days === days ? [one.period] : [])),
+            ),
+          ),
+          ...areaCounts.map(({ period }) => period),
+        ])}
         {areas > 0 &&
           " Places differ in size, so compare the changes, not the counts."}
       </p>

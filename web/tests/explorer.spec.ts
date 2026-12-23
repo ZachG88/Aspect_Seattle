@@ -2927,6 +2927,23 @@ test("says so when no neighborhood is up", async ({ page }) => {
   );
 });
 
+test("says so when only neighborhoods with a small average are up", async ({ page }) => {
+  const [streets, ...others] = HOOD_COUNTS.layers;
+  const rest = { per_square_mile: 1, by_kind: {} };
+  const neighborhoods = {
+    Ballard: { ...area(21, [12, 12], 12, 0.75), ...rest },
+    Broadway: { ...area(50, [60, 60], 60, -0.1667), ...rest },
+    "Madison Park": { ...area(50, [60, 60], 60, -0.1667), ...rest },
+  };
+  await open(page, {
+    hoodCounts: (route) =>
+      route.fulfill({ json: { layers: [{ ...streets, neighborhoods }, ...others] } }),
+  });
+  await expect(panel(page).locator(".lead")).toHaveText(
+    "The only increases are in neighborhoods that average under 20.",
+  );
+});
+
 test("names years by the year they end in when a period crosses New Year", async ({ page }) => {
   const year = (last: number) => ({ first_day: `${last - 1}-12-22`, last_day: `${last}-12-21` });
   await open(page, {
@@ -2943,6 +2960,34 @@ test("names years by the year they end in when a period crosses New Year", async
   });
   await expect(panel(page)).toContainText("the 2024–2025 average of about 150");
   await expect(panel(page)).toContainText("named by the year they end in");
+});
+
+test("says how years are named near an address and in the comparison", async ({ page }) => {
+  await open(page, {
+    address: findPlace,
+    changes: (route) =>
+      route.fulfill({
+        json: {
+          layers: CHANGES.layers.map((layer) => ({
+            ...layer,
+            periods: layer.periods.map((one) =>
+              one.days === 365
+                ? { ...one, period: { first_day: "2025-12-22", last_day: "2026-12-21" } }
+                : one,
+            ),
+          })),
+        },
+      }),
+  });
+  await compare(page, 2);
+  const rule = "Years are named by the year they end in.";
+  await expect(comparison(page)).not.toContainText(rule);
+  await page.getByLabel("1 year").check();
+  await expect(comparison(page)).toContainText(rule);
+  await page.goBack();
+  await expect(whatChanged(page)).toContainText(rule);
+  await page.getByLabel("90 days").check();
+  await expect(whatChanged(page)).not.toContainText(rule);
 });
 
 test("names the neighborhood under the pointer, and its part of the city", async ({ page }) => {

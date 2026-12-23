@@ -90,7 +90,7 @@ ID `5ngg-rpne` · [dataset](https://data.seattle.gov/d/5ngg-rpne) · [metadata](
 - "Abandoned Vehicle" requests nearly stopped from April 2020 until the renamed type began on 2021-10-14.
 - Duplicate statuses are added later, so recent requests have fewer of them. Leaving duplicates out would make recent periods look busier than past ones.
 
-**What we store:** requests made since 2021-11-01 by the public, not staff, for the street conditions topics below. For each: its number, type, date and point. We do not download `location`, because of the personal details above. Zach approved the topics and counting rules on 2026-12-22 (Pacific).
+**What we store:** requests made since 2021-11-01 by the public, not staff, for the street request topics below. For each: its number, type, date and point. We do not download `location`, because of the personal details above. Zach approved the topics and counting rules on 2026-12-22 (Pacific).
 
 | Topic | Request types |
 |---|---|
@@ -149,7 +149,7 @@ Small totals are shown exactly, so someone who compares many overlapping searche
 - A square shows a range (20 to 49, 50 to 99, 100 to 199, 200 to 499, or 500 or more), never its exact count and never how many calls were medical.
 - A square is blank if it has fewer than 20 calls, 10 places or 50 addresses, if one place has over a third of all its calls or of its medical calls, or if the calls within 100 meters of one point are over half. A place is every call within 40 meters of a point, because one building can have several points. Blank squares do not say why. **Limit:** the address list is public, and comparing the card's totals can show that a square has 20 or more calls. Then the reason left is that its calls are concentrated, but not in which building.
 
-These limits come from the calls of December 2025 to November 2026. In over 90% of block-sized squares, most calls came from one spot, so squares like the street conditions ones would point to single buildings. At a quarter mile, 373 of the 1,213 squares with calls pass, holding 45% of the calls with a location. **Limit:** the ranges cannot be subtracted from the card's exact totals, but those totals still have the weakness described above.
+These limits come from the calls of December 2025 to November 2026. In over 90% of block-sized squares, most calls came from one spot, so squares like the street request ones would point to single buildings. At a quarter mile, 373 of the 1,213 squares with calls pass, holding 45% of the calls with a location. **Limit:** the ranges cannot be subtracted from the card's exact totals, but those totals still have the weakness described above.
 
 ## Puget Sound Consolidated GTFS Schedule
 

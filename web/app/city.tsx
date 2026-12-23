@@ -568,7 +568,11 @@ function Lead({
     : { top: highest(neighborhoods, figure), skipped: false };
   if (!top.length)
     return layer && isDated(measure) ? (
-      <p className="lead">No neighborhood with enough to judge is above its average.</p>
+      <p className="lead">
+        {skipped
+          ? `The only increases are in neighborhoods that average under ${LEAD_FROM}.`
+          : "No neighborhood with enough to judge is above its average."}
+      </p>
     ) : null;
   return (
     <div className="lead" onPointerLeave={() => onHot(null)}>
