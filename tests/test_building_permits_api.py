@@ -10,7 +10,7 @@ from datetime import UTC, date, datetime
 import pytest
 from fastapi.testclient import TestClient
 
-from api.building_permits import PACIFIC, _period
+from api.comparison import PACIFIC, period_before
 from api.main import app
 from ingest.refresh import Record, refresh
 
@@ -242,5 +242,5 @@ def test_out_of_range_values_are_rejected(params):
 
 
 def test_leap_day_moves_to_28_february():
-    period = _period(date(2028, 2, 29), days=1, years_ago=1)
+    period = period_before(date(2028, 2, 29), days=1, years_ago=1)
     assert (period.first_day, period.last_day) == (date(2027, 2, 27),) * 2

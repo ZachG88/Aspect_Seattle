@@ -1,0 +1,133 @@
+"""Count a dataset's records near a point, across the city and in past years."""
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import date, datetime, timedelta
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import psycopg
+from fastapi import HTTPException
+from psycopg.rows import dict_row
+from pydantic import BaseModel
+
+from db import connect
+
+PACIFIC = ZoneInfo("America/Los_Angeles")
+METERS_PER_MILE = 1609.344
+PAST_YEARS = 5
+
+NEARBY_SQL = """
+    ST_DWithin(
+        location,
+        ST_SetSRID(ST_MakePoint(%(longitude)s, %(latitude)s), 4326)::geography,
+        %(meters)s
+    )
+"""
+
+
+class Period(BaseModel):
+    """Whole days in Seattle, including both the first and the last."""
+
+    first_day: date
+    last_day: date
+
+
+class Source(BaseModel):
+    name: str
+    publisher: str
+    url: str
+    last_updated: datetime
+    source_updated_at: datetime | None
+    last_attempt_failed: bool
+
+
+@contextmanager
+def snapshot() -> Iterator[psycopg.Cursor]:
+    """Read in one transaction, so a refresh cannot land between two queries."""
+    try:
+        with connect() as conn, conn.transaction():
+            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+            yield conn.cursor(row_factory=dict_row)
+    except psycopg.Error as error:
+        raise HTTPException(503, "Database unavailable") from error
+
+
+def load_source(
+    cur: psycopg.Cursor, key: str, not_loaded: str, days: int
+) -> tuple[Source, Period, list[Period]]:
+    """The dataset's source, its last `days` days and the same dates in past years.
+
+    Past periods the source does not fully cover are left out.
+    """
+    row = cur.execute("SELECT * FROM dataset_status WHERE key = %s", [key]).fetchone()
+    if row is None or row["last_updated"] is None:
+        raise HTTPException(503, not_loaded)
+
+    covered_from = row["covers_from"].astimezone(PACIFIC).date()
+    end = row["covers_to"].astimezone(PACIFIC).date()
+    current, *past = [
+        period
+        for years in range(PAST_YEARS + 1)
+        if (period := period_before(end, days, years)).first_day >= covered_from
+    ]
+    source = Source(
+        name=row["name"],
+        publisher=row["publisher"],
+        url=row["source_url"],
+        last_updated=row["last_updated"],
+        source_updated_at=row["source_updated_at"],
+        last_attempt_failed=row["last_attempt_status"] == "failed",
+    )
+    return source, current, past
+
+
+def area(latitude: float, longitude: float, radius_miles: float) -> dict[str, float]:
+    """The parameters NEARBY_SQL needs."""
+    return {
+        "latitude": latitude,
+        "longitude": longitude,
+        "meters": radius_miles * METERS_PER_MILE,
+    }
+
+
+def period_before(end: date, days: int, years_ago: int) -> Period:
+    """The `days` days before `end`, moved back by whole years."""
+    try:
+        end = end.replace(year=end.year - years_ago)
+    except ValueError:  # 29 February in a year without one
+        end = end.replace(year=end.year - years_ago, day=28)
+    return Period(
+        first_day=end - timedelta(days=days), last_day=end - timedelta(days=1)
+    )
+
+
+def bounds(key: str, period: Period) -> dict[str, Any]:
+    """The query parameters for one dataset's records in one period."""
+
+    def midnight(day: date) -> datetime:
+        return datetime(day.year, day.month, day.day, tzinfo=PACIFIC)
+
+    return {
+        "key": key,
+        "start": midnight(period.first_day),
+        "end": midnight(period.last_day + timedelta(days=1)),
+    }
+
+
+def count(
+    cur: psycopg.Cursor, key: str, period: Period, where: str, params: dict[str, Any]
+) -> int:
+    return cur.execute(
+        f"""
+        SELECT count(*) AS n FROM source_record
+        WHERE dataset_key = %(key)s
+          AND occurred_at >= %(start)s AND occurred_at < %(end)s
+          AND {where}
+        """,
+        params | bounds(key, period),
+    ).fetchone()["n"]
+
+
+def average(counts: list[int]) -> float | None:
+    return round(sum(counts) / len(counts), 1) if counts else None
