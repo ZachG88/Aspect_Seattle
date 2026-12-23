@@ -68,16 +68,16 @@ Both use the same API, so the site never shows a number that a researcher cannot
 - **Say what the data misses.** More service requests may mean more engaged neighbors, not worse streets.
 - **No overall neighborhood score.** Users choose the layers they care about.
 - **No individual-level views.** Do not show names or build profiles of people or households.
-- **Fire and medical calls appear only as area totals.** The source lists exact addresses beside medical call types, so never show a single call, its address or its point on the map. Count them by whole neighborhood and whole week, round to the nearest 10, and show anything under 10 as "fewer than 10". The API follows the same rule. [Why](docs/data-sources.md#real-time-fire-911-calls).
+- **Fire and medical calls appear only as area totals.** The source lists exact addresses beside medical call types, so never show a single call, its address or its point on the map.
 - **Money never changes the data.** Any future sponsorship is labeled and kept separate from the findings.
 
 ## Version 1
 
 A resident enters an address and gets:
 
-- A map of activity within a chosen distance (default: half a mile), except fire and medical calls, which are counted for the whole neighborhood
+- A map of activity within a chosen distance (default: half a mile)
 - Four cards: change, street conditions, fire and medical activity, transit
-- A "what changed" view covering the last 30 days, 90 days and year (for fire and medical calls, the last 4, 13 and 52 full weeks)
+- A "what changed" view covering the last 30 days, 90 days and year
 - A short plain-English summary built only from the computed numbers
 
 **Not in version 1:** user accounts, email alerts, crime data, forecasts, home prices, advertising, other cities.
@@ -150,8 +150,7 @@ docker compose up -d --wait
 uv run --env-file .env python -m db.migrate
 uv run --env-file .env python -m ingest.building_permits   # about a minute
 uv run --env-file .env python -m ingest.addresses          # about two minutes
-uv run --env-file .env python -m ingest.neighborhoods      # a few seconds
-uv run --env-file .env python -m ingest.fire_calls         # about two minutes, after neighborhoods
+uv run --env-file .env python -m ingest.fire_calls         # about three minutes
 uv run --env-file .env pytest
 uv run --env-file .env uvicorn api.main:app --reload   # http://localhost:8000/v1/health
 cd web && npm ci && npm run dev                        # http://localhost:3000

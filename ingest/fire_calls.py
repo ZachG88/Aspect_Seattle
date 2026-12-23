@@ -1,20 +1,14 @@
 """Seattle Real Time Fire 911 Calls: python -m ingest.fire_calls
 
-The source lists exact addresses beside medical call types. We add calls up by
-neighborhood, week and broad group while reading, and store only those totals.
-Addresses and call numbers are never requested. Points, times and exact types
-are used for adding up and then dropped.
-
-Load the neighborhoods first: python -m ingest.neighborhoods
+The source lists exact addresses beside medical call types. The site shows only
+totals, so we store just what counting needs: each call's number, time, point
+and broad group. The address and the exact type are not stored.
 """
 
-from collections import Counter
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time
 from typing import Any
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
-
-import psycopg
 
 from db import connect
 from ingest.refresh import Record, refresh
@@ -24,21 +18,17 @@ KEY = "fire_calls"
 METADATA_URL = "https://data.seattle.gov/api/views/kzjm-xkqj.json"
 ROWS_URL = "https://data.seattle.gov/resource/kzjm-xkqj.json"
 PAGE_SIZE = 50_000
-COLUMNS = "datetime,type,latitude,longitude"
+COLUMNS = "incident_number,datetime,type,latitude,longitude"
 
 # The API gives dates without a time zone; docs/data-sources.md explains why we
 # read them as Pacific time.
 PACIFIC = ZoneInfo("America/Los_Angeles")
 
-# The last 52 weeks and the same weeks in the five years before. Older totals
-# are not needed, so they are not kept.
-WEEKS = 6 * 52
-
-# Totals for calls with no point, or a point outside every neighborhood.
-NO_NEIGHBORHOOD = ""
+# A year is compared with the five years before it, so older calls are not kept.
+YEARS = 6
 
 # The city publishes no list of call types, so these groups go by what each name
-# says. Every type seen since December 2020 is listed.
+# says. Every type seen since January 2020 is listed.
 MEDICAL = {
     "Aid Resp Infectious",
     "Aid Response",
@@ -128,9 +118,11 @@ OTHER = {
     "AFAH - Auto Alarm Hazmat",
     "ANTIB - Antibiotic Delivery",
     "Activated CO Detector",
+    "Aircraft Crash",
     "Aircraft Standby",
     "Automatic Hazmat Alarm",
     "EVENT - Special Event",
+    "Chempack Engine",
     "Electrical Problem",
     "Energy Advised",
     "Energy Response",
@@ -212,15 +204,13 @@ OTHER = {
     "Vessel Sinking On Water",
     "Water Job Major",
     "Water Job Minor",
+    "Water Rescue Recon Response",
     "Water Rescue Response",
     "Water Rescue Response Major",
     "Water Rescue Standby",
     "Wires Down",
 }
 TESTS = {"TEST - MIS TEST", "Testing Only"}
-
-# (week, neighborhood, group) -> calls
-Totals = Counter[tuple[date, str, str]]
 
 
 def group(call_type: str | None) -> str:
@@ -231,8 +221,20 @@ def group(call_type: str | None) -> str:
     return "other"
 
 
+def to_record(row: dict[str, Any]) -> Record:
+    """Convert one source row. The API leaves out columns that are empty."""
+    latitude, longitude = row.get("latitude"), row.get("longitude")
+    return Record(
+        source_id=row["incident_number"],
+        occurred_at=datetime.fromisoformat(row["datetime"]).replace(tzinfo=PACIFIC),
+        longitude=None if longitude is None else float(longitude),
+        latitude=None if latitude is None else float(latitude),
+        attributes={"group": group(row.get("type"))},
+    )
+
+
 def run(fetch: Fetch = fetch_json) -> int:
-    """Refresh the stored totals and return how many calls they count."""
+    """Refresh the stored calls and return how many there are."""
     with connect() as conn:
         conn.execute(
             """
@@ -249,17 +251,18 @@ def run(fetch: Fetch = fetch_json) -> int:
         )
 
     with refresh(KEY) as r:
-        _prepare_neighborhoods(r.conn)
+        before = r.count()
         updated = datetime.fromtimestamp(fetch(METADATA_URL)["rowsUpdatedAt"], UTC)
-        # Only whole weeks, Monday to Sunday, that ended before the last update.
-        end = _monday(updated.astimezone(PACIFIC).date())
-        start = end - timedelta(weeks=WEEKS)
+        # The source changes every few minutes, so read only days that are over.
+        end = updated.astimezone(PACIFIC).date()
+        start = date(end.year - YEARS, 1, 1)
         where = f"datetime >= '{start}' AND datetime < '{end}'"
         expected = _count(fetch, where)
 
-        totals: Totals = Counter()
-        unknown: set[str] = set()
         read = 0
+        tests = 0
+        days: set[str] = set()
+        unknown: set[str] = set()
         for offset in range(0, expected, PAGE_SIZE):
             page = fetch(
                 _url(
@@ -272,112 +275,35 @@ def run(fetch: Fetch = fetch_json) -> int:
                     }
                 )
             )
-            read += len(page)
             calls = [row for row in page if row.get("type") not in TESTS]
+            r.save(to_record(row) for row in calls)
+            read += len(page)
+            tests += len(page) - len(calls)
+            days |= {row["datetime"][:10] for row in calls}
             unknown |= {row.get("type") or "(blank)" for row in calls} - (
                 MEDICAL | FIRE | OTHER
             )
-            totals += _add_up(r.conn, calls)
             print(f"Read {read} of {expected} calls.", flush=True)
 
-        # Finished weeks rarely change, so a different count means that pages may
-        # have skipped or repeated calls.
-        if read != expected or _count(fetch, where) != expected:
+        # Pages read either side of a source change may skip or repeat rows.
+        if _count(fetch, where) != expected:
             raise ValueError("the source changed while it was being read")
-        counted = totals.total()
-        if counted < _stored_calls(r.conn) / 2:
-            raise ValueError(f"the source shrank to {counted} calls")
-        weeks_with_calls = {week for week, _, _ in totals}
-        if len(weeks_with_calls) != WEEKS:
-            raise ValueError(
-                f"{WEEKS - len(weeks_with_calls)} of {WEEKS} weeks have no calls"
-            )
+        r.delete_unseen()
+        stored = r.count()
+        if stored != expected - tests:
+            raise ValueError(f"expected {expected - tests} calls but read {stored}")
+        if stored < before / 2:
+            raise ValueError(f"the source shrank to {stored} calls")
+        missing = (end - start).days - len(days)
+        if missing:
+            raise ValueError(f"{missing} days have no calls")
         if unknown:
             print(f"New call types, counted as other: {', '.join(sorted(unknown))}")
 
-        r.save(_records(totals))
-        r.delete_unseen()
         r.source_updated_at = updated
-        r.covers_from, r.covers_to = _midnight(start), _midnight(end)
-    return counted
-
-
-def _prepare_neighborhoods(conn: psycopg.Connection) -> None:
-    conn.execute(
-        """
-        CREATE TEMP TABLE neighborhood ON COMMIT DROP AS
-        -- Small pieces are much faster to compare with.
-        SELECT source_id AS name,
-               ST_Subdivide(ST_GeomFromGeoJSON(attributes -> 'boundary'), 128) AS area
-        FROM source_record WHERE dataset_key = 'neighborhoods'
-        """
-    )
-    conn.execute("CREATE INDEX ON neighborhood USING gist (area)")
-    conn.execute("ANALYZE neighborhood")
-    if not conn.execute("SELECT EXISTS (SELECT FROM neighborhood)").fetchone()[0]:
-        raise ValueError("load the neighborhoods first: ingest.neighborhoods")
-
-
-def _add_up(conn: psycopg.Connection, calls: list[dict[str, Any]]) -> Totals:
-    """Count calls by week, neighborhood and group."""
-    rows = conn.execute(
-        """
-        SELECT week, coalesce(name, %s), call_group, count(*)
-        FROM unnest(%s::date[], %s::text[], %s::float8[], %s::float8[])
-            AS call (week, call_group, longitude, latitude)
-        LEFT JOIN LATERAL (
-            -- A point on a shared border counts once.
-            SELECT name FROM neighborhood
-            WHERE ST_Intersects(
-                area, ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)
-            )
-            ORDER BY name LIMIT 1
-        ) AS place ON true
-        GROUP BY 1, 2, 3
-        """,
-        [
-            NO_NEIGHBORHOOD,
-            [_monday(date.fromisoformat(call["datetime"][:10])) for call in calls],
-            [group(call.get("type")) for call in calls],
-            [call.get("longitude") for call in calls],
-            [call.get("latitude") for call in calls],
-        ],
-    )
-    return Counter({(week, name, kind): n for week, name, kind, n in rows})
-
-
-def _records(totals: Totals) -> list[Record]:
-    """One record per neighborhood and week that had calls."""
-    places = sorted({(week, name) for week, name, _ in totals})
-    return [
-        Record(
-            source_id=f"{week} {name}".strip(),
-            occurred_at=_midnight(week),
-            attributes={"neighborhood": name}
-            | {kind: totals[week, name, kind] for kind in ("medical", "fire", "other")},
-        )
-        for week, name in places
-    ]
-
-
-def _stored_calls(conn: psycopg.Connection) -> int:
-    return conn.execute(
-        """
-        SELECT coalesce(sum((attributes ->> 'medical')::int
-                            + (attributes ->> 'fire')::int
-                            + (attributes ->> 'other')::int), 0)
-        FROM source_record WHERE dataset_key = %s
-        """,
-        [KEY],
-    ).fetchone()[0]
-
-
-def _monday(day: date) -> date:
-    return day - timedelta(days=day.weekday())
-
-
-def _midnight(day: date) -> datetime:
-    return datetime.combine(day, time(), PACIFIC)
+        r.covers_from = datetime.combine(start, time(), PACIFIC)
+        r.covers_to = datetime.combine(end, time(), PACIFIC)
+    return stored
 
 
 def _count(fetch: Fetch, where: str) -> int:
@@ -390,4 +316,4 @@ def _url(params: dict[str, Any]) -> str:
 
 
 if __name__ == "__main__":
-    print(f"Counted {run()} calls. Only weekly neighborhood totals were saved.")
+    print(f"Saved {run()} fire and medical calls.")
