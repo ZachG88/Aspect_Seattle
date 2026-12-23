@@ -45,13 +45,13 @@ class Layer:
 
 
 LAYERS: dict[LayerKey, Layer] = {
-    "building_permits": Layer(
-        building_permits.KIND_SQL,
-        {k: k for k in ("new_building", "alteration", "demolition", "other")},
-    ),
     "service_requests": Layer("attributes ->> 'type'", dict(street_conditions.TOPICS)),
     "fire_calls": Layer(
         "attributes ->> 'group'", {k: k for k in ("medical", "fire", "other")}
+    ),
+    "building_permits": Layer(
+        building_permits.KIND_SQL,
+        {k: k for k in ("new_building", "alteration", "demolition", "other")},
     ),
 }
 

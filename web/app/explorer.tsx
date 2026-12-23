@@ -172,10 +172,10 @@ export default function Explorer() {
   else if (place && reports)
     status = [
       (permits || streets || fire || transit) && `Showing results near ${place.address}.`,
-      "error" in reports.permits && `Building permits: ${reports.permits.error}`,
       "error" in reports.streets && `Street conditions: ${reports.streets.error}`,
       "error" in reports.fire && `Fire and medical activity: ${reports.fire.error}`,
       "error" in reports.transit && `Transit: ${reports.transit.error}`,
+      "error" in reports.permits && `Building permits: ${reports.permits.error}`,
       changes && "error" in changes && `What changed: ${changes.error}`,
     ]
       .filter(Boolean)
@@ -319,10 +319,10 @@ export default function Explorer() {
               onShownChange={setShown}
             />
           )}
-          {permits && <ChangeCard data={permits} radiusMiles={RADIUS_MILES} />}
           {streets && <StreetCard data={streets} radiusMiles={RADIUS_MILES} />}
           {fire && <FireCard data={fire} radiusMiles={RADIUS_MILES} />}
           {transit && <TransitCard data={transit} />}
+          {permits && <ChangeCard data={permits} radiusMiles={RADIUS_MILES} />}
         </>
       )}
     </>

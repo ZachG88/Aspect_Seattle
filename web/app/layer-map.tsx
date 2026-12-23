@@ -42,16 +42,18 @@ type Props = {
 };
 
 const LAYERS = {
-  permits: "Building permits",
   squares: "Street requests",
   calls: "Fire and medical calls",
   stops: "Transit stops",
+  permits: "Building permits",
 };
 type Layer = keyof typeof LAYERS;
 
 export type Shown = Record<Layer, boolean>;
 
-const SQUARE_COLOR = "#00695c";
+// The map cannot read the page's color variables. This one is --ink.
+const INK = "#12303a";
+const SQUARE_COLOR = "#0f4635";
 const CALL_COLOR = "#9a3412";
 /** How dark each range is, by its lowest count. */
 const CALL_RANGES = [
@@ -185,7 +187,7 @@ export default function LayerMap(props: Props) {
       return;
     }
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
-    new maplibregl.Marker({ color: "#1f2933" })
+    new maplibregl.Marker({ color: INK })
       .setLngLat([longitude, latitude])
       .addTo(map);
 
@@ -281,7 +283,7 @@ export default function LayerMap(props: Props) {
         id: "area",
         type: "line",
         source: "area",
-        paint: { "line-color": "#1f2933", "line-dasharray": [3, 2] },
+        paint: { "line-color": INK, "line-dasharray": [3, 2] },
       });
       // Under the permits, and hollow, so that the two are easy to tell apart.
       map.addSource("stops", {
@@ -305,7 +307,7 @@ export default function LayerMap(props: Props) {
         paint: {
           "circle-radius": 5,
           "circle-color": "#ffffff",
-          "circle-stroke-color": "#1f2933",
+          "circle-stroke-color": INK,
           "circle-stroke-width": 2,
         },
       });
@@ -460,6 +462,7 @@ export default function LayerMap(props: Props) {
                 <span
                   className="swatch"
                   style={{
+                    borderColor: CALL_COLOR,
                     background: `color-mix(in srgb, ${CALL_COLOR} ${range.opacity * 100}%, white)`,
                   }}
                   aria-hidden="true"
