@@ -1,11 +1,11 @@
-import type { AreaFigures, LayerKey, Neighborhood } from "./api";
+import type { AreaFigures, LayerKey, Neighborhood, Sales } from "./api";
 import { number, percent } from "./what-changed";
 
-export type Measure = LayerKey | "transit" | "parks" | "attractions";
+export type Measure = LayerKey | "transit" | "parks" | "attractions" | "homes";
 
-/** Counted by date, so compared with past years. The others have no past. */
+/** Counted by date, so compared with past years here. */
 export const isDated = (measure: Measure): measure is LayerKey =>
-  measure !== "transit" && measure !== "parks" && measure !== "attractions";
+  !["transit", "parks", "attractions", "homes"].includes(measure);
 
 /** Change against past years, from fewer to more. Drawn with a dark edge. */
 export const CHANGE_COLORS = [
@@ -41,6 +41,18 @@ export const PLACE_COLORS = [
   { atLeast: 3, color: GREENS[3], label: "3 to 4" },
   { atLeast: 5, color: GREENS[4], label: "5+" },
 ];
+
+/** One scale for every kind of home, so the map can compare them. */
+export const PRICE_COLORS = [
+  { atLeast: 0, color: GREENS[0], label: "Under $600,000" },
+  { atLeast: 600_000, color: GREENS[1], label: "$600,000 to $799,999" },
+  { atLeast: 800_000, color: GREENS[2], label: "$800,000 to $999,999" },
+  { atLeast: 1_000_000, color: GREENS[3], label: "$1 million to $1,249,999" },
+  { atLeast: 1_250_000, color: GREENS[4], label: "$1.25 million or more" },
+];
+
+/** To the nearest thousand: the last digits of a median mean nothing. */
+export const dollars = (price: number) => `$${number(Math.round(price / 1000) * 1000)}`;
 
 /** The lowest count of each block shade. Longer periods hold more requests. */
 const BLOCK_STEPS: Record<number, number[]> = {
@@ -115,6 +127,18 @@ export function placeShade(places: number | undefined): Shade {
   return {
     color: PLACE_COLORS.findLast(({ atLeast }) => places >= atLeast)!.color,
     text: places === 0 ? "None listed" : `${places} ${places === 1 ? "place" : "places"} to visit`,
+  };
+}
+
+export function priceShade(sales: Sales | undefined): Shade {
+  if (!sales) return { color: null, text: "No data" };
+  if (sales.median_price === null)
+    return { color: null, text: "Too few sales" };
+  // By the price as shown, so its color always matches the key.
+  const shown = Math.round(sales.median_price / 1000) * 1000;
+  return {
+    color: PRICE_COLORS.findLast(({ atLeast }) => shown >= atLeast)!.color,
+    text: `${dollars(shown)} median`,
   };
 }
 

@@ -7,6 +7,10 @@ import {
   type Figures,
   formatDay,
   getFigures,
+  type Home,
+  type HomePrices,
+  HOMES,
+  type HomeSales,
   type LayerKey,
   type Loaded,
   nameOf,
@@ -18,7 +22,8 @@ import {
 import { NotLoaded, placeMiles, PLACES_CAVEAT, PlaceSources } from "./attractions-card";
 import { formatPeriod, SourceNote } from "./card-parts";
 import { type CityData, kindCounts } from "./city";
-import { changeShade, parkShare } from "./city-figures";
+import { changeShade, dollars, parkShare } from "./city-figures";
+import { HOMES_LEFT_OUT, HOMES_NOTE } from "./homes";
 import { miles, PARKS_CAVEAT } from "./parks-card";
 import {
   CALLS_CAVEAT,
@@ -118,6 +123,10 @@ export default function Comparison({
       ? city.attractions.data
       : null;
   const lists = [...nearPlaces, ...(areaPlaces ? [areaPlaces] : [])];
+  const homes = [
+    ...loaded.flatMap((f) => ("data" in f.homes ? [f.homes.data] : [])),
+    ...(areas && city.homes && "data" in city.homes ? [city.homes.data] : []),
+  ];
   const outlines = areas && city.outlines && "data" in city.outlines && city.outlines.data;
   const sources: Source[] = unique([
     ...(outlines ? [outlines.source] : []),
@@ -237,6 +246,19 @@ export default function Comparison({
         {PLACES_CAVEAT} There is no past to compare with.
       </Row>
       <NotLoaded kinds={unique(lists.flatMap((data) => data.not_loaded))} />
+
+      <Row
+        title="Home prices"
+        places={places}
+        cells={cells(homeCell, (name) => areaHomeCell(city, name))}
+      >
+        {unique(homes.map((data) => data.citywide)).map((all) => (
+          <span key={JSON.stringify(all)}>
+            Citywide, the median is {homeList(all)}.{" "}
+          </span>
+        ))}
+        {HOMES_NOTE} {HOMES_LEFT_OUT} Compare one kind of home at a time.
+      </Row>
       <Row title="Building permits" places={places} cells={layer("building_permits")}>
         A permit means the city approved the work, not that it has started.
       </Row>
@@ -267,6 +289,9 @@ export default function Comparison({
             )}
           />
         )}
+        {unique(homes.map((data) => data.source)).map((source) => (
+          <SourceNote key={JSON.stringify(source)} source={source} by="county" />
+        ))}
         {unique(transit.map((data) => data.source.attribution)).map((text) => (
           <p key={text}>{text}</p>
         ))}
@@ -436,6 +461,57 @@ function areaTransitCell({ transit }: CityData, name: string): Cell {
     transit &&
       ("error" in transit ? transit : { data: { ...transit.data, nearby: nearby! } }),
   );
+}
+
+const HOME_KEYS = Object.keys(HOMES) as Home[];
+
+/** The median of each kind of home that has one, in a sentence. */
+const homeList = (prices: HomePrices) =>
+  HOME_KEYS.flatMap((key) => {
+    const { median_price } = prices.by_home[key];
+    return median_price === null
+      ? []
+      : [`${dollars(median_price)} for ${HOMES[key].toLowerCase()}`];
+  }).join(", ");
+
+function homeFigures(period: HomeSales["period"], prices: HomePrices): Cell {
+  return {
+    dates: formatPeriod(period),
+    body: (
+      <>
+        <p>
+          <strong className={`big${prices.median_price === null ? " none" : ""}`}>
+            {prices.median_price === null ? "Too few sales" : dollars(prices.median_price)}
+          </strong>{" "}
+          {prices.median_price !== null && "median of "}
+          {number(prices.sales)} {prices.sales === 1 ? "home" : "homes"} sold
+        </p>
+        {HOME_KEYS.map((key) => {
+          const { sales, median_price } = prices.by_home[key];
+          return (
+            <p key={key}>
+              {HOMES[key]}:{" "}
+              {median_price === null ? "too few sales" : dollars(median_price)}{" "}
+              <span className="meta">({number(sales)} sold)</span>
+            </p>
+          );
+        })}
+      </>
+    ),
+  };
+}
+
+function homeCell({ homes }: Figures): Cell {
+  if ("error" in homes) return { dates: null, body: <p>{homes.error}</p> };
+  return homeFigures(homes.data.period, homes.data.nearby);
+}
+
+function areaHomeCell({ homes }: CityData, name: string): Cell {
+  if (!homes) return LOADING;
+  if ("error" in homes) return { dates: null, body: <p>{homes.error}</p> };
+  const prices = homes.data.neighborhoods[name];
+  if (!prices) return { dates: null, body: <p>No data.</p> };
+  return homeFigures(homes.data.period, prices);
 }
 
 const transitCell = ({ transit }: Figures) => transitFigures(transit);
