@@ -544,6 +544,10 @@ summary {
   cursor: pointer;
 }
 
+summary:focus-visible {
+  border-radius: 8px;
+}
+
 footer {
   margin-top: 1rem;
 }
@@ -1321,19 +1325,34 @@ main:has(.city) {
   list-style: none;
 }
 
+.panel :is(.topics li, .areas li, .area-card) {
+  border-top: 1px solid var(--line);
+}
+
+/* Reaches past the text on both sides, so a highlight has room around it and
+   the text still lines up with the rest of the panel. */
 .panel :is(.topics, .areas, .area-card h3) button {
   display: grid;
   gap: 0 0.6rem;
   align-items: center;
-  width: 100%;
+  width: calc(100% + 1.4rem);
   min-height: 2.75rem;
-  padding: 0.4rem 0.25rem;
+  margin: 3px -0.7rem;
+  padding: 0.4rem 0.7rem;
   color: var(--ink);
   background: none;
   border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: 10px;
   text-align: left;
+}
+
+.panel :is(.topics, .areas, .area-card h3) button:hover {
+  box-shadow: none;
+}
+
+/* Inside the row, so the panel's edge never cuts it off. */
+.panel :is(.topics, .areas, .area-card h3) button:focus-visible {
+  outline-offset: -3px;
 }
 
 .panel .areas button {
@@ -1342,7 +1361,6 @@ main:has(.city) {
 
 .panel .topics button {
   grid-template-columns: 1fr auto minmax(3rem, auto);
-  padding-inline: 0.5rem;
 }
 
 .topics strong {
@@ -1353,6 +1371,12 @@ main:has(.city) {
 .panel .topics button[aria-pressed="true"] {
   color: var(--paper);
   background: var(--accent);
+}
+
+/* The usual ring is too close in color to the fill it sits on. */
+.panel .topics button[aria-pressed="true"]:focus-visible {
+  outline-color: var(--paper);
+  outline-offset: -6px;
 }
 
 .topics button[aria-pressed="true"] .meta {
@@ -1383,7 +1407,7 @@ main:has(.city) {
 
 .panel .area-card h3 button {
   grid-template-columns: 1fr auto auto;
-  padding: 0.7rem 0;
+  padding-block: 0.6rem;
 }
 
 .area-card h3 .meta {
@@ -1561,6 +1585,10 @@ main:has(.city) {
   .panel .topics button[aria-pressed="true"] {
     color: HighlightText;
     background: Highlight;
+  }
+
+  .panel .topics button[aria-pressed="true"]:focus-visible {
+    outline-color: HighlightText;
   }
 
   .legend-box li span,

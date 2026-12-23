@@ -366,7 +366,7 @@ const HOOD_COUNTS = {
       "Fire Calls",
       { ...area(300, [300, 300], 300, 0), by_kind: { medical: area(200, [200, 200], 200, 0) } },
       {
-        Ballard: { ...area(150, [150, 150], 150, 0), per_square_mile: 120, by_kind: { medical: area(100, [100, 100], 100, 0), fire: HIDDEN } },
+        Ballard: { ...area(150, [150, 150], 150, 0), per_square_mile: 119.6, by_kind: { medical: area(100, [100, 100], 100, 0), fire: HIDDEN } },
         Broadway: { ...area(140, [140, 140], 140, 0), per_square_mile: 112, by_kind: { medical: area(100, [100, 100], 100, 0), fire: HIDDEN } },
         "Madison Park": { ...area(null, [null, 24], null, null), per_square_mile: null, by_kind: { medical: HIDDEN, fire: HIDDEN } },
       },
@@ -3030,7 +3030,7 @@ test("opens a neighborhood from the list by keyboard, and closes it", async ({ p
     "Building permits Not loaded",
   ]);
   const streets = topicCard(page, "Street requests");
-  await expect(streets).toContainText("The 2024–2025 average is about 80. 80 per square mile.");
+  await expect(streets).toContainText("The 2024–2025 average is about 80. This period has 80 per square mile.");
   await expect(streets.getByRole("group").getByRole("listitem")).toHaveText([
     "2026100",
     "202580",
@@ -3053,6 +3053,47 @@ test("opens a neighborhood from the list by keyboard, and closes it", async ({ p
   );
   await page.goBack();
   await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Ballard");
+});
+
+test("leaves room around a highlighted row, and rounds the count per square mile", async ({
+  page,
+}) => {
+  await open(page, { path: "/#ballard" });
+  await tab(page, "Fire and medical").click();
+  const fire = topicCard(page, "Fire and medical activity");
+  await expect(fire).toContainText("This period has 120 per square mile.");
+  for (const row of [
+    fire.getByRole("heading", { level: 3 }).getByRole("button"),
+    fire.getByRole("button", { name: /^Medical/ }),
+  ]) {
+    await row.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(row).toBeFocused();
+    // The highlight and the focus ring share the row's rounded edge.
+    await expect(row).toHaveCSS("border-top-left-radius", "10px");
+    await expect(row).toHaveCSS("outline-style", "solid");
+    await expect(row).toHaveCSS("outline-width", "3px");
+    const [outer, text] = [await row.boundingBox(), await row.locator("span").first().boundingBox()];
+    expect(text!.x - outer!.x).toBeGreaterThan(8);
+  }
+  // Picked, the row is dark, so its ring has to be light.
+  const picked = fire.getByRole("button", { name: /^Medical/ });
+  await page.keyboard.press("Enter");
+  await expect(picked).toHaveAttribute("aria-pressed", "true");
+  await expect(picked).toBeFocused();
+  await expect(picked).toHaveCSS("outline-color", "rgb(255, 255, 255)");
+  await expect(picked).toHaveCSS("background-color", "rgb(12, 74, 91)");
+  await page.emulateMedia({ forcedColors: "active" });
+  const [ring, text, fill] = await picked.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return [style.outlineColor, style.color, style.backgroundColor];
+  });
+  expect(ring).toBe(text);
+  expect(ring).not.toBe(fill);
+  await page.emulateMedia({ forcedColors: "none" });
+  // Reaching past the text does not make the panel scroll sideways.
+  expect(await panel(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
 });
 
 test("says a small fire and medical total is hidden, and never calls it zero", async ({
@@ -3338,6 +3379,7 @@ test("compares neighborhoods, using only the figures the map has", async ({ page
   await expect(streets).toContainText("Sep 23, 2026 to Dec 21, 2026");
   const fire = row(page, "Fire and medical activity");
   await expect(fire.getByRole("listitem").nth(0)).toContainText("150 calls");
+  await expect(fire.getByRole("listitem").nth(0)).toContainText("120 per square mile");
   await expect(fire.getByRole("listitem").nth(1)).toHaveText("BMadison ParkHidden");
   await expect(fire).toContainText("Small neighborhood totals are hidden");
   await expect(row(page, "Building permits").getByRole("listitem").nth(0)).toHaveText(
