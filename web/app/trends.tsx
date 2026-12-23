@@ -1,6 +1,6 @@
 "use client";
 
-import { type PointerEvent, useState } from "react";
+import { type KeyboardEvent, type PointerEvent, type ReactNode, useState } from "react";
 import {
   formatDay,
   formatMonth,
@@ -102,7 +102,7 @@ function Years({
   );
 }
 
-/** Both areas month by month. One slider picks the month read out for both. */
+/** Both areas month by month. Picking a month on either reads out both. */
 function Months({ noun, months }: { noun: string; months: Month[] }) {
   const last = months.length - 1;
   const [picked, setPicked] = useState(last);
@@ -116,9 +116,16 @@ function Months({ noun, months }: { noun: string; months: Month[] }) {
       <p className="meta">
         Full months from {formatMonth(months[0].first_day)} to{" "}
         {formatMonth(months[last].first_day)}. Each chart has its own scale.
+        Tap or hover to read a month.
       </p>
       <p className="readout">{readout}</p>
-      <div className="panels">
+      <Picker
+        label={`Pick a month of ${noun}`}
+        readout={readout}
+        index={index}
+        last={last}
+        onPick={setPicked}
+      >
         {(Object.keys(AREAS) as Area[]).map((area) => (
           <Line
             key={area}
@@ -129,19 +136,7 @@ function Months({ noun, months }: { noun: string; months: Month[] }) {
             onPick={setPicked}
           />
         ))}
-      </div>
-      <label className="month-picker">
-        Pick a month
-        <input
-          type="range"
-          aria-label={`Pick a month of ${noun}`}
-          min={0}
-          max={last}
-          value={index}
-          aria-valuetext={readout}
-          onChange={(event) => setPicked(Number(event.target.value))}
-        />
-      </label>
+      </Picker>
       <details>
         <summary>Show every month as a table</summary>
         <div className="scroll" tabIndex={0} role="region" aria-label={`Every month of ${noun}`}>
@@ -166,6 +161,58 @@ function Months({ noun, months }: { noun: string; months: Month[] }) {
         </div>
       </details>
     </>
+  );
+}
+
+/** Charts that share one picked position, which the arrow keys also move. */
+export function Picker({
+  label,
+  readout,
+  index,
+  last,
+  onPick,
+  children,
+}: {
+  label: string;
+  readout: string;
+  index: number;
+  last: number;
+  onPick: (index: number) => void;
+  children: ReactNode;
+}) {
+  function move(event: KeyboardEvent) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const page = Math.max(Math.round(last / 10), 1);
+    const target = {
+      ArrowLeft: index - 1,
+      ArrowDown: index - 1,
+      ArrowRight: index + 1,
+      ArrowUp: index + 1,
+      PageDown: index - page,
+      PageUp: index + page,
+      Home: 0,
+      End: last,
+    }[event.key];
+    if (target === undefined) return;
+    // Otherwise the page would scroll too.
+    event.preventDefault();
+    onPick(Math.min(Math.max(target, 0), last));
+  }
+
+  return (
+    <div
+      className="panels"
+      role="slider"
+      tabIndex={0}
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={last}
+      aria-valuenow={index}
+      aria-valuetext={readout}
+      onKeyDown={move}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -197,7 +244,7 @@ function Line({
   return (
     <figure className="line" role="group" aria-label={`${AREAS[area]} ${noun}, by month`}>
       <figcaption>{AREAS[area]}</figcaption>
-      {/* The slider and table give the same figures without a pointer. */}
+      {/* The arrow keys and table give the same figures without a pointer. */}
       <div className="chart" aria-hidden="true">
         <span className="tick" style={{ top: 0 }}>
           {number(top)}

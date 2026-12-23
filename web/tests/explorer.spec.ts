@@ -1041,6 +1041,31 @@ test("reads out any month by keyboard, pointer or table", async ({ page }) => {
   );
 });
 
+test("reaches the charts with Tab and stops at either end", async ({ page }) => {
+  await open(page);
+  await search(page);
+  await expect(page.locator("input[type=range]")).toHaveCount(0);
+  const months = card(page).getByRole("slider", { name: "Pick a month of permits" });
+  await card(page).getByText("Show every month as a table").focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(months).toBeFocused();
+  await expect(months).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("ArrowRight");
+  await expect(card(page)).toContainText("January 2026: 5 nearby, 1,200 citywide");
+  await page.keyboard.press("PageDown");
+  await expect(card(page)).toContainText("December 2025: 0 nearby, 380 citywide");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowLeft");
+  await expect(card(page)).toContainText("November 2025: 2 nearby, 400 citywide");
+  await page.keyboard.press("End");
+  await expect(card(page)).toContainText("January 2026: 5 nearby, 1,200 citywide");
+
+  const hours = transitCard(page).getByRole("slider", { name: "Pick an hour of transit trips" });
+  await hours.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(transitCard(page)).toContainText("4 PM to 5 PM:");
+});
+
 test("draws the monthly line to scale", async ({ page }) => {
   await open(page);
   await search(page);
