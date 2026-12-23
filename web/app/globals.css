@@ -1720,3 +1720,20 @@ main:has(.city) {
     font-size: 0.8rem;
   }
 }
+
+/* Samples of the route lines on the main map. */
+.route-key {
+  display: inline-block;
+  width: 1.2rem;
+  margin: 0 0.3rem 0 0;
+  border-top: 2px solid #5d86a3;
+  vertical-align: middle;
+}
+
+.route-key.rail {
+  border-top: 3px solid #0b5a7a;
+}
+
+.route-key.frequent {
+  margin-left: 0.6rem;
+}

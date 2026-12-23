@@ -8,6 +8,7 @@ are close enough to matter.
 
 import csv
 import io
+import sys
 import zipfile
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Iterator
@@ -19,7 +20,7 @@ from zoneinfo import ZoneInfo
 import psycopg
 
 from db import connect
-from db.transit import MEASURES_SQL, METERS
+from db.transit import FREQUENT_ROUTES_SQL, MEASURES_SQL, METERS
 from ingest.addresses import SAMPLE_SIZE, sample_addresses
 from ingest.neighborhoods import save_transit
 from ingest.refresh import refresh
@@ -48,6 +49,10 @@ DAY_TYPES = ["weekday"] * 5 + ["saturday", "sunday"]
 # holiday, when some buses do not run, cannot pass as typical.
 DAYS_AHEAD = 42
 PROGRESS_EVERY = 500
+# Bends smaller than about this are left out of the lines on the map.
+LINE_METERS = 5
+# UTM zone 10 north, whose units are meters.
+METRIC = 32610
 
 Row = dict[str, str]
 FetchBytes = Callable[[str], bytes]
@@ -132,6 +137,19 @@ class Feed:
         boarded = {d.trip_id for d in self.departures}
         by_service = Counter(self.trips[t]["service_id"] for t in boarded)
         return [sum(by_service[s] for s in self.services(day)) for day in days]
+
+    def shapes(self, shape_ids: set[str]) -> dict[str, list[tuple[float, float]]]:
+        """The path of each of these shapes, as longitude and latitude."""
+        points = defaultdict(list)
+        for row in self.rows("shapes", optional=True):
+            if row["shape_id"] in shape_ids:
+                place = float(row["shape_pt_lon"]), float(row["shape_pt_lat"])
+                points[row["shape_id"]].append((int(row["shape_pt_sequence"]), place))
+        return {
+            shape_id: [place for _, place in sorted(path)]
+            for shape_id, path in points.items()
+            if len(path) > 1
+        }
 
     def vehicle_trips(self) -> dict[str, str]:
         """Name the vehicle trip that each trip belongs to.
@@ -228,9 +246,15 @@ def run(fetch: FetchBytes = fetch_bytes, today: date | None = None) -> int:
         )
         print("Typical days: " + ", ".join(map(str, days.values())) + ".", flush=True)
 
-        for table in ["transit_departure", "transit_trip", "transit_stop"]:
+        for table in [
+            "transit_departure",
+            "transit_trip",
+            "transit_stop",
+            "transit_route",
+        ]:
             r.conn.execute(f"DELETE FROM {table}")
         _save(r.conn, feeds, days)
+        _save_routes(r.conn, feeds)
         # Feed by feed, or the largest would hide the loss of a small one.
         saved = _count_by_feed(r.conn)
         for feed in feeds:
@@ -336,6 +360,55 @@ def _save(conn: psycopg.Connection, feeds: list[Feed], days: dict[str, date]) ->
     conn.execute("ANALYZE transit_stop, transit_trip, transit_departure")
 
 
+def _save_routes(conn: psycopg.Connection, feeds: list[Feed]) -> None:
+    """Join the paths of each route's stored trips into one line for the map."""
+    conn.execute(
+        "CREATE TEMP TABLE route_path (feed text, route_id text, path geometry)"
+        " ON COMMIT DROP"
+    )
+    saved = conn.execute("SELECT DISTINCT feed, source_id FROM transit_trip").fetchall()
+    by_name = {feed.name: feed for feed in feeds}
+    used = defaultdict(set)
+    for name, trip_id in saved:
+        trip = by_name[name].trips[trip_id]
+        used[name].add((trip["route_id"], trip.get("shape_id", "")))
+    for name, routes in used.items():
+        shapes = by_name[name].shapes({shape_id for _, shape_id in routes})
+        _copy(
+            conn,
+            "route_path (feed, route_id, path)",
+            (
+                (name, route_id, _line(shapes[shape_id]))
+                for route_id, shape_id in sorted(routes)
+                if shape_id in shapes
+            ),
+        )
+        drawn = {route_id for route_id, shape_id in routes if shape_id in shapes}
+        if missing := {route_id for route_id, _ in routes} - drawn:
+            print(f"{name} gives no line for {len(missing)} routes.", file=sys.stderr)
+    # Rounding to a meter lets paths along the same street share it.
+    conn.execute(
+        f"""
+        INSERT INTO transit_route
+            (feed, route_id, route_name, agency, mode, frequent, line)
+        SELECT
+            feed, route_id, route_name, agency, mode,
+            (feed, route_id) IN ({FREQUENT_ROUTES_SQL}),
+            ST_Multi(ST_Transform(line, 4326))::geography
+        FROM (
+            SELECT feed, route_id, ST_Simplify(ST_LineMerge(ST_UnaryUnion(ST_Collect(
+                ST_SnapToGrid(ST_Transform(path, {METRIC}), 1)
+            ))), {LINE_METERS}) AS line
+            FROM route_path GROUP BY feed, route_id
+        ) AS joined
+        JOIN (
+            SELECT DISTINCT feed, route_id, route_name, agency, mode
+            FROM transit_trip
+        ) AS named USING (feed, route_id)
+        """
+    )
+
+
 def _save_sample(conn: psycopg.Connection) -> None:
     """Measure the same addresses every time, picked by a hash of their ID."""
     addresses = sample_addresses(conn, SAMPLE_SIZE)
@@ -379,6 +452,11 @@ def _count_by_feed(conn: psycopg.Connection) -> dict[str, int]:
 def _point(stop: Row) -> str:
     longitude, latitude = float(stop["stop_lon"]), float(stop["stop_lat"])
     return f"SRID=4326;POINT({longitude} {latitude})"
+
+
+def _line(path: list[tuple[float, float]]) -> str:
+    places = ", ".join(f"{longitude} {latitude}" for longitude, latitude in path)
+    return f"SRID=4326;LINESTRING({places})"
 
 
 def _day(text: str) -> date:

@@ -3,7 +3,7 @@
 import type * as GeoJSON from "geojson";
 import * as maplibregl from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
-import type { Neighborhood, Square, View } from "./api";
+import type { FireStation, Neighborhood, RouteLine, Square, View } from "./api";
 import { byDistrict, type Shade } from "./city-figures";
 import {
   INK,
@@ -13,6 +13,16 @@ import {
   STYLE_URL,
   stripes,
 } from "./layer-map";
+import {
+  addRoutes,
+  addStations,
+  LABEL_FONT,
+  namesOf,
+  routesAt,
+  setRoutes,
+  setStations,
+  stationAt,
+} from "./map-extras";
 
 const NEUTRAL = "#e6e4dc";
 /** Grayer than the palest "fewer" blue, so a neighborhood never looks like a lake. */
@@ -22,7 +32,6 @@ const MAX_VIEW = { tall: 0.06, wide: 0.1 };
 /** Larger areas are named when zoomed out, and neighborhoods soon after. */
 const NAMES_FROM_ZOOM = 10.9;
 const AREA_INK = "#44545c";
-const LABEL_FONT = ["Noto Sans Bold"];
 
 export type ColoredSquare = { square: Square; color: string };
 
@@ -34,6 +43,9 @@ type Props = {
   hot: string | null;
   /** Null while neighborhoods are what is colored. */
   squares: ColoredSquare[] | null;
+  /** Null while they are not part of what is shown. */
+  routes: RouteLine[] | null;
+  stations: FireStation[] | null;
   onSelect: (name: string) => void;
   /** Null when the view is too large to show blocks. */
   onView: (view: View | null) => void;
@@ -86,7 +98,7 @@ function room(map: maplibregl.Map) {
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export default function CityMap(props: Props) {
-  const { neighborhoods, shades, selected, hot, squares } = props;
+  const { neighborhoods, shades, selected, hot, squares, routes, stations } = props;
   const container = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState<maplibregl.Map | null>(null);
   const [failed, setFailed] = useState(false);
@@ -183,6 +195,16 @@ export default function CityMap(props: Props) {
         text.textContent = latest.current.shades[name]?.text ?? "";
         root.append(text);
       }
+      const { routes, stations } = latest.current;
+      const station = stationAt(map, event.point, stations ?? []);
+      const here = namesOf(routesAt(map, event.point, routes ?? []));
+      if (station || here.length) {
+        const text = document.createElement("div");
+        text.textContent = station
+          ? `Fire Station ${station.number}`
+          : `Routes here: ${here.join(", ")}`;
+        root.append(text);
+      }
       tip.setLngLat(event.lngLat).setDOMContent(root).addTo(map);
     });
     map.on("mouseout", () => {
@@ -240,6 +262,14 @@ export default function CityMap(props: Props) {
       ),
     );
   }, [ready, squares]);
+
+  useEffect(() => {
+    if (ready) setRoutes(ready, routes ?? []);
+  }, [ready, routes]);
+
+  useEffect(() => {
+    if (ready) setStations(ready, stations ?? []);
+  }, [ready, stations]);
 
   useEffect(() => {
     if (ready) highlight(ready, hot);
@@ -361,6 +391,8 @@ function addLayers(map: maplibregl.Map, neighborhoods: Neighborhood[]) {
   for (const layer of layers)
     if (layer.type === "fill" && layer["source-layer"] === "water")
       map.moveLayer(layer.id, above);
+  addRoutes(map, { wholeCity: true });
+  addStations(map);
   for (const [id, width] of [
     ["hoods-hot", 2],
     ["hoods-selected", 3.5],
