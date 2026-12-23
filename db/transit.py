@@ -7,10 +7,10 @@ EVENING = 19 * 3600
 FREQUENT_FROM, FREQUENT_TO = 6 * 3600, 19 * 3600
 FREQUENT_DEPARTURES = (FREQUENT_TO - FREQUENT_FROM) // (15 * 60)
 
-# One row of measures for the point %(longitude)s, %(latitude)s. A vehicle trip
-# counts once, however many nearby stops it makes.
-MEASURES_SQL = f"""
-    WITH nearby AS MATERIALIZED (
+# What can be boarded near the point %(longitude)s, %(latitude)s, and which of
+# those routes are frequent. Every query on nearby service starts with these.
+NEARBY_SQL = f"""
+    nearby AS MATERIALIZED (
         SELECT d.stop_id, d.departs_at, t.day_type, t.feed, t.route_id,
                t.direction, t.vehicle_trip
         FROM transit_stop AS s
@@ -21,10 +21,6 @@ MEASURES_SQL = f"""
             ST_SetSRID(ST_MakePoint(%(longitude)s, %(latitude)s), 4326)::geography,
             {METERS}
         )
-    ), trips AS (
-        SELECT day_type, feed, vehicle_trip, max(departs_at) AS last_departure
-        FROM nearby
-        GROUP BY day_type, feed, vehicle_trip
     ), frequent AS (
         SELECT DISTINCT feed, route_id
         FROM nearby
@@ -32,6 +28,16 @@ MEASURES_SQL = f"""
           AND departs_at >= {FREQUENT_FROM} AND departs_at < {FREQUENT_TO}
         GROUP BY feed, route_id, direction, stop_id
         HAVING count(*) >= {FREQUENT_DEPARTURES}
+    )
+"""
+
+# One row of measures. A vehicle trip counts once, however many nearby stops it
+# makes.
+MEASURES_SQL = f"""
+    WITH {NEARBY_SQL}, trips AS (
+        SELECT day_type, feed, vehicle_trip, max(departs_at) AS last_departure
+        FROM nearby
+        GROUP BY day_type, feed, vehicle_trip
     )
     SELECT
         count(*) FILTER (WHERE day_type = 'weekday') AS weekday,
