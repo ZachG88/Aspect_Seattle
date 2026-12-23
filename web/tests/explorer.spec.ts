@@ -539,6 +539,10 @@ test("asks which address when several match", async ({ page }) => {
   await expect(choice).toHaveAttribute("aria-pressed", "true");
   expect(asked).toHaveLength(1);
   expect(asked[0]).toMatchObject({ days: "90", latitude: "47.65" });
+  // Choosing it again keeps its figures.
+  await choice.click();
+  await expect(page.getByRole("status")).toHaveText(`Showing results near ${N_PINE.address}.`);
+  await expect(card(page)).toBeVisible();
 });
 
 test("changing the period asks for new figures", async ({ page }) => {
@@ -891,7 +895,7 @@ test("puts living conditions before building permits", async ({ page }) => {
   await search(page);
   await expect(card(page)).toBeVisible();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([
-    "Compare places",
+    PINE.address,
     /^What changed near/,
     "Street conditions",
     "Fire and medical activity",
@@ -1724,7 +1728,8 @@ const row = (page: Page, name: string) =>
 async function compare(page: Page, count: number) {
   await search(page, PLACES[0].address);
   await page.getByRole("button", { name: "Add to comparison" }).click();
-  await page.getByRole("button", { name: "Add another place" }).click();
+  await page.getByRole("link", { name: "Add another place" }).click();
+  await expect(comparison(page)).toBeVisible();
   for (const { address } of PLACES.slice(1, count)) {
     await search(page, address);
     await expect(page.getByRole("status")).toHaveText(`${address} is in the comparison.`);
@@ -1837,7 +1842,7 @@ test("compares at most four addresses, once each, and drops one on request", asy
   await page.getByRole("button", { name: "Back to 1 PINE ST" }).click();
   await expect(card(page)).toBeVisible();
   await expect(page.getByRole("button", { name: "Add to comparison" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Compare 3 places" })).toBeFocused();
+  await expect(page.getByRole("main").getByRole("link", { name: "Compare 3 places" })).toBeVisible();
 });
 
 test("adds an address and compares with only the keyboard", async ({ page }) => {
@@ -1846,10 +1851,7 @@ test("adds an address and compares with only the keyboard", async ({ page }) => 
   await page.getByRole("button", { name: "Add to comparison" }).focus();
   await page.keyboard.press("Enter");
   const heading = page.getByRole("heading", { name: "Compare places" });
-  await expect(heading).toBeFocused();
-  await page.keyboard.press("Tab"); // Remove
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Add another place" })).toBeFocused();
+  await expect(page.getByRole("link", { name: "Add another place" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(heading).toBeFocused();
   await expect(comparison(page)).toContainText("Add one more place");
@@ -1998,11 +2000,13 @@ test("moves the keyboard to the search box when the last address goes", async ({
   await open(page, { address: findPlace });
   await search(page, PLACES[0].address);
   await page.getByRole("button", { name: "Add to comparison" }).click();
+  await page.getByRole("link", { name: "Add another place" }).click();
+  await expect(comparison(page)).toBeVisible();
   await search(page, "Nowhere");
   await expect(page.getByRole("status")).toHaveText("Address not found");
   await page.getByRole("button", { name: "Remove 1 PINE ST" }).click();
-  await expect(comparison(page)).toHaveCount(0);
-  await expect(page.getByLabel("Seattle address")).toBeFocused();
+  await expect(comparison(page).getByRole("listitem")).toHaveCount(0);
+  await expect(page.getByLabel("Add a Seattle address")).toBeFocused();
 });
 
 const panel = (page: Page) => page.getByRole("complementary", { name: "Figures" });
@@ -2168,21 +2172,30 @@ test("moves between the map and an address, which never enters the URL", async (
   page,
 }) => {
   await open(page, { path: "/#broadway" });
-  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Broadway");
+  await expect(panel(page).getByRole("heading", { name: "Broadway" })).toBeVisible();
   await search(page);
   await expect(streetCard(page)).toBeVisible();
   await expect(cityMap(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/\/#broadway$/);
+  // The address bar says that an address is open, but not which.
+  await expect(page).toHaveURL(/\/#address$/);
+  await expect(page.getByRole("heading", { name: PINE.address, exact: true })).toBeFocused();
   await page.getByRole("button", { name: "Add to comparison" }).click();
-  await page.getByRole("button", { name: "Back to the map of Seattle" }).click();
-  await expect(cityMap(page)).toBeVisible();
-  await expect(panel(page).getByRole("heading", { name: "Broadway" })).toBeFocused();
-  await expect(panel(page).getByRole("list", { name: "Places to compare" })).toHaveText(
-    /1 PINE ST/,
-  );
-  await panel(page).getByRole("button", { name: "Add another place" }).click();
   await page.getByRole("button", { name: "Back to Broadway" }).click();
   await expect(cityMap(page)).toBeVisible();
+  await expect(panel(page).getByRole("heading", { name: "Broadway" })).toBeFocused();
+  await page.getByRole("link", { name: "Compare 1 place" }).click();
+  await expect(comparison(page).getByRole("list", { name: "Places to compare" })).toHaveText(
+    /1 PINE ST/,
+  );
+  await page.getByRole("button", { name: "Back to Broadway" }).click();
+  await expect(cityMap(page)).toBeVisible();
+
+  // The browser's own buttons work too, although the URL never held the address.
+  await page.goBack();
+  await page.goBack();
+  await page.goBack();
+  await expect(streetCard(page)).toBeVisible();
+  await expect(page.getByRole("heading", { name: PINE.address, exact: true })).toBeFocused();
 });
 
 test("opens a neighborhood from the map, then shows its blocks", async ({ page }) => {
@@ -2312,7 +2325,8 @@ test("fits a phone, where the panel can cover the map", async ({ page }) => {
 async function compareAreas(page: Page, ...names: string[]) {
   await panel(page).getByRole("button", { name: names[0] }).click();
   await page.getByRole("button", { name: "Add to comparison" }).click();
-  await page.getByRole("button", { name: "Add another place" }).click();
+  await page.getByRole("link", { name: "Add another place" }).click();
+  await expect(comparison(page)).toBeVisible();
   for (const name of names.slice(1)) {
     await search(page, name);
     await expect(page.getByRole("status")).toHaveText(`${name} is in the comparison.`);
@@ -2361,7 +2375,7 @@ test("compares neighborhoods, using only the figures the map has", async ({ page
 
   await page.getByRole("button", { name: "Back to Ballard" }).click();
   await expect(panel(page).getByRole("heading", { level: 2, name: "Ballard" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Compare 2 places" })).toBeFocused();
+  await expect(panel(page).getByRole("link", { name: "Compare 2 places" })).toBeVisible();
 });
 
 test("compares an address with a neighborhood, and says how they differ", async ({
@@ -2447,4 +2461,162 @@ test("never shows the old period for a neighborhood, and says when figures fail"
   await expect(row(page, "Transit")).toContainText("630 weekday trips");
   answer();
   await expect(streets.nth(0)).toHaveText("ABallardDatabase unavailable");
+});
+
+test("says how to begin, for exploring and for an address", async ({ page }) => {
+  await open(page);
+  const start = page.getByRole("region", { name: "What is changing around Seattle?" });
+  await expect(start).toContainText("Just exploring?");
+  await start.getByRole("button", { name: "Look it up" }).click();
+  await expect(page.getByLabel("Seattle address")).toBeFocused();
+  await start.getByRole("link", { name: "Compare places" }).click();
+  await expect(comparison(page)).toContainText("Add two places with the search box.");
+  // Once someone has looked around, it makes room for the figures.
+  await page.goBack();
+  await expect(panel(page)).toContainText("Street conditions across Seattle");
+  await expect(start).toHaveCount(0);
+});
+
+test("starts over from the site's name", async ({ page }) => {
+  await open(page, { address: findPlace });
+  await page.getByLabel("30 days").check();
+  await tab(page, "Transit").click();
+  await compare(page, 2);
+  await expect(page.getByRole("link", { name: "Compare 2 places" })).toBeVisible();
+  await page.getByRole("link", { name: "Aspect Seattle" }).click();
+  await expect(page.getByRole("heading", { name: "What is changing around Seattle?" })).toBeVisible();
+  await expect(panel(page)).toContainText("Street conditions across Seattle");
+  await expect(page.getByLabel("90 days")).toBeChecked();
+  await expect(page.getByRole("link", { name: "Compare", exact: true })).toBeVisible();
+  expect(new URL(page.url()).hash).toBe("");
+});
+
+test("forgets the address when the page reloads, and shows the map", async ({ page }) => {
+  await open(page, { path: "/#address" });
+  await expect(cityMap(page)).toBeVisible();
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText(
+    "Street conditions across Seattle",
+  );
+});
+
+test("suggests neighborhoods while typing, and sends nothing", async ({ page }) => {
+  const lookups: string[] = [];
+  await open(page, {
+    address: (route) => {
+      lookups.push(route.request().postData()!);
+      return route.fulfill({ json: { matches: [PINE] } });
+    },
+  });
+  await expect(panel(page)).toContainText("All neighborhoods");
+  const box = page.getByRole("combobox", { name: "Seattle address or neighborhood" });
+  const options = page.getByRole("listbox", { name: "Neighborhoods" }).getByRole("option");
+  await box.pressSequentially("cap");
+  await expect(options).toHaveText(["BroadwayCapitol Hill", "Madison ParkCapitol Hill"]);
+  await page.keyboard.press("Escape");
+  await expect(options).toHaveCount(0);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(options.nth(1)).toHaveAttribute("aria-selected", "true");
+  await expect(box).toHaveAttribute("aria-activedescendant", "suggestion-1");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#madison-park$/);
+  await expect(panel(page).getByRole("heading", { level: 2 })).toBeFocused();
+
+  // By its other name, with the mouse.
+  await box.pressSequentially("ada");
+  await options.filter({ hasText: "Ballard" }).click();
+  await expect(page).toHaveURL(/#ballard$/);
+  await expect(options).toHaveCount(0);
+  expect(lookups).toEqual([]);
+});
+
+test("sorts the neighborhoods, with those that have no figure last", async ({ page }) => {
+  await open(page);
+  const names = panel(page).locator(".areas").getByRole("button");
+  await panel(page).getByLabel("Sort by").selectOption("Most below the usual");
+  await expect(names).toHaveText([/^Broadway 35% fewer/, /^Ballard 25% more/, /^Madison Park/]);
+  await expect(panel(page).locator(".areas h4")).toHaveText([
+    "From the least",
+    "No figure to sort by",
+  ]);
+  await tab(page, "Fire and medical").click();
+  await expect(names.last()).toHaveText("Madison Park Hidden");
+  await tab(page, "Transit").click();
+  await panel(page).getByLabel("Sort by").selectOption("Most trips");
+  await expect(names).toHaveText([/^Broadway 1,638/, /^Ballard 630/, /^Madison Park 90/]);
+});
+
+test("fits its header on a small phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await open(page, { address: findPlace });
+  await compare(page, 2);
+  const overflow = () =>
+    page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(await overflow()).toBe(0);
+  await page.getByRole("button", { name: "Back to 1 PINE ST" }).click();
+  await expect(streetCard(page)).toBeVisible();
+  expect(await overflow()).toBe(0);
+  const inside = await page
+    .getByRole("banner")
+    .getByRole("link")
+    .evaluateAll((links) => links.every((a) => a.getBoundingClientRect().right <= 360));
+  expect(inside).toBe(true);
+});
+
+test("leaves nothing over the map after coming back from an address", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await open(page, { address: findPlace });
+  await search(page, PLACES[0].address);
+  await expect(streetCard(page)).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("status")).toHaveText("");
+  // A click fails when something else is in the way.
+  await tab(page, "Transit").click();
+  await expect(tab(page, "Transit")).toHaveAttribute("aria-pressed", "true");
+  await page.goForward();
+  await page.getByRole("button", { name: "Back to the map of Seattle" }).click();
+  await tab(page, "Permits").click();
+  await expect(tab(page, "Permits")).toHaveAttribute("aria-pressed", "true");
+  // Nor does a message that stays until the next search.
+  await search(page, "Nowhere");
+  await expect(page.getByRole("banner").getByRole("status")).toHaveText("Address not found");
+  await tab(page, "Streets").click();
+  await expect(tab(page, "Streets")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("keeps the address when the next search finds nothing", async ({ page }) => {
+  await open(page, { address: findPlace });
+  const title = (name: string) => page.getByRole("heading", { name, exact: true });
+  await search(page, PLACES[0].address);
+  await expect(title(PLACES[0].address)).toBeFocused();
+  await search(page, "Nowhere");
+  await expect(page.getByRole("status")).toHaveText("Address not found");
+  await expect(title(PLACES[0].address)).toBeVisible();
+  await expect(streetCard(page)).toBeVisible();
+  await search(page, PLACES[1].address);
+  await expect(title(PLACES[1].address)).toBeFocused();
+});
+
+test("drops a search for the comparison when going back to an address", async ({ page }) => {
+  let answer = () => {};
+  await open(page, {
+    address: async (route) => {
+      if (route.request().postDataJSON().address === PLACES[1].address)
+        await new Promise<void>((done) => (answer = done));
+      await findPlace(route).catch(() => {});
+    },
+  });
+  await compare(page, 1);
+  const asked = page.waitForRequest("**/v1/address");
+  await search(page, PLACES[1].address);
+  await asked;
+  await page.goBack();
+  await expect(streetCard(page)).toBeVisible();
+  answer();
+  await expect(page.getByLabel("Seattle address")).toHaveValue("");
+  await expect(
+    page.getByRole("heading", { name: PLACES[0].address, exact: true }),
+  ).toBeFocused();
+  await page.goForward();
+  await expect(comparison(page)).toContainText("Add one more place");
 });

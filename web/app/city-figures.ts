@@ -94,6 +94,33 @@ export function byDistrict(all: Neighborhood[]) {
   return [...districts];
 }
 
+export type Order = "area" | "most" | "least";
+
+/**
+ * The list of neighborhoods under headings. By figure, those with none come
+ * last, so a hidden or small total is never placed among the others.
+ */
+export function arrange(
+  all: Neighborhood[],
+  order: Order,
+  figure: (name: string) => number | null | undefined,
+): [string, Neighborhood[]][] {
+  if (order === "area")
+    return byDistrict(all).sort(([a], [b]) => a.localeCompare(b));
+  const known = all.flatMap((one) => {
+    const value = figure(one.name);
+    return typeof value === "number" ? [{ one, value }] : [];
+  });
+  known.sort((a, b) => (order === "most" ? b.value - a.value : a.value - b.value));
+  const listed = new Set(known.map(({ one }) => one));
+  const rest = all.filter((one) => !listed.has(one));
+  const groups: [string, Neighborhood[]][] = [
+    [order === "most" ? "From the most" : "From the least", known.map(({ one }) => one)],
+    ["No figure to sort by", rest],
+  ];
+  return groups.filter(([, members]) => members.length > 0);
+}
+
 /** By name, by another name for it, or by the larger area it is part of. */
 export function findNeighborhoods(all: Neighborhood[], text: string) {
   const wanted = slug(text);
@@ -105,4 +132,22 @@ export function findNeighborhoods(all: Neighborhood[], text: string) {
       (name) => slug(name) === wanted,
     ),
   );
+}
+
+/** While someone types: names that start that way, then names that hold it. */
+export function suggestNeighborhoods(all: Neighborhood[], text: string) {
+  const wanted = slug(text);
+  if (wanted.length < 2) return [];
+  const best = ({ name, other_names, district }: Neighborhood) => {
+    const names = [name, ...other_names, district].map(slug);
+    if (names[0].startsWith(wanted)) return 0;
+    if (names.some((one) => one.startsWith(wanted))) return 1;
+    return names.some((one) => one.includes(`-${wanted}`)) ? 2 : 3;
+  };
+  return all
+    .map((one) => ({ one, rank: best(one) }))
+    .filter(({ rank }) => rank < 3)
+    .sort((a, b) => a.rank - b.rank || a.one.name.localeCompare(b.one.name))
+    .slice(0, 6)
+    .map(({ one }) => one);
 }

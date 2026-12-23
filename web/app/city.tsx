@@ -30,11 +30,12 @@ import {
 import { formatPeriod, SourceNote } from "./card-parts";
 import {
   blockColors,
-  byDistrict,
+  arrange,
   CHANGE_COLORS,
   changeColor,
   changeShade,
   type Measure,
+  type Order,
   type Shade,
   slug,
   TRIP_COLORS,
@@ -117,19 +118,13 @@ const onHashChange = (listener: () => void) => {
   return () => window.removeEventListener("hashchange", listener);
 };
 
-/** The neighborhood in the address bar. Never an address, which stays private. */
-const useHash = () =>
+/** What the address bar says to show. Never an address, which stays private. */
+export const useHash = () =>
   useSyncExternalStore(
     onHashChange,
     () => window.location.hash.slice(1),
     () => "",
   );
-
-export function useOpenNeighborhood({ outlines }: CityData) {
-  const hash = useHash();
-  if (!outlines || "error" in outlines) return null;
-  return outlines.data.neighborhoods.find((n) => slug(n.name) === hash) ?? null;
-}
 
 export const openNeighborhood = (name: string | null) => {
   window.location.hash = name ? slug(name) : "";
@@ -141,7 +136,9 @@ export default function City({
   selected,
   days,
   focus,
-  children,
+  welcome,
+  actions,
+  period,
 }: {
   data: CityData;
   /** The neighborhood that is open. */
@@ -149,8 +146,12 @@ export default function City({
   days: number;
   /** Goes up each time the keyboard should move to the panel's title. */
   focus: number;
-  /** Shown above the figures. */
-  children?: ReactNode;
+  /** Above the figures for the whole city. */
+  welcome: ReactNode;
+  /** What can be done with the open neighborhood. */
+  actions: ReactNode;
+  /** Chooses the days. */
+  period: ReactNode;
 }) {
   const [measure, setMeasure] = useState<Measure>("service_requests");
   const [kind, setKind] = useState<string | null>(null);
@@ -296,7 +297,7 @@ export default function City({
         >
           {expanded ? "Show the map" : "Show more"}
         </button>
-        {!selected && children}
+        {!selected && welcome}
         {selected && (
           <button type="button" className="plain" onClick={() => openNeighborhood(null)}>
             All of Seattle
@@ -307,7 +308,8 @@ export default function City({
             ? selected.name
             : `${kind && measure !== "transit" ? NAMES[measure][kind] : MEASURES[measure].title} across Seattle`}
         </h2>
-        {selected && children}
+        {selected && actions}
+        {period}
         {problem && (
           <p className="warning" role="status">
             {problem.replace(/\.$/, "")}. You can still search for an address.
@@ -453,7 +455,13 @@ function Overview({
   const above = changes.filter(({ change }) => change >= 0.1).length;
   const below = changes.filter(({ change }) => change < -0.1).length;
   const left = neighborhoods.length - changes.length;
-  const districts = byDistrict(neighborhoods).sort(([a], [b]) => a.localeCompare(b));
+  const [order, setOrder] = useState<Order>("area");
+  const figure = (name: string) => {
+    if (measure === "transit") return transit?.neighborhoods[name]?.weekday;
+    const figures = layer?.neighborhoods[name];
+    return (kind ? figures?.by_kind[kind] : figures)?.change;
+  };
+  const groups = arrange(neighborhoods, order, figure);
   return (
     <>
       {measure === "transit" ? (
@@ -472,7 +480,7 @@ function Overview({
         )
       ) : (
         <>
-          <label className="topic">
+          <label className="choice">
             Topic{" "}
             <select
               value={kind ?? ""}
@@ -507,10 +515,25 @@ function Overview({
       )}
       <p className="meta">{MEASURES[measure].note}</p>
       <h3>All neighborhoods</h3>
+      <label className="choice">
+        Sort by{" "}
+        <select
+          value={order}
+          onChange={(event) => setOrder(event.target.value as Order)}
+        >
+          <option value="area">Part of the city</option>
+          <option value="most">
+            {measure === "transit" ? "Most trips" : "Most above the usual"}
+          </option>
+          <option value="least">
+            {measure === "transit" ? "Fewest trips" : "Most below the usual"}
+          </option>
+        </select>
+      </label>
       <div className="areas" onPointerLeave={() => onHot(null)}>
-        {districts.map(([district, members]) => (
-          <section key={district} aria-label={district}>
-            <h4>{district}</h4>
+        {groups.map(([group, members]) => (
+          <section key={group} aria-label={group}>
+            <h4>{group}</h4>
             <ul>
               {members.map(({ name }) => (
                 <li key={name}>

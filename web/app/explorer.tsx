@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useRef, useState } from "react";
 import {
   type Address,
   type Changes,
@@ -15,11 +15,13 @@ import {
   type Reports,
 } from "./api";
 import ChangeCard from "./change-card";
-import City, { openNeighborhood, useCityData, useOpenNeighborhood } from "./city";
-import { findNeighborhoods } from "./city-figures";
+import City, { openNeighborhood, useCityData, useHash } from "./city";
+import { findNeighborhoods, slug } from "./city-figures";
 import Comparison, { MAX_PLACES, PlaceList } from "./comparison";
 import FireCard from "./fire-card";
+import { CompareIcon, MapIcon, Mark, PinIcon } from "./icons";
 import type { Shown } from "./layer-map";
+import SearchBox from "./search-box";
 import StreetCard from "./street-card";
 import TransitCard from "./transit-card";
 import WhatChanged from "./what-changed";
@@ -35,6 +37,13 @@ const PERIODS = [
   { days: 365, label: "1 year" },
 ];
 
+/**
+ * What the address bar says after "#". Anything else is a neighborhood on the
+ * map, or the whole map. Never an address, which stays out of the URL.
+ */
+const ADDRESS = "address";
+const COMPARE = "compare";
+
 export default function Explorer() {
   const [text, setText] = useState("");
   // A new object for every search, so searching again always refetches.
@@ -42,11 +51,22 @@ export default function Explorer() {
   const [matches, setMatches] = useState<Address[]>([]);
   const [areas, setAreas] = useState<Neighborhood[]>([]);
   const [place, setPlace] = useState<Address | null>(null);
-  /** The map of the city, until an address is chosen. */
-  const [exploring, setExploring] = useState(true);
   const [days, setDays] = useState(90);
   const city = useCityData(days);
-  const neighborhood = useOpenNeighborhood(city);
+  const neighborhoods =
+    city.outlines && "data" in city.outlines ? city.outlines.data.neighborhoods : [];
+  const hash = useHash();
+  /** The last thing looked at that was not the comparison. */
+  const [base, setBase] = useState("");
+  if (hash !== COMPARE && hash !== base) setBase(hash);
+  /** The last thing looked at on the map. */
+  const [mapHash, setMapHash] = useState("");
+  if (hash !== COMPARE && hash !== ADDRESS && hash !== mapHash) setMapHash(hash);
+  /** Until something is opened, the page says how to begin. */
+  const [started, setStarted] = useState(false);
+  if (hash && !started) setStarted(true);
+  /** Goes up to start the map again. */
+  const [round, setRound] = useState(0);
   const [mapFocus, setMapFocus] = useState(0);
   const [reports, setReports] = useState<Reports | null>(null);
   const [changes, setChanges] = useState<Loaded<Changes> | null>(null);
@@ -59,23 +79,27 @@ export default function Explorer() {
   const [error, setError] = useState<string | null>(null);
   /** Kept only in this page: a link to it would put addresses in a URL. */
   const [compared, setCompared] = useState<Place[]>([]);
-  const [comparing, setComparing] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const title = useRef<HTMLHeadingElement & HTMLParagraphElement>(null);
-  const compareButton = useRef<HTMLButtonElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const compareLink = useRef<HTMLAnchorElement>(null);
+
+  const neighborhood = neighborhoods.find(({ name }) => slug(name) === mapHash) ?? null;
+  // Reloading the page forgets the address, so there may be none to show.
+  const view =
+    hash === COMPARE ? "compare" : hash === ADDRESS && place ? "address" : "map";
+  const comparing = view === "compare";
+  /** What the page is about, which can be added to the comparison. */
+  const open: Place | null = base === ADDRESS && place ? place : neighborhood;
+  const waiting = search !== null && !error && matches.length === 0;
+  /** Hidden during a search, and back if it finds nothing. */
+  const current = view === "address" && !waiting ? place : null;
 
   useEffect(() => {
     if (!search) return;
     const controller = new AbortController();
     setMatches([]);
     setError(null);
-    if (!search.add) {
-      setPlace(null);
-      // Cleared here too, or the old figures show beside the new address for a moment.
-      setReports(null);
-      setChanges(null);
-    }
     findAddress(search.address, controller.signal).then(
       (found) => {
         setMatches(found.matches);
@@ -112,64 +136,80 @@ export default function Explorer() {
     return () => controller.abort();
   }, [place]);
 
-  // The back button can return to a neighborhood from an address.
+  // Leaving a page also drops what was being searched for there.
   useEffect(() => {
-    const explore = () => showMap();
-    window.addEventListener("hashchange", explore);
-    return () => window.removeEventListener("hashchange", explore);
+    const leave = ({ oldURL }: HashChangeEvent) => {
+      const kept = window.location.hash === `#${ADDRESS}`;
+      if (!kept || new URL(oldURL).hash === `#${COMPARE}`) clearSearch();
+    };
+    window.addEventListener("hashchange", leave);
+    return () => window.removeEventListener("hashchange", leave);
   }, []);
 
-  /** What the page is about, which can be added to the comparison. */
-  const open: Place | null = exploring ? neighborhood : place;
-
-  function choose(found: Address) {
-    setPlace(found);
-    setExploring(false);
-    scrollTo(0, 0);
-  }
-
   /** Also stops a search that has not been answered. */
-  function showMap() {
-    setExploring(true);
-    setComparing(false);
-    setPlace(null);
-    setReports(null);
-    setChanges(null);
+  function clearSearch() {
     setSearch(null);
     setMatches([]);
     setAreas([]);
+    setAdded(null);
     setError(null);
     setText("");
   }
 
-  /** From a button that is about to go, so the keyboard moves to the panel. */
-  function returnToMap() {
-    showMap();
-    setMapFocus((count) => count + 1);
+  function choose(found: Address) {
+    // Already open: clearing its figures would leave nothing to load them again.
+    if (found === place) return;
+    setPlace(found);
+    // Cleared here too, or the old figures show beside the new address for a moment.
+    setReports(null);
+    setChanges(null);
+    window.location.hash = ADDRESS;
+    scrollTo(0, 0);
   }
 
-  function submit(event: FormEvent) {
+  function choosePlace(found: Neighborhood) {
+    clearSearch();
+    // Already open, so nothing else would say that it was found.
+    if (view === "map" && neighborhood === found) setMapFocus((count) => count + 1);
+    openNeighborhood(found.name);
+  }
+
+  /** Back to how the page first opened. */
+  function restart(event: MouseEvent) {
+    // Leave opening it in a new tab to the browser.
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
     event.preventDefault();
-    if (!text.trim()) return;
-    setAreas([]);
+    clearSearch();
+    setPlace(null);
+    setCompared([]);
+    setDays(90);
+    openNeighborhood(null);
+    setStarted(false);
+    setRound((count) => count + 1);
+    scrollTo(0, 0);
+  }
+
+  function submit() {
     if (comparing && compared.length >= MAX_PLACES) {
       setError(`You can compare up to ${MAX_PLACES} places. Remove one first.`);
       return;
     }
-    const found =
-      city.outlines && "data" in city.outlines
-        ? findNeighborhoods(city.outlines.data.neighborhoods, text)
-        : [];
+    const found = findNeighborhoods(neighborhoods, text);
     if (!found.length) {
+      setAreas([]);
       setSearch({ address: text.trim(), add: comparing });
       return;
     }
-    if (!comparing) showMap();
-    // Also drops what an earlier search left behind.
-    else showComparison(true);
+    clearSearch();
     if (found.length > 1) setAreas(found);
-    else if (comparing) addFound(found[0]);
-    else openNeighborhood(found[0].name);
+    else pick(found[0]);
+  }
+
+  function pick(found: Neighborhood) {
+    if (!comparing) choosePlace(found);
+    else if (compared.length >= MAX_PLACES)
+      setError(`You can compare up to ${MAX_PLACES} places. Remove one first.`);
+    else addFound(found);
   }
 
   /** One already there is replaced, which loads its figures again if they failed. */
@@ -184,11 +224,8 @@ export default function Explorer() {
   /** From the search box while comparing. It is then ready for the next one. */
   function addFound(found: Place) {
     add(found);
+    clearSearch();
     setAdded(nameOf(found));
-    setSearch(null);
-    setMatches([]);
-    setAreas([]);
-    setText("");
   }
 
   /** The button pressed is about to go, so keep the keyboard nearby. */
@@ -201,49 +238,52 @@ export default function Explorer() {
     setCompared((list) => list.filter((p) => nameOf(p) !== nameOf(gone)));
     setAdded(null);
     setError(null);
-    // The button pressed is about to go, so keep the keyboard nearby.
-    const staysOpen = comparing || open || compared.length > 1;
-    (staysOpen ? title : input).current?.focus();
+    if (comparing && compared.length === 1) input.current?.focus();
+    else if (view === "map") setMapFocus((count) => count + 1);
+    else title.current?.focus();
   }
 
-  function showComparison(show: boolean) {
-    setComparing(show);
-    // Also stops a search that has not been answered.
-    setSearch(null);
-    setMatches([]);
-    setAreas([]);
-    setAdded(null);
-    setError(null);
-    setText("");
+  // "Add to comparison" turns into the next step, so the keyboard goes there.
+  const justAdded = useRef(false);
+  function addOpen(found: Place) {
+    justAdded.current = true;
+    add(found);
   }
-
-  // After the first render, moving between the two views moves the keyboard too.
-  const wasComparing = useRef(false);
   useEffect(() => {
-    if (comparing === wasComparing.current) return;
-    wasComparing.current = comparing;
-    (comparing ? title : compareButton).current?.focus();
-  }, [comparing]);
+    if (justAdded.current) compareLink.current?.focus();
+    justAdded.current = false;
+  }, [compared]);
+
+  // After the first render, moving between pages moves the keyboard too.
+  const page = view === "address" ? place : view;
+  const before = useRef(page);
+  useEffect(() => {
+    // An address has no title to go to until a search left behind is dropped.
+    if (page === before.current || (view === "address" && !current)) return;
+    before.current = page;
+    if (page === "map") setMapFocus((count) => count + 1);
+    else title.current?.focus({ preventScroll: true });
+  }, [page, current]);
 
   const permits = reports && "data" in reports.permits ? reports.permits.data : null;
   const streets = reports && "data" in reports.streets ? reports.streets.data : null;
   const fire = reports && "data" in reports.fire ? reports.fire.data : null;
   const transit = reports && "data" in reports.transit ? reports.transit.data : null;
 
+  const choosing = areas.length > 0 || (matches.length > 1 && !matches.includes(place!));
   let status = "";
   if (error) status = error;
   else if (areas.length) status = "More than one neighborhood matches. Choose yours.";
-  else if (matches.length > 1 && (comparing || !place))
-    status = "More than one address matches. Choose yours.";
+  else if (choosing) status = "More than one address matches. Choose yours.";
+  else if (waiting) status = "Loading…";
   else if (comparing)
-    status = search
-      ? "Loading…"
-      : added && compared.some((p) => nameOf(p) === added)
+    status =
+      added && compared.some((p) => nameOf(p) === added)
         ? `${added} is in the comparison.`
         : "";
-  else if (place && reports)
+  else if (current && reports)
     status = [
-      (permits || streets || fire || transit) && `Showing results near ${place.address}.`,
+      (permits || streets || fire || transit) && `Showing results near ${current.address}.`,
       "error" in reports.streets && `Street conditions: ${reports.streets.error}`,
       "error" in reports.fire && `Fire and medical activity: ${reports.fire.error}`,
       "error" in reports.transit && `Transit: ${reports.transit.error}`,
@@ -252,201 +292,288 @@ export default function Explorer() {
     ]
       .filter(Boolean)
       .join(" ");
-  else if (search || place) status = "Loading…";
+  else if (current) status = "Loading…";
 
-  const onMap = exploring && !comparing;
-  // On the map, the panel's own title is the only heading of its level.
-  const CompareTitle = onMap ? "p" : "h2";
-  const compareCard = (open || compared.length > 0) && (
-    <section className="card compared" aria-labelledby="compare-title">
-      <CompareTitle id="compare-title" ref={title} tabIndex={-1}>
-        Compare places
-      </CompareTitle>
-      {compared.length > 0 && <PlaceList places={compared} onRemove={remove} />}
-      {open && !compared.some((p) => nameOf(p) === nameOf(open)) && (
-        compared.length < MAX_PLACES ? (
-          <button
-            type="button"
-            onClick={() => {
-              add(open);
-              title.current?.focus();
-            }}
-          >
-            Add to comparison
+  const failed =
+    current && [...Object.values(reports ?? {}), changes].some((one) => one && "error" in one);
+  // A line of its own under the header, so it never covers what is on the page.
+  // Anything else is said on the page too, or is over in a moment.
+  const statusClass = comparing
+    ? "found"
+    : error || areas.length > 0 || matches.length > 1 || failed
+      ? "found strip"
+      : waiting && view === "map"
+        ? "found over"
+        : "found quiet";
+
+  const searchBox = (
+    <>
+      <SearchBox
+        label={
+          comparing
+            ? "Add a Seattle address or neighborhood"
+            : "Seattle address or neighborhood"
+        }
+        button={comparing ? "Add" : "Search"}
+        text={text}
+        onText={setText}
+        neighborhoods={neighborhoods}
+        onPick={pick}
+        onSubmit={submit}
+        input={input}
+      />
+      <div className={statusClass}>
+        <p role="status">{status}</p>
+        {areas.length > 0 && (
+          <ul className="matches" aria-label="Matching neighborhoods">
+            {areas.map((area) => (
+              <li key={area.name}>
+                <button
+                  type="button"
+                  onClick={() => (comparing ? addChoice(area) : choosePlace(area))}
+                >
+                  {area.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {matches.length > 1 && (
+          <ul className="matches" aria-label="Matching addresses">
+            {matches.map((match) => (
+              <li key={match.address}>
+                <button
+                  type="button"
+                  aria-pressed={match === place}
+                  onClick={() => (comparing ? addChoice(match) : choose(match))}
+                >
+                  {match.address}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </>
+  );
+
+  const period = (
+    <fieldset className="period">
+      <legend>Last</legend>
+      {PERIODS.map((one) => (
+        <label key={one.days}>
+          <input
+            type="radio"
+            name="days"
+            checked={days === one.days}
+            onChange={() => setDays(one.days)}
+          />
+          <span>{one.label}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+
+  const included = open !== null && compared.some((p) => nameOf(p) === nameOf(open));
+  const actions = open && (
+    <div className="actions">
+      {included ? (
+        <>
+          <a className="button" ref={compareLink} href={`#${COMPARE}`}>
+            {compared.length > 1
+              ? `Compare ${compared.length} places`
+              : "Add another place"}
+          </a>
+          <button type="button" className="quiet-button" onClick={() => remove(open)}>
+            Remove from comparison
           </button>
-        ) : (
-          <p>That is the most you can compare. Remove one to add another.</p>
-        )
-      )}
-      {compared.length > 0 && (
-        <button
-          type="button"
-          ref={compareButton}
-          onClick={() => showComparison(true)}
-        >
-          {compared.length > 1
-            ? `Compare ${compared.length} places`
-            : "Add another place"}
+        </>
+      ) : compared.length < MAX_PLACES ? (
+        <button type="button" onClick={() => addOpen(open)}>
+          Add to comparison
         </button>
+      ) : (
+        <p className="meta">
+          You are comparing {MAX_PLACES} places, which is the most. Remove one to
+          add another.
+        </p>
       )}
+    </div>
+  );
+
+  const welcome = !started && (
+    <section className="welcome" aria-labelledby="welcome-title">
+      <h2 id="welcome-title">What is changing around Seattle?</h2>
+      <p>
+        See street conditions, emergency calls, transit and building permits,
+        compared with past years. Every number has a source.
+      </p>
+      <ul>
+        <li>
+          <MapIcon />
+          <div>
+            <strong>Just exploring?</strong>
+            <p>Click a neighborhood on the map, or pick one from the list below.</p>
+          </div>
+        </li>
+        <li>
+          <PinIcon />
+          <div>
+            <strong>Have an address in mind?</strong>
+            <p>
+              See what is within half a mile of it, then compare it with other
+              places.
+            </p>
+            <div className="actions">
+              <button type="button" onClick={() => input.current?.focus()}>
+                Look it up
+              </button>
+              <a className="button quiet-button" href={`#${COMPARE}`}>
+                Compare places
+              </a>
+            </div>
+          </div>
+        </li>
+      </ul>
     </section>
   );
 
   return (
     <>
-      <form onSubmit={submit}>
-        <label htmlFor="address">
-          {comparing
-            ? "Add a Seattle address or neighborhood"
-            : "Seattle address or neighborhood"}
-        </label>
-        <div className="row">
-          <input
-            id="address"
-            ref={input}
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            autoComplete="street-address"
-            list="neighborhoods"
-            maxLength={100}
-            required
+      <header className="top">
+        <h1>
+          <a href="/" title="Start over" onClick={restart}>
+            <Mark />
+            Aspect Seattle
+          </a>
+        </h1>
+        {!comparing && searchBox}
+        <nav aria-label="Main">
+          <a href="#" aria-current={view === "map" ? "page" : undefined}>
+            <MapIcon />
+            Map
+          </a>
+          <a href={`#${COMPARE}`} aria-current={comparing ? "page" : undefined}>
+            <CompareIcon />
+            Compare
+            {compared.length > 0 && (
+              <span className="count">
+                {compared.length}
+                <span className="unseen">
+                  {compared.length === 1 ? " place" : " places"}
+                </span>
+              </span>
+            )}
+          </a>
+        </nav>
+      </header>
+      <main>
+        {view === "map" ? (
+          <City
+            key={round}
+            data={city}
+            selected={neighborhood}
+            days={days}
+            focus={mapFocus}
+            welcome={welcome}
+            actions={actions}
+            period={period}
           />
-          <datalist id="neighborhoods">
-            {city.outlines &&
-              "data" in city.outlines &&
-              city.outlines.data.neighborhoods.map(({ name }) => (
-                <option key={name} value={name} />
-              ))}
-          </datalist>
-          <button type="submit">{comparing ? "Add" : "Search"}</button>
-        </div>
-        <p className="hint">
-          The address goes only to our own server.
-          {!onMap &&
-            " The map background comes from OpenFreeMap, which can see your IP address and the area you view."}
-        </p>
-      </form>
-
-      <fieldset>
-        <legend>Period</legend>
-        {PERIODS.map((period) => (
-          <label key={period.days}>
-            <input
-              type="radio"
-              name="days"
-              checked={days === period.days}
-              onChange={() => setDays(period.days)}
-            />
-            {period.label}
-          </label>
-        ))}
-      </fieldset>
-
-      <p role="status">{status}</p>
-
-      {areas.length > 0 && (
-        <ul className="matches" aria-label="Matching neighborhoods">
-          {areas.map((area) => (
-            <li key={area.name}>
+        ) : comparing ? (
+          <section className="card" aria-label="Compare places">
+            <button
+              type="button"
+              className="plain"
+              onClick={() =>
+                (window.location.hash = open && open === place ? ADDRESS : mapHash)
+              }
+            >
+              {open ? `Back to ${nameOf(open)}` : "Back to the map of Seattle"}
+            </button>
+            <h2 ref={title} tabIndex={-1}>
+              {compared.length < 2
+                ? "Compare places"
+                : `${compared.length} places, ${days === 365 ? "past year" : `last ${days} days`}`}
+            </h2>
+            {searchBox}
+            {period}
+            {compared.length < 2 ? (
+              <>
+                <PlaceList places={compared} onRemove={remove} />
+                <p>
+                  Add {compared.length ? "one more place" : "two places"} with the
+                  search box. Each can be an address or a neighborhood.
+                </p>
+              </>
+            ) : (
+              <Comparison
+                places={compared}
+                city={city}
+                days={days}
+                onRemove={remove}
+              />
+            )}
+          </section>
+        ) : (
+          <>
+            <div className="page-head">
               <button
                 type="button"
-                onClick={() => {
-                  if (comparing) {
-                    addChoice(area);
-                    return;
-                  }
-                  returnToMap();
-                  openNeighborhood(area.name);
-                }}
+                className="plain"
+                onClick={() => (window.location.hash = mapHash)}
               >
-                {area.name}
+                {neighborhood
+                  ? `Back to ${neighborhood.name}`
+                  : "Back to the map of Seattle"}
               </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {matches.length > 1 && (
-        <ul className="matches" aria-label="Matching addresses">
-          {matches.map((match) => (
-            <li key={match.address}>
-              <button
-                type="button"
-                aria-pressed={match === place}
-                onClick={() => (comparing ? addChoice(match) : choose(match))}
-              >
-                {match.address}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {onMap ? (
-        <City data={city} selected={neighborhood} days={days} focus={mapFocus}>
-          {compareCard}
-        </City>
-      ) : comparing ? (
-        <section className="card" aria-label="Compare places">
-          <button type="button" className="plain" onClick={() => showComparison(false)}>
-            {open ? `Back to ${nameOf(open)}` : "Back to the map of Seattle"}
-          </button>
-          <h2 ref={title} tabIndex={-1}>
-            {compared.length < 2
-              ? "Compare places"
-              : `${compared.length} places, ${days === 365 ? "past year" : `last ${days} days`}`}
-          </h2>
-          {compared.length < 2 ? (
-            <>
-              <PlaceList places={compared} onRemove={remove} />
-              <p>
-                Add {compared.length ? "one more place" : "two places"} with the
-                search box. Each can be an address or a neighborhood.
+              {current && (
+                <>
+                  <h2 ref={title} tabIndex={-1}>
+                    {current.address}
+                  </h2>
+                  <p className="meta">Everything here is within half a mile.</p>
+                  {actions}
+                  {period}
+                </>
+              )}
+            </div>
+            {(waiting || !reports) && (
+              <p className="card" aria-hidden="true">
+                Loading…
               </p>
-            </>
-          ) : (
-            <Comparison
-              places={compared}
-              city={city}
-              days={days}
-              onRemove={remove}
-            />
-          )}
-        </section>
-      ) : (
-        <>
-          <button type="button" className="plain" onClick={returnToMap}>
-            Back to the map of Seattle
-          </button>
-          {compareCard}
-          {place && !changes && <p className="card">Loading what changed…</p>}
-          {place && changes && "data" in changes && (
-            <WhatChanged
-              data={changes.data}
-              address={place.address}
-              days={days}
-              periods={PERIODS}
-            />
-          )}
-          {place && (permits || streets || fire?.map || transit) && (
-            <LayerMap
-              latitude={place.latitude}
-              longitude={place.longitude}
-              radiusMiles={RADIUS_MILES}
-              permits={permits?.permits ?? null}
-              squares={streets?.squares ?? null}
-              calls={fire?.map ?? null}
-              stops={transit?.stops ?? null}
-              shown={shown}
-              onShownChange={setShown}
-            />
-          )}
-          {streets && <StreetCard data={streets} radiusMiles={RADIUS_MILES} />}
-          {fire && <FireCard data={fire} radiusMiles={RADIUS_MILES} />}
-          {transit && <TransitCard data={transit} />}
-          {permits && <ChangeCard data={permits} radiusMiles={RADIUS_MILES} />}
-        </>
-      )}
+            )}
+            {current && changes && "data" in changes && (
+              <WhatChanged
+                data={changes.data}
+                address={current.address}
+                days={days}
+                periods={PERIODS}
+              />
+            )}
+            {current && (permits || streets || fire?.map || transit) && (
+              <LayerMap
+                latitude={current.latitude}
+                longitude={current.longitude}
+                radiusMiles={RADIUS_MILES}
+                permits={permits?.permits ?? null}
+                squares={streets?.squares ?? null}
+                calls={fire?.map ?? null}
+                stops={transit?.stops ?? null}
+                shown={shown}
+                onShownChange={setShown}
+              />
+            )}
+            {current && streets && <StreetCard data={streets} radiusMiles={RADIUS_MILES} />}
+            {current && fire && <FireCard data={fire} radiusMiles={RADIUS_MILES} />}
+            {current && transit && <TransitCard data={transit} />}
+            {current && permits && <ChangeCard data={permits} radiusMiles={RADIUS_MILES} />}
+            <footer>
+              The map background comes from OpenFreeMap, which can see your IP
+              address and the area you view.
+            </footer>
+          </>
+        )}
+      </main>
     </>
   );
 }
