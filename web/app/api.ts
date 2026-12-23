@@ -89,7 +89,7 @@ export type StreetConditions = {
 
 export type CallGroup = "medical" | "fire" | "other";
 
-type CallCounts = {
+export type CallCounts = {
   calls: number;
   past: (Period & { calls: number })[];
   past_average: number | null;
@@ -103,6 +103,8 @@ export type FireCalls = {
   };
   citywide: CallCounts;
   citywide_without_location: number;
+  /** The last 60 full months, oldest first, whatever the period is. */
+  months: Month[];
 };
 
 export const GROUPS: Record<CallGroup, string> = {

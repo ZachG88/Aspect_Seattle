@@ -1,5 +1,17 @@
-import { type CallGroup, type FireCalls, GROUPS } from "./api";
+import {
+  type CallCounts,
+  type CallGroup,
+  type FireCalls,
+  GROUPS,
+} from "./api";
 import { Comparison, formatPeriod, SourceNote } from "./card-parts";
+import Trends, { type History } from "./trends";
+
+const toHistory = ({ calls, past, past_average }: CallCounts): History => ({
+  now: calls,
+  past: past.map((year) => ({ last_day: year.last_day, count: year.calls })),
+  past_average,
+});
 
 /** Totals only. Single calls are never listed or put on the map. */
 export default function FireCard({
@@ -33,6 +45,18 @@ export default function FireCard({
           ["Citywide", { ...citywide, now: citywide.calls }],
         ]}
       />
+      <p className="meta">
+        Two common types of medical call stop appearing after May 31, 2025, so
+        fewer calls since then may be a change in how they are recorded.
+      </p>
+      <Trends
+        noun="calls"
+        period={period}
+        nearby={toHistory(nearby)}
+        citywide={toHistory(citywide)}
+        months={data.months}
+      />
+
       <Comparison
         caption="Nearby calls by group"
         heading="Group"
@@ -47,9 +71,7 @@ export default function FireCard({
         <p>
           These are calls the Fire Department was sent to, not confirmed fires
           or injuries, and they include false alarms. Everything else means
-          crashes, rescues, hazards and calls the city does not explain. Two
-          common types of medical call stop appearing after May 31, 2025, so
-          fewer calls since then may be a change in how they are recorded.
+          crashes, rescues, hazards and calls the city does not explain.
           Single calls are never listed or put on the map.{" "}
           {data.citywide_without_location > 0 &&
             `Nearby counts leave out calls with no location: ${data.citywide_without_location} citywide in this period.`}

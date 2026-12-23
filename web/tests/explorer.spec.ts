@@ -102,6 +102,10 @@ const FIRE = {
   },
   citywide: { calls: 28800, past: [], past_average: 29484.8 },
   citywide_without_location: 39,
+  months: [
+    { first_day: "2026-10-01", nearby: 1070, citywide: 9600 },
+    { first_day: "2026-11-01", nearby: 1040, citywide: 9400 },
+  ],
 };
 
 type Options = {
@@ -559,6 +563,10 @@ test("shows fire and medical totals with their comparison and limits", async ({
   await expect(
     fire.getByRole("link", { name: "Seattle Real Time Fire 911 Calls" }),
   ).toHaveAttribute("href", FIRE.source.url);
+  await expect(fire.getByRole("group", { name: "Nearby calls, by year" })).toContainText(
+    "20263,214",
+  );
+  await expect(fire.getByRole("group", { name: "Nearby calls, by month" })).toBeVisible();
   expect(asked).toHaveLength(1);
   expect(new URL(asked[0]).search).toBe(
     "?latitude=47.6&longitude=-122.33&radius_miles=0.5&days=90",
