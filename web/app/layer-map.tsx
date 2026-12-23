@@ -7,7 +7,7 @@ import {
   type CallSquare,
   describePark,
   type FireCalls,
-  type FireStation,
+  type FireStations,
   formatDay,
   formatMonth,
   KINDS,
@@ -56,7 +56,7 @@ type Props = {
   stops: Stop[] | null;
   /** These two can arrive after the map is drawn. */
   routes: RouteLine[] | null;
-  stations: FireStation[] | null;
+  stations: FireStations | null;
   parks: Park[] | null;
   /** Kept by the page, so a choice outlasts the map when the period changes. */
   shown: Shown;
@@ -409,7 +409,7 @@ export default function LayerMap(props: Props) {
         const index = event.features![0].properties.index;
         popup.current = new maplibregl.Popup({ maxWidth: "280px" })
           .setLngLat(event.lngLat)
-          .setDOMContent(stationContent(latest.current.stations![index]))
+          .setDOMContent(stationContent(latest.current.stations!.stations[index], latest.current.stations!.source))
           .addTo(map);
       });
       // Not for one layer, because a thin line is hard to hit exactly.
@@ -514,7 +514,7 @@ export default function LayerMap(props: Props) {
   }, [ready, routes]);
 
   useEffect(() => {
-    if (ready) setStations(ready, stations ?? []);
+    if (ready) setStations(ready, stations?.stations ?? []);
   }, [ready, stations]);
 
   useEffect(() => {

@@ -340,7 +340,7 @@ Checked 2026-12-23. The maps mark each station with its number and address. They
 - **Source:** [Fire Stations](https://data.seattle.gov/dataset/Fire-Stations/jt4j-einu), from the city's ArcGIS server. It has 36 rows. The columns used are `STNID`, `ADDRESS` and the point.
 - **Left out:** the department's headquarters (`SFD HQ`), which the city says is not an active station, and Harborview Medical Center (`HMC`). That leaves 34 stations.
 - **Age:** the city last edited it on 2023-11-30 (UTC). The site shows that date. All 34 station numbers match the Fire Department's [own list](https://seattle.gov/fire/about-us/fire-stations), read from a stored copy, and so do the addresses except Station 32's, which the page gives as 4700 38th Ave SW and the dataset as 3715 SW Alaska St.
-- **Gap:** Station 31 is listed at its interim address, 10503 Interlake Ave N. The city planned to finish its new building at 11302 Meridian Ave N by the end of 2025, and we could not confirm whether it has moved.
+- **Station 31** is listed at its interim address, 10503 Interlake Ave N, which appears to be right as of 2026-12-23. The city's permit record [7174697-CN](https://data.seattle.gov/resource/76t5-zqzr.json?permitnum=7174697-CN) asks to keep the interim station there for 24 more months while the new one is built. The record has no date, but neighboring numbers are from December 2026. The Fire Department has not confirmed it. The point will be wrong once the new building at 11302 Meridian Ave N opens, unless the city updates the list.
 - **Terms:** the dataset disclaims accuracy and states no license. *Inference:* the city's Open Data Policy covers it. Confirm before launch, together with the address list.
 
 ## Parks

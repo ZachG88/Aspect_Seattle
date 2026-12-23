@@ -1302,6 +1302,142 @@ test("a line on top of a street request square answers the click", async ({ page
   await expect(page.locator(".maplibregl-popup")).toHaveCount(1);
 });
 
+/** The color of the map this many miles from the address, as "red,green,blue". */
+async function colorAt(page: Page, milesNorth: number, milesEast: number) {
+  const box = (await mapOf(page).boundingBox())!;
+  const pixelsPerMile = (box.height / 2 - 16) / 0.5;
+  const shot = await page.screenshot({
+    clip: {
+      x: Math.round(box.x + box.width / 2 + milesEast * pixelsPerMile),
+      // A line is only a few pixels wide, so look for the darkest one across it.
+      y: Math.round(box.y + box.height / 2 - milesNorth * pixelsPerMile) - 4,
+      width: 1,
+      height: 9,
+    },
+  });
+  return page.evaluate(async (base64) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${base64}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const draw = canvas.getContext("2d")!;
+    draw.drawImage(image, 0, 0);
+    const { data } = draw.getImageData(0, 0, image.width, image.height);
+    const pixels = Array.from({ length: data.length / 4 }, (_, i) => [
+      ...data.slice(i * 4, i * 4 + 3),
+    ]);
+    const light = (pixel: number[]) => pixel.reduce((sum, value) => sum + value, 0);
+    return pixels.sort((a, b) => light(a) - light(b))[0].join(",");
+  }, shot.toString("base64"));
+}
+
+const DARKENED = "18,48,58";
+
+test("darkens the routes of a selected line or stop until its popup closes", async ({ page }) => {
+  await open(page, {
+    streets: { squares: [] },
+    parks: (route) => route.fulfill({ json: { ...PARKS, parks: [] } }),
+    lines: (route) =>
+      route.fulfill({ json: { routes: [line("D Line", 0.4), line("R5", 0.1)] } }),
+  });
+  await search(page);
+  await expect(page.getByRole("checkbox", { name: "Transit routes" })).toBeVisible();
+  const popup = page.locator(".maplibregl-popup");
+  const close = popup.getByRole("button", { name: "Close popup" });
+  // Beside the popup, on each line.
+  const dLine = () => colorAt(page, 0.4, 0.25);
+  const other = () => colorAt(page, 0.1, 0.25);
+
+  await clickAt(page, 0.4);
+  await expect(popup).toContainText("D Line");
+  await expect.poll(dLine).toBe(DARKENED);
+  expect(await other()).not.toBe(DARKENED);
+  await close.click();
+  await expect.poll(dLine).not.toBe(DARKENED);
+
+  // The stop is on the D Line and the R1, and far from both lines drawn here.
+  await clickAt(page, -0.3);
+  await expect(popup).toContainText("Test Ave & Pine St");
+  await expect.poll(dLine).toBe(DARKENED);
+  expect(await other()).not.toBe(DARKENED);
+  await close.click();
+  await expect.poll(dLine).not.toBe(DARKENED);
+});
+
+test("only the topmost of a permit, stop, station and line answers a click", async ({ page }) => {
+  const latitude = PINE.latitude + milesNorth(0.2);
+  const permits = [{ ...NORTH, latitude }];
+  const stops = [{ ...TRANSIT.stops[0], latitude }];
+  await open(page, {
+    report: { permits },
+    streets: { squares: [] },
+    transit: (route) => route.fulfill({ json: { ...TRANSIT, stops } }),
+    lines: (route) => route.fulfill({ json: { routes: [line("D Line", 0.2)] } }),
+  });
+  await search(page);
+  await expect(page.getByRole("checkbox", { name: "Transit routes" })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Fire stations" })).toBeVisible();
+  const popup = page.locator(".maplibregl-popup");
+  for (const [text, layer] of [
+    ["Addition or alteration", "Building permits"],
+    ["Test Ave & Pine St", "Transit stops"],
+    ["Fire Station 18", "Fire stations"],
+    ["Transit route here", "Transit routes"],
+  ]) {
+    await expect(async () => {
+      await clickAt(page, 0.2);
+      await expect(popup).toContainText(text, { timeout: 500 });
+    }).toPass({ timeout: 15_000 });
+    await expect(popup).toHaveCount(1);
+    await popup.getByRole("button", { name: "Close popup" }).click();
+    await page.getByRole("checkbox", { name: layer }).uncheck();
+  }
+});
+
+test("adds less frequent buses to the city map on zooming in", async ({ page }) => {
+  const { latitude, longitude } = HOODS.neighborhoods.find(({ name }) => name === "Broadway")!.label;
+  const across = (offset: number) => ({
+    type: "MultiLineString",
+    coordinates: [
+      [
+        [longitude - 0.2, latitude + offset],
+        [longitude + 0.2, latitude + offset],
+      ],
+    ],
+  });
+  await open(page, {
+    lines: (route) =>
+      route.fulfill({
+        json: {
+          routes: [
+            line("Often", 0, { frequent: true, line: across(0) }),
+            line("Seldom", 0, { line: across(0) }),
+          ],
+        },
+      }),
+  });
+  await tab(page, "Transit").click();
+  const tip = page.locator(".maplibregl-popup.tip");
+  /** The lines start 20 pixels below the middle of the map, twice as far once zoomed in. */
+  const point = async (below: number) => {
+    const box = (await cityMap(page).boundingBox())!;
+    await page.mouse.move(box.x + 5, box.y + box.height / 2);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + below);
+  };
+  await expect(async () => {
+    await point(20);
+    await expect(tip).toContainText(/Routes here: Often$/, { timeout: 500 });
+  }).toPass({ timeout: 15_000 });
+
+  await cityMap(page).getByRole("button", { name: "Zoom in" }).click();
+  await expect(async () => {
+    await point(40);
+    await expect(tip).toContainText("Routes here: Often, Seldom", { timeout: 500 });
+  }).toPass({ timeout: 15_000 });
+});
+
 test("a line or a fire station on top of a park answers the click", async ({ page }) => {
   const park = { ...parkAt("Big Park", 0, []), outline: box(-122.35, 47.58, -122.31, 47.62) };
   await open(page, {
@@ -1326,6 +1462,7 @@ test("shows a fire station with its address and the age of the list", async ({ p
   await clickAt(page, 0.2);
   await expect(page.locator(".maplibregl-popup")).toContainText("Fire Station 18");
   await expect(page.locator(".maplibregl-popup")).toContainText("1521 NW MARKET ST");
+  await expect(page.locator(".maplibregl-popup")).toContainText("City list last updated Nov 29, 2023");
   await expect(page.locator(".address-page > footer")).toContainText("Updated by the city Nov 29, 2023");
 });
 

@@ -63,7 +63,7 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 - Before launch, keep search locations out of the server logs and limit how often one visitor can search. See [what we keep about searches](docs/data-sources.md#address-search).
 - A comparison says whether an address's change is unusual, but not a neighborhood's. That rule is set for addresses only.
 - A comparison is lost when the page reloads and cannot be shared as a link, because a link would put addresses in a URL.
-- The city last edited its [fire station list](docs/data-sources.md#fire-stations) in November 2023, and it states no license. Station 31 may have moved since.
+- The city last edited its [fire station list](docs/data-sources.md#fire-stations) in November 2023, and it states no license. The point for Station 31 is its interim site and will be wrong once its new building opens, unless the city updates the list.
 - The squares, route lines and fire stations on the maps cannot be reached by keyboard. The transit card lists the routes, but nothing lists the stations. The cards and the neighborhood panel give the totals, but not each square's.
 - When zoomed in, the main map shows blocks for street requests only. Permits and transit stops appear on an address's map.
 - Over half of the fire and medical squares near a typical address are blank, because their calls could point to one place. See [the rules](docs/data-sources.md#real-time-fire-911-calls).

@@ -715,7 +715,7 @@ export default function Explorer() {
                   calls={fire?.map ?? null}
                   stops={transit?.stops ?? null}
                   routes={routes}
-                  stations={stations?.stations ?? null}
+                  stations={stations}
                   parks={parks?.parks ?? null}
                   shown={shown}
                   onShownChange={setShown}

@@ -1,6 +1,6 @@
 import type * as GeoJSON from "geojson";
 import type * as maplibregl from "maplibre-gl";
-import type { FireStation, RouteLine, Transit } from "./api";
+import { type FireStation, formatTime, type RouteLine, type Source, type Transit } from "./api";
 
 /**
  * Transit routes and fire stations, drawn quietly under what each map is about.
@@ -284,7 +284,8 @@ export function stationAt(
   return found && stations[found.properties.index];
 }
 
-export function stationContent({ number, address }: FireStation) {
+/** The list is old, so the popup says when the city last edited it. */
+export function stationContent({ number, address }: FireStation, source: Source) {
   const root = document.createElement("div");
   const title = document.createElement("strong");
   title.textContent = `Fire Station ${number}`;
@@ -293,6 +294,11 @@ export function stationContent({ number, address }: FireStation) {
     const text = document.createElement("p");
     text.textContent = address;
     root.append(text);
+  }
+  if (source.source_updated_at) {
+    const age = document.createElement("p");
+    age.textContent = `City list last updated ${formatTime(source.source_updated_at)}.`;
+    root.append(age);
   }
   return root;
 }
