@@ -8,7 +8,7 @@ import {
 } from "./api";
 import { formatPeriod, SourceNote } from "./card-parts";
 
-const LAYERS: Record<LayerKey, { title: string; noun: string }> = {
+export const LAYERS: Record<LayerKey, { title: string; noun: string }> = {
   building_permits: { title: "Building permits", noun: "permits" },
   service_requests: { title: "Street requests", noun: "requests" },
   fire_calls: { title: "Fire and medical calls", noun: "calls" },
@@ -23,6 +23,9 @@ const NAMES: Record<LayerKey, Record<string, string>> = {
   fire_calls: GROUPS,
 };
 
+export const CALLS_CAVEAT =
+  "Two common types of medical call stop appearing after May 31, 2025, so fewer calls may be a change in how they are recorded.";
+
 const VERDICTS = {
   unusual_rise: "Unusual rise",
   unusual_drop: "Unusual drop",
@@ -30,7 +33,7 @@ const VERDICTS = {
   too_few: "Too few to judge",
 };
 
-const number = (value: number) => value.toLocaleString("en-US");
+export const number = (value: number) => value.toLocaleString("en-US");
 
 function percent(change: number) {
   const share = Math.round(Math.abs(change) * 100);
@@ -56,17 +59,7 @@ export default function WhatChanged({
       <p className="meta">
         Within 0.5 miles, compared with the same dates in past years.
       </p>
-      <p className="meta legend">
-        <span>
-          <span className="here" /> This address
-        </span>
-        <span>
-          <span className="band" /> 8 in 10 Seattle addresses
-        </span>
-        <span>
-          <span className="middle" /> Middle Seattle address
-        </span>
-      </p>
+      <StripLegend />
 
       <ul>
         {data.layers.map((layer) => (
@@ -117,34 +110,14 @@ export default function WhatChanged({
         </tbody>
       </table>
 
-      <details>
-        <summary>How we decide what is unusual</summary>
-        <p>A count is unusual only if all of these are true:</p>
-        <ul className="rule">
-          <li>
-            It is higher, or lower, than on the same dates in every past year we
-            have, up to five.
-          </li>
-          <li>
-            It rose more, or dropped more, against its past average than at 9 in
-            10 of the Seattle addresses we can compare. We measure the same
-            2,000 addresses each time and leave out those that usually have fewer
-            than 10.
-          </li>
-          <li>This address usually has at least 10.</li>
-        </ul>
-        <p>
-          If fewer than 1 in 10 of the measured addresses are left, or they have
-          not been measured yet, there is no citywide comparison.
-        </p>
-      </details>
+      <UnusualRule />
 
       <footer>
         <p>
           Unusual does not mean good or bad. More street requests can mean more
           neighbors reporting, not worse streets.
           {data.layers.some(({ key }) => key === "fire_calls") &&
-            " Two common types of medical call stop appearing after May 31, 2025, so fewer calls may be a change in how they are recorded."}
+            ` ${CALLS_CAVEAT}`}
         </p>
         {data.layers.map(({ key, source }) => (
           <SourceNote key={key} source={source} />
@@ -154,7 +127,49 @@ export default function WhatChanged({
   );
 }
 
-function Verdict({ change }: { change: Change }) {
+export function StripLegend() {
+  return (
+    <p className="meta legend">
+      <span>
+        <span className="here" /> This address
+      </span>
+      <span>
+        <span className="band" /> 8 in 10 Seattle addresses
+      </span>
+      <span>
+        <span className="middle" /> Middle Seattle address
+      </span>
+    </p>
+  );
+}
+
+export function UnusualRule() {
+  return (
+    <details>
+      <summary>How we decide what is unusual</summary>
+      <p>A count is unusual only if all of these are true:</p>
+      <ul className="rule">
+        <li>
+          It is higher, or lower, than on the same dates in every past year we
+          have, up to five.
+        </li>
+        <li>
+          It rose more, or dropped more, against its past average than at 9 in
+          10 of the Seattle addresses we can compare. We measure the same
+          2,000 addresses each time and leave out those that usually have fewer
+          than 10.
+        </li>
+        <li>This address usually has at least 10.</li>
+      </ul>
+      <p>
+        If fewer than 1 in 10 of the measured addresses are left, or they have
+        not been measured yet, there is no citywide comparison.
+      </p>
+    </details>
+  );
+}
+
+export function Verdict({ change }: { change: Change }) {
   const unusual = change.verdict?.startsWith("unusual");
   return (
     <span className={unusual ? "verdict unusual" : "verdict"}>
@@ -163,9 +178,14 @@ function Verdict({ change }: { change: Change }) {
   );
 }
 
+/** Follows a count, such as ", usually about 12 (50% more)". */
+export const againstUsual = ({ past_average, change }: Change) =>
+  (past_average === null ? "" : `, usually about ${number(past_average)}`) +
+  (change === null ? "" : ` (${percent(change)})`);
+
 function Layer({ layer, change }: { layer: LayerKey; change: Change }) {
   const { title, noun } = LAYERS[layer];
-  const { count, past_average, biggest_difference: biggest } = change;
+  const { count, biggest_difference: biggest } = change;
   return (
     <li>
       <div className="heading">
@@ -174,8 +194,7 @@ function Layer({ layer, change }: { layer: LayerKey; change: Change }) {
       </div>
       <p>
         <strong>{number(count)}</strong> {noun}
-        {past_average !== null && `, usually about ${number(past_average)}`}
-        {change.change !== null && ` (${percent(change.change)})`}
+        {againstUsual(change)}
       </p>
       {change.change !== null && <Strip change={change} at={change.change} />}
       <p className="meta">
@@ -189,7 +208,7 @@ function Layer({ layer, change }: { layer: LayerKey; change: Change }) {
 }
 
 /** From none to double the usual count. The text beside it says the same. */
-function Strip({ change, at }: { change: Change; at: number }) {
+export function Strip({ change, at }: { change: Change; at: number }) {
   const { citywide, verdict } = change;
   const x = (value: number) => 50 + 50 * Math.min(Math.max(value, -1), 1);
   return (
@@ -221,7 +240,7 @@ function Strip({ change, at }: { change: Change; at: number }) {
   );
 }
 
-function explain({ change, citywide, verdict, past }: Change, noun: string) {
+export function explain({ change, citywide, verdict, past }: Change, noun: string) {
   const years = past.length + 1;
   if (past.length === 0) return "There are no past years to compare with.";
   if (change === null)

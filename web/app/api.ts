@@ -270,6 +270,27 @@ export function getChanges(place: Address, signal: AbortSignal) {
   );
 }
 
+/** What a comparison shows for one place, over every period at once. */
+export type Figures = { changes: Loaded<Changes>; transit: Loaded<Transit> };
+
+export async function getFigures(
+  place: Address,
+  signal: AbortSignal,
+): Promise<Figures> {
+  const query = new URLSearchParams({
+    latitude: String(place.latitude),
+    longitude: String(place.longitude),
+  });
+  const [changes, transit] = await Promise.all([
+    getChanges(place, signal),
+    fetchJson<Transit>(`/v1/transit?${query}`, { signal }).then(
+      (data) => ({ data }),
+      (reason: Error) => ({ error: reason.message }),
+    ),
+  ]);
+  return { changes, transit };
+}
+
 /** Fetch JSON, or throw an error whose message can be shown to the reader. */
 async function fetchJson<T>(url: string, init: RequestInit): Promise<T> {
   const response = await fetch(url, init).catch(() => {
