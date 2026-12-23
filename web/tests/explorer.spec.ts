@@ -80,6 +80,10 @@ const STREETS = {
   },
   citywide: { requests: 33998, past: [], past_average: 31886.3 },
   citywide_without_location: 4,
+  months: [
+    { first_day: "2026-10-01", nearby: 700, citywide: 12000 },
+    { first_day: "2026-11-01", nearby: 650, citywide: 11000 },
+  ],
   squares: [] as object[],
 };
 
@@ -668,4 +672,50 @@ test("offers 60 days", async ({ page }) => {
   await page.getByLabel("60 days").check();
   await search(page);
   await expect.poll(() => asked.map((a) => a.days)).toEqual(["60"]);
+});
+
+test("charts street requests by year and by month", async ({ page }) => {
+  await open(page);
+  await search(page);
+  const years = streetCard(page).getByRole("group", {
+    name: "Nearby street requests, by year",
+  });
+  await expect(years.getByRole("listitem")).toHaveText([
+    "20262,080",
+    "20251,500",
+    "20241,601",
+  ]);
+  await expect(years).toContainText("Past average: 1,550.5");
+  await expect(streetCard(page)).toContainText(
+    "November 2026: 650 nearby, 11,000 citywide",
+  );
+  await expect(streetCard(page)).toContainText(
+    "Full months from October 2026 to November 2026",
+  );
+});
+
+test("explains the squares only while they are on the map", async ({ page }) => {
+  const streets = {
+    squares: [
+      { south: 47.6, north: 47.601, west: -122.331, east: -122.3295, requests: 7, by_topic: { potholes: 7 } },
+    ],
+  };
+  await open(page, { streets });
+  await search(page);
+  const note = page.getByText("Each square is about one block");
+  await expect(note).toBeVisible();
+  await page.getByRole("checkbox", { name: "Street requests" }).uncheck();
+  await expect(note).toHaveCount(0);
+});
+
+test("does not explain the squares when the map fails", async ({ page }) => {
+  const streets = {
+    squares: [
+      { south: 47.6, north: 47.601, west: -122.331, east: -122.3295, requests: 7, by_topic: { potholes: 7 } },
+    ],
+  };
+  await open(page, { streets, map: (route) => route.abort() });
+  await search(page);
+  await expect(page.getByText("The map could not be loaded")).toBeVisible();
+  await expect(page.getByText("Each square is about one block")).toHaveCount(0);
 });

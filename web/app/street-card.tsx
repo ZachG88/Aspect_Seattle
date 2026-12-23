@@ -1,5 +1,17 @@
-import { type StreetConditions, type Topic, TOPICS } from "./api";
+import {
+  type RequestCounts,
+  type StreetConditions,
+  type Topic,
+  TOPICS,
+} from "./api";
 import { Comparison, formatPeriod, SourceNote } from "./card-parts";
+import Trends, { type History } from "./trends";
+
+const toHistory = ({ requests, past, past_average }: RequestCounts): History => ({
+  now: requests,
+  past: past.map((year) => ({ last_day: year.last_day, count: year.requests })),
+  past_average,
+});
 
 export default function StreetCard({
   data,
@@ -35,6 +47,15 @@ export default function StreetCard({
           ["Citywide", { ...citywide, now: citywide.requests }],
         ]}
       />
+
+      <Trends
+        noun="street requests"
+        period={period}
+        nearby={toHistory(nearby)}
+        citywide={toHistory(citywide)}
+        months={data.months}
+      />
+
       <Comparison
         caption="Nearby requests by topic"
         heading="Topic"
