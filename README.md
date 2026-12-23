@@ -5,9 +5,9 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 4:32 PM Pacific, in [PR 7](https://github.com/ZachG88/Aspect_Seattle/pull/7)
+**Last updated:** December 22, 2026, 4:33 PM Pacific, in [PR 9](https://github.com/ZachG88/Aspect_Seattle/pull/9)
 
-**Now:** building permits, the first of four layers. The data downloads into the database and the API serves it. The site shows no data yet.
+**Now:** building permits, the first of four layers. The data downloads into the database and the API serves it. Address search is merged but has serious problems to fix. The site shows no data yet.
 
 This section describes the `dev` branch and changes when a pull request merges. For anything newer, see the [open pull requests](https://github.com/ZachG88/Aspect_Seattle/pulls) and [recent merges](https://github.com/ZachG88/Aspect_Seattle/pulls?q=is%3Apr+is%3Amerged+sort%3Aupdated-desc).
 
@@ -31,21 +31,22 @@ This section describes the `dev` branch and changes when a pull request merges. 
 | Fire and medical activity | ✅ Done | Not started | Not started | Not started |
 | Transit | Partly: agency feeds not opened yet | Not started | Not started | Not started |
 
-Address search, which every card needs, is in review ([PR 8](https://github.com/ZachG88/Aspect_Seattle/pull/8)).
+Address search, which every card needs, is ⚠️ merged with [five serious review findings](https://github.com/ZachG88/Aspect_Seattle/pull/8#pullrequestreview-6471116235) to fix ([PR 8](https://github.com/ZachG88/Aspect_Seattle/pull/8)).
 
 ### Needs Zach
 
 - Confirm the permit metric definitions in [PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6), such as "nearby" meaning within half a mile. This can wait until its review is clear.
-- Approve sending the addresses people type to the U.S. Census Bureau, which finds their location, in [PR 8](https://github.com/ZachG88/Aspect_Seattle/pull/8). This can wait until its review is clear.
+- Confirm you are comfortable sending the addresses people type to the U.S. Census Bureau, which finds their location ([PR 8](https://github.com/ZachG88/Aspect_Seattle/pull/8)).
 
 ### Up next
 
 1. Finish the separate review of the permits API, which merged before its review was posted. Fix anything it finds.
-2. Merge address search, then open the permit card and map.
+2. Fix the address search findings, then open the permit card and map.
 3. Start the remaining three layers.
 
 ### Known gaps
 
+- Address search can match an address in another city to one in Seattle, and by default the server log records typed addresses beside visitors' IP addresses. Fix both before launch.
 - Nothing refreshes the data nightly yet. That needs a choice of host.
 - Permit data is treated as complete through the day before the city's last update. That rests on one observed update, so check more before showing the latest days as complete.
 - The transit terms do not say whether computing measures counts as changing the data. Ask Sound Transit before launch.
