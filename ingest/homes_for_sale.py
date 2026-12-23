@@ -24,10 +24,11 @@ FILES = "https://files.zillowstatic.com/research/public_csvs/invt_fs"
 CITY_URL = f"{FILES}/City_invt_fs_uc_sfrcondo_month.csv"
 ZIPS_URL = f"{FILES}/Zip_invt_fs_uc_sfrcondo_month.csv"
 CITY = "Seattle"
-# Every zip code in Seattle starts with this. A few of them are partly or wholly
-# in the next cities, and only those that Seattle addresses use are ever shown.
+# Every zip code in Seattle starts with this. A third of them are in the next
+# cities, says Zillow, but some of those hold Seattle addresses too. Only the zip
+# codes that Seattle addresses use are ever shown.
 ZIP_START = "981"
-# The city had 22 of these in Zillow's file when this was written.
+# Zillow's file put 22 of them in Seattle when this was written.
 FEWEST_ZIPS = 20
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
@@ -58,11 +59,15 @@ def run(download: Callable[[str], bytes] = fetch_bytes) -> int:
         )
         if len(city) != 1:
             raise ValueError(f"expected one row for {CITY} but read {len(city)}")
+        content = download(ZIPS_URL)
         zips, zip_months = _read(
-            download(ZIPS_URL), lambda row: row["RegionName"].startswith(ZIP_START)
+            content, lambda row: row["RegionName"].startswith(ZIP_START)
         )
-        if len(zips) < FEWEST_ZIPS:
-            raise ValueError(f"read only {len(zips)} Seattle zip codes")
+        in_city, _ = _read(
+            content, lambda row: row["City"] == CITY and row["State"] == "WA"
+        )
+        if len(in_city) < FEWEST_ZIPS:
+            raise ValueError(f"read only {len(in_city)} Seattle zip codes")
         if months != zip_months:
             raise ValueError("the city and zip code files cover different months")
 

@@ -23,9 +23,9 @@ ZIPS = [f"981{n:02}" for n in range(1, 21)]
 def file(rows, months=MONTHS):
     text = io.StringIO()
     writer = csv.writer(text)
-    writer.writerow(["RegionID", "RegionName", "State", *months])
-    for name, state, counts in rows:
-        writer.writerow([1, name, state, *counts])
+    writer.writerow(["RegionID", "RegionName", "State", "City", *months])
+    for name, state, counts, *city in rows:
+        writer.writerow([1, name, state, *(city or ["Seattle"]), *counts])
     return text.getvalue().encode()
 
 
@@ -37,7 +37,11 @@ def zillow(city=None, zips=None, months=MONTHS):
             city or [("Seattle", "WA", more), ("Seattle", "XX", counts)], MONTHS
         ),
         ZIPS_URL: file(
-            zips or [*((z, "WA", counts) for z in ZIPS), ("97201", "OR", counts)],
+            zips
+            or [
+                *((z, "WA", counts) for z in ZIPS),
+                ("97201", "OR", counts, "Portland"),
+            ],
             months,
         ),
     }
@@ -146,6 +150,16 @@ def test_far_from_every_address_there_is_only_the_city(addresses):
     [
         (zillow(city=[("Tacoma", "WA", ["1"] * len(MONTHS))]), "expected one row"),
         (zillow(zips=[("98101", "WA", ["1"] * len(MONTHS))]), "only 1 Seattle zip"),
+        (
+            # Enough zip codes, but one of them is in the next city.
+            zillow(
+                zips=[
+                    (z, "WA", ["1"] * len(MONTHS), "Shoreline" if n == 0 else "Seattle")
+                    for n, z in enumerate(ZIPS)
+                ]
+            ),
+            "only 19 Seattle zip",
+        ),
         (zillow(months=[*MONTHS[:-1], "2026-12-28"]), "different months"),
         (zillow(zips=[("98101", "WA", ["1"] * len(MONTHS))] * 2), "twice"),
         ({CITY_URL: b"RegionName,State\n"}.__getitem__, "no months"),

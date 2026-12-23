@@ -38,7 +38,7 @@ export default function ForSaleCard({ data }: { data: HomesForSale }) {
 
       <footer>
         <p>
-          Counts houses and condos listed on Zillow on at least one day of the month,
+          Data provided by Zillow. Counts houses and condos listed there on at least one day of the month,
           so fewer are for sale on any one day. The count is for the whole zip code,
           whatever distance and period you choose, and some zip codes reach outside
           Seattle. Each chart has its own scale.

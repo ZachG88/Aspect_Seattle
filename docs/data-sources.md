@@ -307,13 +307,14 @@ Checked 2026-12-23. This is a phase 2 layer. It gives the number of homes listed
 
 - **Source:** Zillow's For-Sale Inventory, raw monthly counts for houses and condos, in one file for [cities](https://files.zillowstatic.com/research/public_csvs/invt_fs/City_invt_fs_uc_sfrcondo_month.csv) and one for [zip codes](https://files.zillowstatic.com/research/public_csvs/invt_fs/Zip_invt_fs_uc_sfrcondo_month.csv).
 - **What it counts:** "the count of unique listings that were active at any time in a given month" ([Zillow](https://www.zillow.com/research/data/)). So it is higher than the number for sale on any one day.
-- **Coverage:** every month from January 2018 to November 2026. Zillow says it publishes on the 16th.
+- **Coverage:** every month from January 2018 to November 2026. Zillow says it updates the counts monthly.
 - **Comparison:** the same month in each of the past five years, because sales are seasonal, and the whole city.
 
 **Limits**
 
 - **The files could disappear.** Zillow's download page offers this measure for metro areas only. The city and zip code files are at matching addresses that the page does not list.
 - **Zip codes are not distances.** We use the zip code of the nearest Seattle address. Some reach into the next city, and their count covers all of it. So zip codes do not add up to the city.
+- **Two zip codes have no count:** 98134 (SoDo) and 98195 (the University of Washington), with about 2,100 addresses, or 1%. The card says that Zillow gives none.
 - **Zillow's own listings.** Homes sold without being listed there are not counted.
 
 ## What counts as unusual

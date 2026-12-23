@@ -3704,6 +3704,7 @@ test("shows homes for sale in the zip code, against the same month before", asyn
     forSale.getByRole("group", { name: "Citywide, homes for sale by year" }).getByRole("listitem"),
   ).toHaveText(["20261,500", "20251,000", "2024900"]);
   await expect(forSale.getByRole("link", { name: "For-Sale Inventory" })).toBeVisible();
+  await expect(forSale).toContainText("Data provided by Zillow");
 });
 
 test("says when a zip code has no count of homes for sale", async ({ page }) => {
