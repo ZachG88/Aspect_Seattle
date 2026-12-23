@@ -5,7 +5,7 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 4:35 PM Pacific, in [PR 10](https://github.com/ZachG88/Aspect_Seattle/pull/10)
+**Last updated:** December 22, 2026, 4:40 PM Pacific, in [PR 10](https://github.com/ZachG88/Aspect_Seattle/pull/10)
 
 **Now:** building permits, the first of four layers. The data downloads into the database, and the API serves it and finds addresses. The site shows no data yet.
 
@@ -35,7 +35,6 @@ Address search, which every card needs, is ready in the API ([PR 8](https://gith
 
 ### Needs Zach
 
-- Confirm the permit metric definitions in [PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6), such as "nearby" meaning within half a mile. Its review found no wrong numbers.
 - Approve sending the addresses people type to the U.S. Census Bureau, which finds their location. [PR 10](https://github.com/ZachG88/Aspect_Seattle/pull/10) records what we send, store and log.
 
 ### Up next

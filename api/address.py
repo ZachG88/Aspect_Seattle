@@ -4,6 +4,7 @@ import http.client
 import json
 import re
 from collections.abc import Callable
+from difflib import get_close_matches
 from typing import Annotated, Any
 from urllib.parse import urlencode
 from urllib.request import urlopen
@@ -17,10 +18,25 @@ GEOCODER_URL = "https://geocoding.geo.census.gov/geocoder/geographies/onelineadd
 GEOCODER_MAX_LENGTH = 100
 SEATTLE_GEOID = "5363000"
 
-STATE = r"\b(wa|washington)\b[\s,.]*"
-ZIP_AT_END = r"(\d{5}(-\d{4})?)?[\s,.]*$"
-ENDS_WITH_SEATTLE = re.compile(rf"\bseattle\b[\s,.]*({STATE})?{ZIP_AT_END}", re.I)
-ENDS_WITH_STATE = re.compile(STATE + ZIP_AT_END, re.I)
+MAX_TYPED_LENGTH = 100
+
+# "West Seattle" and the like are areas. Written after a comma or a street's
+# direction, the first word belongs to the area and not to the street.
+AREA_OF_SEATTLE = re.compile(
+    r"(,|\b(?:N|S|E|W|NE|NW|SE|SW)\b)\s*(?:north|south|east|west)\s+(seattle)\b",
+    re.I,
+)
+UNIT = re.compile(
+    r",?\s*(\b(apartment|apt|floor|room|rm|ste|suite|unit)\b[\s.#]*|#\s*)\w+(-\w+)?",
+    re.I,
+)
+COUNTRY = re.compile(r",?\s*\b(usa|united states)( of america)?[\s,.]*$", re.I)
+ZIP_AT_END = r"[\s,.]*(\d{5}(-\d{4})?)?[\s,.]*$"
+ENDS_WITH_SEATTLE = re.compile(
+    rf"\bseattle\b[\s,.]*(wa|washington)?\b{ZIP_AT_END}", re.I
+)
+# Not "Washington", which is also a street.
+ENDS_WITH_STATE = re.compile(rf"\bwa\b{ZIP_AT_END}", re.I)
 # A house number alone can also have five digits, so a ZIP must follow something.
 ENDS_WITH_ZIP = re.compile(r"\S[\s,.]+(\d{5})(-\d{4})?[\s,.]*$")
 
@@ -34,19 +50,50 @@ DIRECTIONS = {
     "SOUTHEAST": "SE",
     "SOUTHWEST": "SW",
 }
-UNIT = re.compile(r"(\b(apartment|apt|room|rm|ste|suite|unit)\b[\s.#]*|#\s*)\w+", re.I)
+STREET_TYPES = {
+    "ALLEY": "ALY",
+    "AVENUE": "AVE",
+    "AV": "AVE",
+    "BOULEVARD": "BLVD",
+    "CIRCLE": "CIR",
+    "COURT": "CT",
+    "CRESCENT": "CRES",
+    "DRIVE": "DR",
+    "HIGHWAY": "HWY",
+    "LANE": "LN",
+    "PARKWAY": "PKWY",
+    "PLACE": "PL",
+    "PLAZA": "PLZ",
+    "ROAD": "RD",
+    "SQUARE": "SQ",
+    "STREET": "ST",
+    "TERRACE": "TER",
+    "TRAIL": "TRL",
+    "WY": "WAY",
+}
+TYPES = set(STREET_TYPES.values()) | {"LOOP", "WALK"}
+OTHER_SPELLINGS = {
+    "FIRST": "1ST",
+    "SECOND": "2ND",
+    "THIRD": "3RD",
+    "FOURTH": "4TH",
+    "FIFTH": "5TH",
+    "SIXTH": "6TH",
+    "SEVENTH": "7TH",
+    "EIGHTH": "8TH",
+    "NINTH": "9TH",
+    "TENTH": "10TH",
+    "ELEVENTH": "11TH",
+    "TWELFTH": "12TH",
+    "JUNIOR": "JR",
+    "MT": "MOUNT",
+    "SAINT": "ST",
+}
+SPELLINGS = DIRECTIONS | STREET_TYPES | OTHER_SPELLINGS
+ORDINAL_ENDS = ("ST", "ND", "RD", "TH")
+IGNORED_WORDS = {"AND", "AT", "JR", "WA", "WASHINGTON"}
 
-# Words the geocoder may abbreviate or drop. Any other typed word that is
-# missing from a match, such as another city, means it is a different place.
-FLEXIBLE_WORDS = set(
-    """
-    ALLEY ALY AVENUE AVE AV BOULEVARD BLVD CIRCLE CIR COURT CT CRESCENT CRES
-    DRIVE DR HIGHWAY HWY LANE LN LOOP PARKWAY PKWY PLACE PL PLAZA PLZ ROAD RD
-    SQUARE SQ STREET ST TERRACE TER TRAIL TRL WALK WAY WY
-    FIRST SECOND THIRD FOURTH FIFTH SIXTH SEVENTH EIGHTH NINTH TENTH
-    JR JUNIOR MOUNT MT SAINT WA WASHINGTON USA
-    """.split()
-)
+TOO_LONG = "That is too long. Enter only the street address, city and ZIP code"
 
 Geocode = Callable[[str], Any]
 
@@ -119,14 +166,17 @@ def address(
     Several places can match, for example when N or NE is left out. Positions
     are estimated along the street, so they can be some way from the building.
     """
-    typed = " ".join(search.address.split())
+    # A broken character would otherwise fail later and look like an outage.
+    typed = " ".join(search.address.encode(errors="ignore").decode().split())
+    # Checked before any pattern runs, because patterns are slow on long text.
+    if len(typed) > MAX_TYPED_LENGTH:
+        raise HTTPException(422, TOO_LONG)
+    typed = _without_extras(typed)
     if not typed:
-        raise HTTPException(422, "Enter an address")
+        raise HTTPException(422, "Enter a street address")
     text = _with_city(typed)
     if len(text) > GEOCODER_MAX_LENGTH:
-        raise HTTPException(
-            422, "That is too long. Enter only the street address, city and ZIP code"
-        )
+        raise HTTPException(422, TOO_LONG)
     try:
         found = _Reply.model_validate(geocode(text)).result.addressMatches
     except (OSError, http.client.HTTPException, ValueError) as error:
@@ -158,6 +208,12 @@ def address(
     return Matches(matches=list(matches.values()))
 
 
+def _without_extras(typed: str) -> str:
+    """Drop parts that do not change the position, such as "Apt 5" or "USA"."""
+    typed = UNIT.sub("", COUNTRY.sub("", typed))
+    return AREA_OF_SEATTLE.sub(r"\1 \2", typed).strip(" ,")
+
+
 def _with_city(typed: str) -> str:
     """Add Seattle, which the geocoder needs, unless a place is already named."""
     if "," in typed or any(
@@ -169,22 +225,39 @@ def _with_city(typed: str) -> str:
 
 
 def _is_place_typed(typed: str, matched: str) -> bool:
-    """Whether a match keeps the ZIP code, direction and place that were typed.
+    """Whether a match keeps everything that was typed.
 
-    The geocoder can swap another city for Seattle, or one end of a street for
-    the other, without saying so.
+    The geocoder can swap one city, direction, number or street type for
+    another without saying so. A part that was left out may be filled in.
     """
-    typed_words, matched_words = _words(UNIT.sub(" ", typed)), _words(matched)
     zip_code = ENDS_WITH_ZIP.search(typed)
-    if zip_code and zip_code[1] not in matched_words:
+    if zip_code and zip_code[1] not in _words(matched):
         return False
-    missing = {word for word in typed_words - matched_words if word.isalpha()}
-    if missing & set(DIRECTIONS.values()):
+    if zip_code:
+        typed = typed[: zip_code.start(1)]
+    typed_words, matched_words = _words(typed), _words(matched)
+    missing = typed_words - matched_words - IGNORED_WORDS
+
+    # A few streets, such as Broadway E, have no type to compare.
+    if not matched_words & TYPES:
+        missing -= TYPES
+    if missing & (TYPES | set(DIRECTIONS.values())):
         return False
-    # If Seattle was asked for, allow a misspelled street.
-    return bool(ENDS_WITH_SEATTLE.search(typed)) or missing <= FLEXIBLE_WORDS
+    for word in missing:
+        if len(word) == 1 and word.isalpha():
+            continue  # The unit in "158 B 22nd Ave".
+        if word[0].isdigit():
+            # "35 Ave" is 35th Ave, but 35th Ave is not 45th Ave.
+            if not any(f"{word}{end}" in matched_words for end in ORDINAL_ENDS):
+                return False
+        # If Seattle was asked for, allow a misspelled street.
+        elif not ENDS_WITH_SEATTLE.search(typed) or not get_close_matches(
+            word, matched_words
+        ):
+            return False
+    return True
 
 
 def _words(text: str) -> set[str]:
     words = re.findall(r"[A-Z0-9]+", text.upper().replace("'", ""))
-    return {DIRECTIONS.get(word, word) for word in words}
+    return {SPELLINGS.get(word, word) for word in words}
