@@ -487,12 +487,16 @@ Checked 2026-12-23. The card counts everyday places near an address, from the ci
 | Coffee, snacks and bakeries | 722515, 311811, 445291 | 358 |
 | Bars | 722410 | 221 |
 | Grocery and convenience stores | 445110, 445131, 457110, 455211 (which the city uses for QFC) | 416 |
-| Other shops | The rest of 44 and 45, without vehicle and boat dealers, vending machines, sellers without a shop, and sellers of fuel alone | 2,061 |
+| Other shops | The rest of 44 and 45, without vehicle and boat dealers, vending machines, sellers without a shop, and sellers of fuel alone | 2,056 |
 
 **What is left out** (the code is in `ingest/businesses.py`)
 
-- **Homes:** 1,423 of the 3,699 licenses we first looked at for other shops were at homes, by a rule close to this one. A license is left out when its lot is a house, townhouse, duplex, triplex, fourplex, mobile home or houseboat; when its lot has only homes and its address has a unit number; or when it is in an apartment or residential condominium building and its unit number is 200 or more.
-- **Long expired:** licenses run to December 31, and the list keeps some for years. We drop those that ended over a year before the list's date, because owners can renew late.
+- **Homes:** 1,423 of the 3,699 licenses we first looked at for other shops were at homes, by a rule close to this one. A license is left out when:
+  - its lot is a mobile home, mobile home park or houseboat;
+  - its lot has only homes, and is a house, townhouse, duplex, triplex or fourplex, or its address has a unit number; or
+  - it is in an apartment or residential condominium building, and its unit number is 200 or more.
+- **Homes we miss:** a license with no unit number in an apartment or residential condominium building still counts, because some of those are real shops on the ground floor. The review of PR 60 found about 30 on condominium lots that look like homes, nearly all under other shops.
+- **Long expired:** licenses run to December 31, and the list keeps some for years. We drop those that ended over a year before the list's date, because owners can renew late. That keeps about 480 of the 5,189 (9%) whose license ended on December 31, 2025, and is the main reason a closed place would still count.
 - **Repeats:** the same name and kind at the same point counts once.
 - **Not counted at all:** food trucks, caterers, breweries, wineries and hotels.
 
@@ -505,7 +509,7 @@ Checked 2026-12-23. The card counts everyday places near an address, from the ci
 
 - **Nearby:** licenses whose point is within half a mile of the address, in a straight line.
 - **Middle Seattle address:** the same 2,000 sampled addresses as the transit card. We count each kind, and all kinds together, near every one and take the middle value: 30 in all, and 12, 2, 1, 3 and 11 in the order above. Each middle can be a different address, so they do not add up.
-- **Edge of the city:** few places outside Seattle hold a city license (42 of the 5,194), so counts near the city limits are low.
+- **Edge of the city:** few places outside Seattle hold a city license (42 of the 5,189), so counts near the city limits are low.
 - **No past years:** the list shows licenses as they are now.
 
 ## Address search

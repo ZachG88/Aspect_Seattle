@@ -1,9 +1,11 @@
 import json
+import re
+from datetime import UTC, datetime
 from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from ingest.businesses import is_home, kind_of, run
+from ingest.businesses import is_home, kind_of, run, to_license
 
 # 2026-12-22 13:51:57 UTC, in the source's milliseconds.
 UPDATED = 1797947517000
@@ -47,6 +49,18 @@ ONE_EACH = [
 ]
 
 
+def matches(lot, where):
+    """Whether the source would return this lot. It reads only what we ask."""
+    for clause in where.split(" OR "):
+        field, exact, start = re.fullmatch(
+            r"(\w+) (?:= '(.*)'|LIKE '(.*)%')", clause
+        ).groups()
+        value = lot["properties"][field]
+        if value == exact if start is None else value.startswith(start):
+            return True
+    return False
+
+
 def source(licenses, lots=(HOUSE,), updates=(UPDATED, UPDATED), count=None, **reply):
     edits = iter(updates)
 
@@ -57,7 +71,8 @@ def source(licenses, lots=(HOUSE,), updates=(UPDATED, UPDATED), count=None, **re
         assert query["outSR"] == "4326"
         if "Land_Use" in url:
             assert json.loads(query["geometry"])["points"]
-            return {"features": list(lots)} | reply
+            found = [one for one in lots if matches(one, query["where"])]
+            return {"features": found} | reply
         if "returnCountOnly" in query:
             return {"count": len(licenses) if count is None else count}
         start = int(query["resultOffset"])
@@ -106,6 +121,10 @@ def test_sorts_businesses_by_industry_code(code, kind):
     [
         (SINGLE, "R", None, True),
         ("Townhouse Plat", "R", None, True),
+        # Homes wherever they are, and then a house on land that is not for homes.
+        ("Houseboat", "NB", None, True),
+        ("Mobile Home", "MR", None, True),
+        ("Duplex", "NR", None, False),
         # A business in a former house.
         ("Single Family(C/I Use)", "NR", None, False),
         # A shop under flats, and then a flat.
@@ -153,6 +172,42 @@ def test_leaves_out_licenses_at_homes(conn):
         )
     )
     assert [number for number, _ in stored(conn)] == ["1", "2", "3", "4", "5", "7", "8"]
+
+
+def test_asks_for_every_home_whatever_its_land_is_for(conn):
+    lots = [
+        HOUSE,
+        lot("2", "Houseboat", "NB", -122.42, 47.60),
+        lot("3", "Mobile Home", "MR", -122.44, 47.60),
+        lot("4", "Apartment(Mixed Use)", "MU", -122.46, 47.60),
+        lot("5", "Condominium(Residential)", "MU", -122.48, 47.60),
+        # A shop in a former house.
+        lot("6", "Triplex", "NR", -122.50, 47.60),
+    ]
+    flat = " # APT 422"
+    run(
+        source(
+            [
+                *ONE_EACH,
+                license(6, "458110", x=-122.4195, y=47.6005),
+                license(7, "458110", x=-122.4395, y=47.6005),
+                license(8, "458110", x=-122.4595, y=47.6005, unit=flat),
+                license(9, "458110", x=-122.4795, y=47.6005, unit=flat),
+                license(10, "458110", x=-122.4995, y=47.6005),
+            ],
+            lots,
+        )
+    )
+    assert [number for number, _ in stored(conn)] == ["1", "2", "3", "4", "5", "10"]
+
+
+@pytest.mark.parametrize(
+    ("written", "unit"),
+    [(" # 12", "12"), (" #B229", "B229"), (" # APT 422", "422"), (" # STE702", "702")],
+)
+def test_reads_a_unit_however_it_is_written(written, unit):
+    row = license(1, "722511", unit=written)
+    assert to_license(row, datetime(2026, 12, 22, tzinfo=UTC)).unit == unit
 
 
 def test_leaves_out_old_licenses_and_repeats(conn):

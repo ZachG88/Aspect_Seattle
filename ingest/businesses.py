@@ -45,6 +45,9 @@ CODES = ("722", "311811", "44", "45")
 # Licenses run to the end of a year, and the city keeps some for years after.
 LATE_RENEWAL = timedelta(days=365)
 
+# Homes wherever they are. The city files few of them as land for homes.
+ALWAYS_HOMES = ("Mobile Home", "Houseboat")
+# Homes only on land with nothing but homes. Elsewhere, many are shops now.
 SMALL_HOMES = (
     "Single Family(Res",
     "Single Family(C/I Zone",
@@ -52,11 +55,16 @@ SMALL_HOMES = (
     "Duplex",
     "Triplex",
     "4-Plex",
-    "Mobile Home",
-    "Houseboat",
 )
 FLATS = ("Apartment", "Condominium(Residential)")
-UNIT = re.compile(r"#\s*([\w-]+)")
+UNIT = re.compile(r"#\s*(?:(?:APT|STE|UNIT)\s*)?([\w-]+)")
+# Every use that is_home may call a home.
+HOMES_WHERE = " OR ".join(
+    [
+        "USE_CATEGORY = 'R'",
+        *(f"PRES_USE LIKE '{use}%'" for use in (*ALWAYS_HOMES, *FLATS)),
+    ]
+)
 # In a building with homes, shops are rarely above the first floor.
 UPSTAIRS = 200
 
@@ -103,7 +111,9 @@ def is_home(land_use: str, category: str, unit: str | None) -> bool:
 
     Category R is land with nothing but homes.
     """
-    if land_use.startswith(SMALL_HOMES):
+    if land_use.startswith(ALWAYS_HOMES):
+        return True
+    if category == "R" and land_use.startswith(SMALL_HOMES):
         return True
     if unit is None:
         return False
@@ -207,8 +217,7 @@ def _homes(conn: psycopg.Connection, fetch: Fetch, licenses: list[License]) -> s
         reply = fetch(
             _query(
                 LAND_USE_URL,
-                "USE_CATEGORY = 'R' OR PRES_USE LIKE 'Apartment%'"
-                " OR PRES_USE LIKE 'Condominium(Residential)%'",
+                HOMES_WHERE,
                 outFields="PIN,PRES_USE,USE_CATEGORY",
                 geometry=json.dumps(
                     {
