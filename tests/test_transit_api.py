@@ -4,8 +4,10 @@ The search point is (47.60, -122.33). Half a mile is 804.7 m: 0.0070 degrees of
 latitude is 778 m (inside) and 0.0075 is 834 m (outside).
 """
 
+import os
 from datetime import date, datetime, timedelta
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
@@ -248,3 +250,34 @@ def test_database_failure_is_a_503(empty_database_url, monkeypatch):
 @pytest.mark.parametrize("params", [{"latitude": 91}, {"longitude": -181}])
 def test_out_of_range_values_are_rejected(params):
     assert get(**params).status_code == 422
+
+
+def test_lists_the_line_of_every_route(dataset):
+    load()
+    with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+        for route_id, name, frequent in [("2", "40", True), ("1", "1 Line", False)]:
+            conn.execute(
+                "INSERT INTO transit_route VALUES ('feed', %s, %s, 'Agency', 'bus',"
+                " %s, 'MULTILINESTRING((-122.33 47.6, -122.3300012 47.7))')",
+                [route_id, name, frequent],
+            )
+    response = client.get("/v1/route-lines")
+    assert "max-age" in response.headers["cache-control"]
+    body = response.json()
+    line = {
+        "type": "MultiLineString",
+        "coordinates": [[[-122.33, 47.6], [-122.33, 47.7]]],
+    }
+    common = {"agency": "Agency", "mode": "bus", "line": line}
+    assert body["routes"] == [
+        {"name": "1 Line", "frequent": False} | common,
+        {"name": "40", "frequent": True} | common,
+    ]
+    assert body["source"]["attribution"] == "Thanks"
+    assert body["schedule"]["first_day"] == "2026-12-22"
+
+
+def test_lines_not_loaded_is_an_error(dataset):
+    response = client.get("/v1/route-lines")
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Transit schedules have not been loaded yet"}

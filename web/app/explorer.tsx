@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { type MouseEvent, useEffect, useRef, useState } from "react";
+import { type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   type Address,
   type Changes,
@@ -15,6 +15,7 @@ import {
   type Reports,
 } from "./api";
 import AttractionsCard from "./attractions-card";
+import { SourceNote } from "./card-parts";
 import ChangeCard from "./change-card";
 import City, { openNeighborhood, useCityData, useHash } from "./city";
 import { findNeighborhoods, neighborhoodAt, slug } from "./city-figures";
@@ -24,6 +25,7 @@ import { HomeCard } from "./homes";
 import RentsCard from "./rents-card";
 import { CompareIcon, MapIcon, Mark, PinIcon } from "./icons";
 import type { Shown } from "./layer-map";
+import { linesNear } from "./map-extras";
 import ParksCard from "./parks-card";
 import SearchBox from "./search-box";
 import StreetCard from "./street-card";
@@ -82,6 +84,8 @@ export default function Explorer() {
     squares: true,
     calls: false,
     stops: true,
+    routes: true,
+    stations: true,
     parks: true,
     places: true,
   });
@@ -303,6 +307,14 @@ export default function Explorer() {
   const streets = reports && "data" in reports.streets ? reports.streets.data : null;
   const fire = reports && "data" in reports.fire ? reports.fire.data : null;
   const transit = reports && "data" in reports.transit ? reports.transit.data : null;
+  const { lines } = city;
+  const routes = useMemo(() => {
+    if (!transit || !lines || !("data" in lines)) return null;
+    const near = linesNear(lines.data.routes, transit.routes);
+    return near.length ? near : null;
+  }, [transit, lines]);
+  const stations =
+    city.stations && "data" in city.stations ? city.stations.data : null;
 
   const parks = reports && "data" in reports.parks ? reports.parks.data : null;
   const attractions =
@@ -717,6 +729,8 @@ export default function Explorer() {
                   squares={streets?.squares ?? null}
                   calls={fire?.map ?? null}
                   stops={transit?.stops ?? null}
+                  routes={routes}
+                  stations={stations}
                   parks={parks?.parks ?? null}
                   places={attractions?.places ?? null}
                   shown={shown}
@@ -733,6 +747,7 @@ export default function Explorer() {
             {current && rents && <RentsCard data={rents} />}
             {current && permits && <ChangeCard data={permits} radiusMiles={RADIUS_MILES} />}
             <footer>
+              {stations && <SourceNote source={stations.source} />}
               The map background comes from OpenFreeMap, which can see your IP
               address and the area you view.
             </footer>
