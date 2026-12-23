@@ -44,6 +44,9 @@ const PERIODS = [
 const ADDRESS = "address";
 const COMPARE = "compare";
 
+/** Offered to someone who has not chosen a place yet. */
+const EXAMPLES = ["Ballard", "Broadway", "Columbia City"];
+
 export default function Explorer() {
   const [text, setText] = useState("");
   // A new object for every search, so searching again always refetches.
@@ -389,6 +392,17 @@ export default function Explorer() {
     </fieldset>
   );
 
+  // Somewhere to begin: what was just open, where the address is, then two
+  // well-known neighborhoods.
+  const partners = [
+    neighborhood,
+    ...compared.map((p) => ("address" in p ? neighborhoodAt(neighborhoods, p) : null)),
+    ...EXAMPLES.map((name) => neighborhoods.find((one) => one.name === name)),
+  ]
+    .filter((one) => one != null)
+    .filter((one, i, all) => all.indexOf(one) === i && !compared.includes(one))
+    .slice(0, 3);
+
   /** The neighborhood the address is in. */
   const around = place && neighborhoodAt(neighborhoods, place);
 
@@ -554,6 +568,36 @@ export default function Explorer() {
                   Add {compared.length ? "one more place" : "two places"} with the
                   search box. Each can be an address or a neighborhood.
                 </p>
+                <ul className="slots" aria-hidden="true">
+                  {["A", "B"].slice(compared.length).map((letter) => (
+                    <li key={letter}>
+                      <span className="letter">{letter}</span>
+                      {letter === "A" ? "First place" : "Second place"}
+                    </li>
+                  ))}
+                </ul>
+                {partners.length > 0 && (
+                  <div className="actions">
+                    <span className="meta">
+                      {compared.length ? "Compare with:" : "Start with:"}
+                    </span>
+                    {partners.map((area) => (
+                      <button
+                        key={area.name}
+                        type="button"
+                        className="quiet-button"
+                        // An address still being looked up is added as well.
+                        onClick={() => {
+                          add(area);
+                          setAdded(area.name);
+                          input.current?.focus();
+                        }}
+                      >
+                        {area.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </>
             ) : (
               <Comparison

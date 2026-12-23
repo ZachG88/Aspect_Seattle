@@ -1770,19 +1770,19 @@ test("compares addresses side by side, using only the API's figures", async ({ p
   const streets = row(page, "Street conditions");
   await expect(streets.getByRole("listitem")).toHaveCount(2);
   await expect(streets.getByRole("listitem").nth(0)).toContainText(
-    "A1 PINE ST1,240 requests, usually about 1,200.5 (3% more)Typical",
+    "A1 PINE ST3% more 1,240 requests, usually about 1,200.5Typical",
   );
   await expect(streets.getByRole("listitem").nth(1)).toContainText(
-    "B2 OAK ST90 requests, usually about 60 (50% more)Unusual rise",
+    "B2 OAK ST50% more 90 requests, usually about 60Unusual rise",
   );
   await expect(streets).toContainText("Sep 23, 2026 to Dec 21, 2026");
   await expect(streets).toContainText("not worse streets");
   await expect(row(page, "Fire and medical activity")).toContainText("No citywide comparison");
   await expect(row(page, "Fire and medical activity")).toContainText("stop appearing after May 31, 2025");
   const permits = row(page, "Building permits").getByRole("listitem");
-  await expect(permits.nth(0)).toContainText("9 permits, usually about 19 (53% fewer)Unusual drop");
+  await expect(permits.nth(0)).toContainText("53% fewer 9 permits, usually about 19Unusual drop");
   await expect(permits.nth(1)).toContainText(
-    "6 permits, usually about 3.5Too few to judgeUsually fewer than 10 permits",
+    "Too few to judge 6 permits, usually about 3.5Usually fewer than 10 permits",
   );
   await expect(permits.nth(1).locator(".strip")).toHaveCount(0);
   const transit = row(page, "Transit");
@@ -2345,11 +2345,11 @@ test("compares neighborhoods, using only the figures the map has", async ({ page
 
   const streets = row(page, "Street conditions");
   await expect(streets.getByRole("listitem").nth(0)).toContainText(
-    "ABallard100 requests, usually about 80 (25% more)80 per square mile",
+    "ABallard25% more 100 requests, usually about 8080 per square mile",
   );
   await expect(streets.getByRole("listitem").nth(0).locator(".strip")).toHaveCount(1);
   await expect(streets.getByRole("listitem").nth(1)).toHaveText(
-    "BMadison Park5 requests, usually about 44 per square mileToo few to judge",
+    "BMadison ParkToo few to judge 5 requests, usually about 44 per square mile",
   );
   await expect(streets).toContainText("Sep 23, 2026 to Dec 21, 2026");
   const fire = row(page, "Fire and medical activity");
@@ -2389,9 +2389,9 @@ test("compares an address with a neighborhood, and says how they differ", async 
   await compare(page, 1);
   await search(page, "Ballard");
   const streets = row(page, "Street conditions").getByRole("listitem");
-  await expect(streets.nth(0)).toContainText("A1 PINE ST1,240 requests");
+  await expect(streets.nth(0)).toContainText("A1 PINE ST3% more 1,240 requests");
   await expect(streets.nth(0)).toContainText("Typical");
-  await expect(streets.nth(1)).toContainText("BBallard100 requests");
+  await expect(streets.nth(1)).toContainText("BBallard25% more 100 requests");
   // The legend's marks for the rest of the city are only on the address, and
   // nothing on the neighborhood's scale looks like them.
   const line = (index: number) => streets.nth(index).locator(".strip .line");
@@ -2647,8 +2647,8 @@ test("says which neighborhood an address is in, and compares the two", async ({ 
   await expect(page.getByText("In Broadway. The figures cover")).toBeVisible();
   await page.getByRole("button", { name: "Compare with Broadway" }).click();
   await expect(row(page, "Street conditions").getByRole("listitem")).toHaveText([
-    /^A1 PINE ST1,240/,
-    /^BBroadway75/,
+    /^A1 PINE ST3% more 1,240/,
+    /^BBroadway35% fewer 75/,
   ]);
   await page.goBack();
   await page.getByRole("link", { name: "Broadway" }).click();
@@ -2728,4 +2728,53 @@ test("uses the whole page when an address has no figures", async ({ page }) => {
   await expect(message(page)).toContainText("Database unavailable");
   const title = page.getByRole("heading", { name: PINE.address, exact: true });
   expect((await title.boundingBox())!.x).toBeLessThan(400);
+});
+
+test("offers places to compare, starting with where the address is", async ({ page }) => {
+  await open(page, { path: "/#compare" });
+  const offered = comparison(page).getByRole("button", { name: /^(Ballard|Broadway)$/ });
+  await expect(offered).toHaveText(["Ballard", "Broadway"]);
+  await search(page);
+  await expect(message(page)).toHaveText("1 PINE ST is in the comparison.");
+  // The address is in Broadway, so that comes first.
+  await expect(offered).toHaveText(["Broadway", "Ballard"]);
+  await offered.first().click();
+  await expect(comparison(page).getByRole("heading", { name: "2 places, last 90 days" })).toBeVisible();
+  await expect(offered).toHaveCount(0);
+});
+
+test("adds an offered place without losing an address that is still loading", async ({
+  page,
+}) => {
+  let answer = () => {};
+  await open(page, {
+    path: "/#compare",
+    address: async (route) => {
+      await new Promise<void>((done) => (answer = done));
+      await route.fulfill({ json: { matches: [PINE] } });
+    },
+  });
+  await expect(comparison(page).getByRole("button", { name: "Ballard" })).toBeVisible();
+  await search(page);
+  await comparison(page).getByRole("button", { name: "Ballard" }).click();
+  answer();
+  await expect(
+    comparison(page).getByRole("list", { name: "Places to compare" }).getByRole("listitem"),
+  ).toHaveText([/Ballard/, /1 PINE ST/]);
+});
+
+test("keeps the names of the places in sight while scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 700 });
+  await open(page, { address: findPlace });
+  await compare(page, 3);
+  await expect(row(page, "Building permits").getByRole("listitem").nth(2)).toContainText("9 permits");
+  await row(page, "Building permits").scrollIntoViewIfNeeded();
+  await page.mouse.move(600, 400);
+  await page.mouse.wheel(0, 600);
+  const names = comparison(page).getByRole("list", { name: "Places to compare" });
+  await expect(names).toBeInViewport({ ratio: 1 });
+  const bar = (await page.getByRole("banner").boundingBox())!;
+  await expect
+    .poll(async () => Math.round((await names.boundingBox())!.y))
+    .toBeGreaterThanOrEqual(Math.round(bar.height));
 });
