@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Query
 from psycopg.rows import dict_row
 from pydantic import BaseModel
 
+from api.trend import Month, monthly_counts
 from db import connect
 
 router = APIRouter()
@@ -91,6 +92,7 @@ class BuildingPermits(BaseModel):
     nearby: NearbyCounts
     citywide: Counts
     citywide_without_location: int
+    months: list[Month]
     permits: list[Permit]
 
 
@@ -105,6 +107,7 @@ def building_permits(
 
     `past` holds the same dates in each of the previous five years.
     `citywide_without_location` permits cannot appear in any nearby count.
+    `months` holds the last 60 full months, whatever `days` is.
     """
     try:
         # One transaction, so a refresh cannot land between two queries.
@@ -194,6 +197,7 @@ def _report(
             **_past(cur, past, "true", {}),
         ),
         citywide_without_location=_count(cur, current, "location IS NULL", {}),
+        months=monthly_counts(cur, KEY, covered_from, end, NEARBY_SQL, area),
         permits=[Permit(**permit) for permit in permits],
     )
 

@@ -42,6 +42,11 @@ const REPORT = {
   },
   citywide: { issued: 1234, past: [], past_average: 1300.4 },
   citywide_without_location: 3,
+  months: [
+    { first_day: "2025-11-01", nearby: 2, citywide: 400 },
+    { first_day: "2025-12-01", nearby: 0, citywide: 380 },
+    { first_day: "2026-01-01", nearby: 5, citywide: 1200 },
+  ],
   permits: Array.from({ length: 12 }, (_, i) => permit(`P${i}`, "alteration")),
 };
 
@@ -380,4 +385,68 @@ test("keeps the map when a background tile fails after it has loaded", async ({
   await failure;
   await page.waitForTimeout(500);
   await expect(page.getByText("The map could not be loaded")).toHaveCount(0);
+});
+
+test("draws each year's count to scale, with the past average", async ({ page }) => {
+  await open(page);
+  await search(page);
+  const years = card(page).getByRole("group", { name: "Nearby, by year" });
+  await expect(card(page)).toContainText("90 days ending Dec 20 of each year");
+  await expect(years.getByRole("listitem")).toHaveText(["202612", "20257", "20248"]);
+  await expect(years).toContainText("Past average: 7.5");
+  // Each bar's length, as a share of the longest: 12, 7 and 8 out of 12.
+  const widths = await years
+    .locator(".bar")
+    .evaluateAll((bars) => bars.map((bar) => bar.getBoundingClientRect().width));
+  expect(widths[1] / widths[0]).toBeCloseTo(7 / 12, 2);
+  expect(widths[2] / widths[0]).toBeCloseTo(8 / 12, 2);
+});
+
+test("reads out any month by keyboard, pointer or table", async ({ page }) => {
+  await open(page);
+  await search(page);
+  await expect(card(page)).toContainText("January 2026: 5 nearby, 1,200 citywide");
+  const slider = card(page).getByLabel("Pick a month");
+  await slider.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(card(page)).toContainText("December 2025: 0 nearby, 380 citywide");
+  await expect(slider).toHaveAttribute(
+    "aria-valuetext",
+    "December 2025: 0 nearby, 380 citywide",
+  );
+  await card(page).locator(".plot").first().hover({ position: { x: 1, y: 40 } });
+  await expect(card(page)).toContainText("November 2025: 2 nearby, 400 citywide");
+  await card(page).getByText("Show every month as a table").click();
+  await expect(page.getByRole("row", { name: /December 2025/ })).toHaveText(
+    "December 20250380",
+  );
+});
+
+test("draws the monthly line to scale", async ({ page }) => {
+  await open(page);
+  await search(page);
+  // Nearby runs from 0 to 5 and citywide from 0 to 2,000. 100 is the bottom.
+  const lines = card(page).locator("polyline");
+  await expect(lines.nth(0)).toHaveAttribute("points", "0,60 50,100 100,0");
+  await expect(lines.nth(1)).toHaveAttribute("points", "0,80 50,81 100,40");
+});
+
+test("leaves out charts that have no history to draw", async ({ page }) => {
+  await open(page, {
+    report: {
+      nearby: { ...REPORT.nearby, past: [], past_average: null },
+      months: [],
+    },
+  });
+  await search(page);
+  await expect(card(page)).toContainText("12 building permits");
+  await expect(card(page).getByText("past years")).toHaveCount(0);
+  await expect(card(page).getByText("Month by month")).toHaveCount(0);
+});
+
+test("offers 60 days", async ({ page }) => {
+  const asked = await open(page);
+  await page.getByLabel("60 days").check();
+  await search(page);
+  await expect.poll(() => asked.map((a) => a.days)).toEqual(["60"]);
 });

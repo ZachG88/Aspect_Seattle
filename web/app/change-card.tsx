@@ -5,6 +5,7 @@ import {
   KINDS,
   type Kind,
 } from "./api";
+import Trends from "./trends";
 
 const SHOWN = 10;
 
@@ -58,6 +59,14 @@ export default function ChangeCard({
           ))}
         </tbody>
       </table>
+
+      <Trends
+        noun="permits"
+        period={period}
+        nearby={nearby}
+        citywide={citywide}
+        months={data.months}
+      />
 
       <h3>Nearby permits by type</h3>
       <ul className="kinds">

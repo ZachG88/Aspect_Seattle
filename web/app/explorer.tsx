@@ -16,6 +16,7 @@ const PermitMap = dynamic(() => import("./permit-map"), { ssr: false });
 const RADIUS_MILES = 0.5;
 const PERIODS = [
   { days: 30, label: "30 days" },
+  { days: 60, label: "60 days" },
   { days: 90, label: "90 days" },
   { days: 365, label: "1 year" },
 ];

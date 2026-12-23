@@ -15,11 +15,13 @@ export type Permit = {
   longitude: number;
 };
 
-type Counts = {
+export type Counts = {
   issued: number;
   past: { first_day: string; last_day: string; issued: number }[];
   past_average: number | null;
 };
+
+export type Month = { first_day: string; nearby: number; citywide: number };
 
 export type BuildingPermits = {
   source: {
@@ -34,6 +36,8 @@ export type BuildingPermits = {
   nearby: Counts & { by_kind: Record<Kind, number> };
   citywide: Counts;
   citywide_without_location: number;
+  /** The last 60 full months, oldest first, whatever the period is. */
+  months: Month[];
   permits: Permit[];
 };
 
@@ -91,6 +95,12 @@ const dayFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
+const monthFormat = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
 /** Format a moment in Seattle's time zone. */
 export const formatTime = (moment: string) =>
   new Date(moment).toLocaleString("en-US", {
@@ -102,3 +112,7 @@ export const formatTime = (moment: string) =>
 /** Format a plain date such as 2026-12-20 without shifting its time zone. */
 export const formatDay = (day: string) =>
   dayFormat.format(new Date(`${day}T00:00:00Z`));
+
+/** Format the month of a plain date, such as December 2026. */
+export const formatMonth = (day: string) =>
+  monthFormat.format(new Date(`${day}T00:00:00Z`));
