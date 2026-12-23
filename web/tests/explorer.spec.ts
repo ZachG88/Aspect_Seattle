@@ -446,7 +446,35 @@ const HOOD_PARKS = {
   },
 };
 
+const hoodPlace = (kind: string, name: string, more: object = {}) => ({
+  kind,
+  name,
+  address: "2 TEST ST",
+  website: null,
+  open: null,
+  ...more,
+});
+
+const HOOD_ATTRACTIONS = {
+  kinds: ATTRACTIONS.kinds.map(({ key, source }) => ({ key, source })),
+  not_loaded: [] as string[],
+  middle: 1,
+  neighborhoods: {
+    Ballard: [
+      hoodPlace("museums_and_sights", "Ship Museum", {
+        website: "https://example.org/ship",
+        open: "Sundays",
+      }),
+      hoodPlace("viewpoints", "First View"),
+      hoodPlace("viewpoints", "Second View"),
+    ],
+    Broadway: [hoodPlace("libraries", "Hill Library")],
+    "Madison Park": [],
+  },
+};
+
 type Options = {
+  hoodAttractions?: (route: Route) => Promise<void>;
   parks?: (route: Route) => Promise<void>;
   hoodParks?: (route: Route) => Promise<void>;
   attractions?: (route: Route) => Promise<void>;
@@ -494,6 +522,10 @@ async function open(page: Page, options: Options = {}) {
   await page.route(
     "**/v1/neighborhoods/parks",
     options.hoodParks ?? ((route) => route.fulfill({ json: HOOD_PARKS })),
+  );
+  await page.route(
+    "**/v1/neighborhoods/attractions",
+    options.hoodAttractions ?? ((route) => route.fulfill({ json: HOOD_ATTRACTIONS })),
   );
   await page.route(
     "**/v1/attractions?*",
@@ -2057,13 +2089,16 @@ test("compares addresses side by side, using only the API's figures", async ({ p
   );
   await expect(transit).toContainText("Counted on Dec 28, 2026 (weekday)");
   await expect(comparison(page)).toContainText("no place gets an overall score");
-  // One note for each source, though both places use all five.
+  // One note for each source, though both places use them all.
   await expect(comparison(page).locator("footer").getByRole("link")).toHaveText([
     "Customer Service Requests",
     "Fire Calls",
     "Building Permits",
     "Transit agency schedules",
     "Park Boundaries",
+    "Checked",
+    "Viewpoints",
+    "Libraries",
   ]);
   await expect(comparison(page)).toContainText("Transit data provided by Agency B.");
 
@@ -2332,6 +2367,7 @@ test("opens a neighborhood from the list by keyboard, and closes it", async ({ p
     "Fire and medical activity 150 About the same as usual",
     "Transit 630 Trips a weekday near a typical address here",
     "Parks 14 2.9% of its area is park",
+    "Places to visit 3 Museums and sights: 1. Viewpoints: 2",
     "Building permits Not loaded",
   ]);
   const streets = topicCard(page, "Street conditions");
@@ -2637,8 +2673,11 @@ test("compares neighborhoods, using only the figures the map has", async ({ page
     "Fire Calls",
     "Transit agency schedules",
     "Park Boundaries",
+    "Checked",
+    "Viewpoints",
+    "Libraries",
   ]);
-  expect(urls.filter((url) => /v1\/(changes|address|transit|parks)/.test(url))).toEqual([]);
+  expect(urls.filter((url) => /v1\/(changes|address|transit|parks|attractions)/.test(url))).toEqual([]);
 
   await page.getByRole("button", { name: "Back to Ballard" }).click();
   await expect(panel(page).getByRole("heading", { level: 2, name: "Ballard" })).toBeVisible();
@@ -3288,4 +3327,81 @@ test("compares parks for an address and a neighborhood", async ({ page }) => {
   );
   await expect(parks).toContainText("The middle Seattle address has 4 parks within 0.5 miles");
   await expect(parks).toContainText("The middle neighborhood has 4 parks, and 4.8% of its area is park.");
+});
+
+test("colors the map by places to visit, and lists a neighborhood's", async ({ page }) => {
+  await open(page);
+  await tab(page, "Places").click();
+  await expect(panel(page)).toContainText(
+    "4 places to visit in these neighborhoods. The middle neighborhood has 1.",
+  );
+  await expect(page.locator(".legend-box li")).toHaveText(["None listed", "1", "2", "3 to 4", "5+"]);
+  await expect(panel(page)).toContainText("places closed for the season or for a while");
+  await panel(page).getByLabel("Sort by").selectOption({ label: "Most places" });
+  await expect(panel(page).locator(".areas button")).toHaveText([
+    "Ballard 3 places to visit",
+    "Broadway 1 place to visit",
+    "Madison Park None listed",
+  ]);
+  await panel(page).getByRole("button", { name: /^Ballard/ }).click();
+  const places = topicCard(page, "Places to visit");
+  await expect(places.getByRole("button")).toHaveText(
+    "Places to visit 3 Museums and sights: 1. Viewpoints: 2",
+  );
+  await expect(places.getByRole("listitem")).toHaveText([
+    "Ship MuseumMuseum or sight, 2 TEST STOpen: Sundays",
+    "First ViewViewpoint, 2 TEST ST",
+    "Second ViewViewpoint, 2 TEST ST",
+  ]);
+  await expect(places.getByRole("link", { name: "Ship Museum" })).toHaveAttribute(
+    "href",
+    "https://example.org/ship",
+  );
+});
+
+test("keeps the main map's other layers when places to visit fail", async ({ page }) => {
+  await open(page, {
+    hoodAttractions: (route) =>
+      route.fulfill({
+        status: 503,
+        json: { detail: "Places to visit have not been loaded yet" },
+      }),
+  });
+  await expect(panel(page)).toContainText("street requests citywide");
+  await tab(page, "Places").click();
+  await expect(panel(page)).toContainText(
+    "Places to visit have not been loaded yet. You can still search",
+  );
+});
+
+test("says on the main map which lists of places are missing", async ({ page }) => {
+  await open(page, {
+    hoodAttractions: (route) =>
+      route.fulfill({ json: { ...HOOD_ATTRACTIONS, not_loaded: ["farmers_markets"] } }),
+  });
+  await tab(page, "Places").click();
+  const missing = "Not loaded yet, so not counted: farmers markets.";
+  await expect(panel(page)).toContainText(missing);
+  await panel(page).getByRole("button", { name: /^Broadway/ }).click();
+  await expect(topicCard(page, "Places to visit")).toContainText(missing);
+  await page.getByRole("button", { name: "Add to comparison" }).click();
+  await page.getByRole("link", { name: "Add another place" }).click();
+  await search(page, "Ballard");
+  await expect(comparison(page)).toContainText(missing);
+});
+
+test("compares places to visit for an address and neighborhoods", async ({ page }) => {
+  await open(page);
+  await compareAreas(page, "Ballard", "Madison Park");
+  await search(page, "1 Pine St");
+  const places = row(page, "Places to visit");
+  await expect(places.getByRole("listitem")).toHaveText([
+    "ABallard3 places to visit. Museums and sights: 1. Viewpoints: 2.",
+    "BMadison Park0 places to visit.",
+    "C1 PINE ST3 places to visit. Museums and sights: 2. Viewpoints: 1.The closest of each kind: museum or sight 0.3 miles, viewpoint under 0.1 miles, library 1.4 miles.",
+  ]);
+  await expect(places).toContainText("The middle Seattle address has 1 within 0.5 miles.");
+  await expect(places).toContainText("The middle neighborhood has 1.");
+  // An address and a neighborhood use the same lists, so each is credited once.
+  await expect(comparison(page).getByRole("link", { name: "Viewpoints" })).toHaveCount(1);
 });

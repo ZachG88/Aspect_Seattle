@@ -1164,11 +1164,15 @@ main:has(.city) {
 .tabs {
   top: 0.75rem;
   display: flex;
+  /* Scrolls sideways where the layers do not all fit. */
+  max-width: calc(100% - 1.5rem);
+  overflow-x: auto;
   gap: 2px;
   padding: 4px;
 }
 
 .tabs button {
+  flex: none;
   min-height: 2.75rem;
   color: var(--ink);
   background: none;
@@ -1462,6 +1466,7 @@ main:has(.city) {
   .tabs {
     right: 0.5rem;
     left: 0.5rem;
+    max-width: none;
     justify-content: space-between;
   }
 

@@ -364,7 +364,7 @@ One play area is at no park we count: Southwest Community Center. A second, list
 
 ## Places to visit
 
-Checked 2026-12-23. The "Places to visit" card counts four kinds of place. Claude chose these kinds and measures while Zach was away, so Zach may change them.
+Checked 2026-12-23. The "Places to visit" card and the main map count four kinds of place. Claude chose these kinds and measures while Zach was away, so Zach may change them.
 
 | Kind | Source | Places | Last edited |
 |---|---|---|---|
@@ -398,6 +398,8 @@ Checked 2026-12-23. The "Places to visit" card counts four kinds of place. Claud
 - **Nearby:** places whose point is within half a mile of the address, in a straight line.
 - **Closest:** the nearest place of each kind, however far. It is the main comparison, because most addresses have no museum or library within half a mile, so the middle count for one kind would usually be zero.
 - **Middle Seattle address:** the same 2,000 sampled addresses as the transit card. We work out the count for all kinds together, and the distance to the closest of each kind, at every one, then take the middle value. On 2026-12-23 those were 1 place, 1.2 miles to a museum or sight, 0.6 to a viewpoint, 0.7 to a library and 1.0 to a farmers market. These distances are measured on a flat map grid that is right to 0.04% in Seattle.
+- **In a neighborhood:** places whose point is inside its outline, or outside every outline and nearest to it within 25 meters, the [same rule](#neighborhoods) as for permits. On 2026-12-23 that places all but the Museum of Flight, which is outside the city. Four count from just outside an outline: the Center for Wooden Boats, Charles Richey Sr Viewpoint, Chinook Beach Park and Andover Place. A place on a shared border counts for the first name in the alphabet.
+- **Across the neighborhoods:** 180 places. The middle neighborhood has 1, 24 have none and the most is 7. The map colors the plain count, not a rate per square mile, because with so few places a rate would mostly show which neighborhoods are small. Larger neighborhoods can have more for their size alone.
 - **One point per place:** the city gives each viewpoint as one point, even where the park is large or is a trail. Discovery Park reaches 0.8 miles from its point, and the Burke-Gilman Trail over 5. So the nearest edge may be closer than the card says, and parks, which are measured to the edge, can show a shorter distance to the same place. In the review of PR 51, 15% of the sampled addresses were within half a mile of a listed park's edge but counted no viewpoint nearby.
 - **Closed for the season:** counts and distances include places that are closed at this time of year. 11 of the 17 farmers markets run for only part of it, so the card shows the days and months beside the closest place too.
 - **No past years:** the lists show places as they are now.

@@ -10,8 +10,12 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
+  type AreaAttraction,
   type AreaFigures,
+  type AttractionKind,
+  ATTRACTIONS,
   formatDay,
+  getNeighborhoodAttractions,
   getNeighborhoodCounts,
   getNeighborhoodParks,
   getNeighborhoods,
@@ -20,6 +24,7 @@ import {
   type LayerCounts,
   type Loaded,
   type Neighborhood,
+  type NeighborhoodAttractions,
   type NeighborhoodCounts,
   type NeighborhoodParks,
   type Neighborhoods,
@@ -29,6 +34,7 @@ import {
   type Topic,
   type View,
 } from "./api";
+import { NotLoaded, PlaceList, PLACES_CAVEAT, PlaceSources } from "./attractions-card";
 import { formatPeriod, SourceNote } from "./card-parts";
 import {
   blockColors,
@@ -42,6 +48,8 @@ import {
   PARK_COLORS,
   parkShade,
   parkShare,
+  PLACE_COLORS,
+  placeShade,
   type Shade,
   slug,
   TRIP_COLORS,
@@ -82,6 +90,12 @@ const MEASURES: Record<
     noun: "parks",
     note: `Counts what the city lists as parks, including boulevards, greenbelts, golf courses and community gardens, whatever period you choose. A large park counts in each neighborhood that holds a quarter acre of it. ${PARKS_CAVEAT} The lists have no past to compare with.`,
   },
+  attractions: {
+    title: "Places to visit",
+    tab: "Places",
+    noun: "places to visit",
+    note: `Counts museums and sights, viewpoints, libraries and farmers markets, whatever period you choose, and includes places closed for the season or for a while. ${PLACES_CAVEAT} Each place is one point, so a large park counts in one neighborhood only. The lists have no past to compare with.`,
+  },
   building_permits: {
     title: "Building permits",
     tab: "Permits",
@@ -95,6 +109,7 @@ const KEYS = Object.keys(MEASURES) as Measure[];
 const ORDERS: Partial<Record<Measure, [string, string]>> = {
   transit: ["Most trips", "Fewest trips"],
   parks: ["Most park area", "Least park area"],
+  attractions: ["Most places", "Fewest places"],
 };
 
 export type CityData = {
@@ -104,6 +119,7 @@ export type CityData = {
   countedDays: number | null;
   transit: Loaded<NeighborhoodTransit> | null;
   parks: Loaded<NeighborhoodParks> | null;
+  attractions: Loaded<NeighborhoodAttractions> | null;
 };
 
 /** Kept by the page, so looking up an address does not load it all again. */
@@ -111,6 +127,7 @@ export function useCityData(days: number): CityData {
   const [outlines, setOutlines] = useState<CityData["outlines"]>(null);
   const [transit, setTransit] = useState<CityData["transit"]>(null);
   const [parks, setParks] = useState<CityData["parks"]>(null);
+  const [attractions, setAttractions] = useState<CityData["attractions"]>(null);
   const [counts, setCounts] = useState<Pick<CityData, "counts" | "countedDays">>({
     counts: null,
     countedDays: null,
@@ -121,6 +138,9 @@ export function useCityData(days: number): CityData {
     getNeighborhoods(signal).then((found) => signal.aborted || setOutlines(found));
     getNeighborhoodTransit(signal).then((found) => signal.aborted || setTransit(found));
     getNeighborhoodParks(signal).then((found) => signal.aborted || setParks(found));
+    getNeighborhoodAttractions(signal).then(
+      (found) => signal.aborted || setAttractions(found),
+    );
     return () => controller.abort();
   }, []);
   useEffect(() => {
@@ -132,7 +152,7 @@ export function useCityData(days: number): CityData {
     );
     return () => controller.abort();
   }, [days]);
-  return { outlines, ...counts, transit, parks };
+  return { outlines, ...counts, transit, parks, attractions };
 }
 
 const onHashChange = (listener: () => void) => {
@@ -186,12 +206,13 @@ export default function City({
   const title = useRef<HTMLHeadingElement>(null);
   const panel = useRef<HTMLElement>(null);
 
-  const { outlines, counts, transit, parks } = data;
+  const { outlines, counts, transit, parks, attractions } = data;
   const neighborhoods =
     outlines && "data" in outlines ? outlines.data.neighborhoods : null;
   const layers = counts && "data" in counts ? counts.data.layers : [];
   const trips = transit && "data" in transit ? transit.data : null;
   const green = parks && "data" in parks ? parks.data : null;
+  const sights = attractions && "data" in attractions ? attractions.data : null;
   const layer = layers.find(({ key }) => key === measure);
 
   const shades = useMemo(() => {
@@ -203,10 +224,12 @@ export default function City({
           ? tripShade(trips?.neighborhoods[name]?.weekday)
           : measure === "parks"
             ? parkShade(green?.neighborhoods[name]?.share)
-            : changeShade(kind ? figures?.by_kind[kind] : figures);
+            : measure === "attractions"
+              ? placeShade(sights?.neighborhoods[name]?.length)
+              : changeShade(kind ? figures?.by_kind[kind] : figures);
     }
     return result;
-  }, [neighborhoods, layer, trips, green, measure, kind]);
+  }, [neighborhoods, layer, trips, green, sights, measure, kind]);
 
   const zoomedIn = view !== null && measure === "service_requests";
   useEffect(() => {
@@ -260,6 +283,8 @@ export default function City({
   else if (measure === "transit" && transit && "error" in transit)
     problem = transit.error;
   else if (measure === "parks" && parks && "error" in parks) problem = parks.error;
+  else if (measure === "attractions" && attractions && "error" in attractions)
+    problem = attractions.error;
   else if (isDated(measure) && counts && "error" in counts)
     problem = counts.error;
   else if (isDated(measure) && counts && !layer)
@@ -342,7 +367,7 @@ export default function City({
             {problem.replace(/\.$/, "")}. You can still search for an address.
           </p>
         )}
-        {problem && !(selected && counts && transit && parks) ? null : !neighborhoods || !counts || !transit || !parks ? (
+        {problem && !(selected && counts && transit && parks && attractions) ? null : !neighborhoods || !counts || !transit || !parks || !attractions ? (
           <p role="status">Loading…</p>
         ) : selected ? (
           <>
@@ -362,6 +387,7 @@ export default function City({
                 layer={layers.find((l) => l.key === key)}
                 transit={trips}
                 parks={green}
+                attractions={sights}
               />
             ))}
           </>
@@ -373,6 +399,7 @@ export default function City({
             layer={layer}
             transit={trips}
             parks={green}
+            attractions={sights}
             neighborhoods={neighborhoods}
             shades={shades}
             onHot={setHot}
@@ -392,6 +419,12 @@ export default function City({
           {sources.map((source) => (
             <SourceNote key={source.name} source={source} />
           ))}
+          {sights && (
+            <>
+              <PlaceSources kinds={sights.kinds} />
+              <p>Times are Seattle time.</p>
+            </>
+          )}
           {trips?.source.attribution && <p>{trips.source.attribution}</p>}
           {trips?.schedule_ended && (
             <p className="warning">
@@ -428,7 +461,9 @@ function Legend({
       ? ["Weekday trips near a typical address", TRIP_COLORS]
       : measure === "parks"
         ? ["Share of the area that is park", PARK_COLORS]
-        : [`${what}, against past years`, CHANGE_COLORS];
+        : measure === "attractions"
+          ? ["Places to visit in each neighborhood", PLACE_COLORS]
+          : [`${what}, against past years`, CHANGE_COLORS];
   return (
     <div className="legend-box">
       <strong>{title}</strong>
@@ -465,6 +500,7 @@ function Overview({
   layer,
   transit,
   parks,
+  attractions,
   neighborhoods,
   shades,
   onHot,
@@ -475,6 +511,7 @@ function Overview({
   layer: LayerCounts | undefined;
   transit: NeighborhoodTransit | null;
   parks: NeighborhoodParks | null;
+  attractions: NeighborhoodAttractions | null;
   neighborhoods: Neighborhood[];
   shades: Record<string, Shade>;
   onHot: (name: string | null) => void;
@@ -492,6 +529,7 @@ function Overview({
   const figure = (name: string) => {
     if (measure === "transit") return transit?.neighborhoods[name]?.weekday;
     if (measure === "parks") return parks?.neighborhoods[name]?.share;
+    if (measure === "attractions") return attractions?.neighborhoods[name]?.length;
     const figures = layer?.neighborhoods[name];
     return (kind ? figures?.by_kind[kind] : figures)?.change;
   };
@@ -505,6 +543,19 @@ function Overview({
             neighborhoods is park. The middle neighborhood has{" "}
             {number(parks.middle.parks)} parks of a quarter acre or more.
           </p>
+        )
+      ) : measure === "attractions" ? (
+        attractions && (
+          <>
+            <p>
+              <strong className="big">
+                {number(Object.values(attractions.neighborhoods).flat().length)}
+              </strong>{" "}
+              places to visit in these neighborhoods. The middle neighborhood has{" "}
+              {number(attractions.middle)}.
+            </p>
+            <NotLoaded kinds={attractions.not_loaded} />
+          </>
         )
       ) : measure === "transit" ? (
         transit && (
@@ -663,6 +714,7 @@ function Card({
   layer,
   transit,
   parks,
+  attractions,
 }: {
   measure: Measure;
   open: boolean;
@@ -673,11 +725,13 @@ function Card({
   layer: LayerCounts | undefined;
   transit: NeighborhoodTransit | null;
   parks: NeighborhoodParks | null;
+  attractions: NeighborhoodAttractions | null;
 }) {
   const { title, note } = MEASURES[measure];
   const total = layer?.neighborhoods[name];
   const trips = transit?.neighborhoods[name];
   const green = parks?.neighborhoods[name];
+  const sights = attractions?.neighborhoods[name];
   const [figure, text] =
     measure === "transit"
       ? trips
@@ -686,6 +740,10 @@ function Card({
       : measure === "parks"
         ? green
           ? [number(green.parks), parkShade(green.share).text]
+          : ["", "Not loaded"]
+        : measure === "attractions"
+        ? attractions && sights
+          ? [number(sights.length), kindCounts(sights, attractions)]
           : ["", "Not loaded"]
         : [
           total && total.count !== null ? number(total.count) : "",
@@ -705,6 +763,8 @@ function Card({
             ? transit && trips && <Trips transit={transit} trips={trips} />
             : measure === "parks"
               ? parks && green && <Green parks={parks} here={green} />
+            : measure === "attractions"
+              ? attractions && sights && <Sights attractions={attractions} here={sights} />
             : layer &&
               total && (
                 <Figures
@@ -762,6 +822,34 @@ function Trips({
         {formatDay(on.sunday)} (Sunday). A frequent route averages a departure every
         15 minutes or better from 6 AM to 7 PM on a weekday.
       </p>
+    </>
+  );
+}
+
+/** How many of each kind there are, leaving out those with none. */
+export function kindCounts(
+  places: AreaAttraction[],
+  { kinds }: { kinds: { key: AttractionKind }[] },
+) {
+  const counts = kinds.flatMap(({ key }) => {
+    const count = places.filter(({ kind }) => kind === key).length;
+    return count ? [`${ATTRACTIONS[key].many}: ${count}`] : [];
+  });
+  return counts.join(". ") || "None listed";
+}
+
+function Sights({
+  attractions,
+  here,
+}: {
+  attractions: NeighborhoodAttractions;
+  here: AreaAttraction[];
+}) {
+  return (
+    <>
+      <p>The middle neighborhood has {number(attractions.middle)}.</p>
+      <NotLoaded kinds={attractions.not_loaded} />
+      <PlaceList places={here} />
     </>
   );
 }

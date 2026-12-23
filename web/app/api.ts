@@ -253,13 +253,17 @@ export type AttractionKind =
   | "libraries"
   | "farmers_markets";
 
-export type Attraction = {
+/** A place to visit, without how far it is. */
+export type AreaAttraction = {
   kind: AttractionKind;
   name: string;
   address: string | null;
   website: string | null;
   /** Days or months, when it is open only on some. */
   open: string | null;
+};
+
+export type Attraction = AreaAttraction & {
   miles: number;
   latitude: number;
   longitude: number;
@@ -281,6 +285,15 @@ export type Attractions = {
   not_loaded: AttractionKind[];
   /** Closest first. */
   places: Attraction[];
+};
+
+export type NeighborhoodAttractions = {
+  kinds: { key: AttractionKind; source: Source }[];
+  not_loaded: AttractionKind[];
+  /** How many places the middle neighborhood has. */
+  middle: number;
+  /** By kind, then name. */
+  neighborhoods: Record<string, AreaAttraction[]>;
 };
 
 export const ATTRACTIONS: Record<AttractionKind, { one: string; many: string }> = {
@@ -457,6 +470,7 @@ export type Figures = {
   changes: Loaded<Changes>;
   transit: Loaded<Transit>;
   parks: Loaded<Parks>;
+  attractions: Loaded<Attractions>;
 };
 
 export async function getFigures(
@@ -467,12 +481,13 @@ export async function getFigures(
     latitude: String(place.latitude),
     longitude: String(place.longitude),
   });
-  const [changes, transit, parks] = await Promise.all([
+  const [changes, transit, parks, attractions] = await Promise.all([
     getChanges(place, signal),
     load<Transit>(`/v1/transit?${query}`, signal),
     load<Parks>(`/v1/parks?${query}`, signal),
+    load<Attractions>(`/v1/attractions?${query}`, signal),
   ]);
-  return { changes, transit, parks };
+  return { changes, transit, parks, attractions };
 }
 
 const load = <T>(url: string, signal: AbortSignal) =>
@@ -492,6 +507,9 @@ export const getNeighborhoodTransit = (signal: AbortSignal) =>
 
 export const getNeighborhoodParks = (signal: AbortSignal) =>
   load<NeighborhoodParks>("/v1/neighborhoods/parks", signal);
+
+export const getNeighborhoodAttractions = (signal: AbortSignal) =>
+  load<NeighborhoodAttractions>("/v1/neighborhoods/attractions", signal);
 
 /** Street requests per block. The API limits how large a view it answers. */
 export function getStreetSquares(view: View, days: number, signal: AbortSignal) {
