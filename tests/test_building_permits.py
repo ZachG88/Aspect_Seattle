@@ -5,6 +5,7 @@ import pytest
 
 from ingest import building_permits
 from ingest.building_permits import METADATA_URL, run
+from tests.test_neighborhoods import load_one_outline, stored_counts
 
 # 2026-12-22 02:05:48 UTC, which is still 21 December in Seattle.
 UPDATED = 1797905148
@@ -172,3 +173,28 @@ def test_a_refresh_replaces_the_citywide_ranges(conn):
     conn.execute("INSERT INTO change_range VALUES ('building_permits', 30, 0, 0, 0, 1)")
     run(Source(FULL, WINTER, NOT_ISSUED))
     assert conn.execute("SELECT count(*) FROM change_range").fetchone() == (0,)
+
+
+def test_a_refresh_counts_permits_in_each_neighborhood(conn):
+    load_one_outline(conn)
+
+    def permit(number, group, kind=None):
+        return WINTER | {
+            "permitnum": number,
+            "permittypemapped": group,
+            "permittypedesc": kind,
+        }
+
+    run(
+        Source(
+            FULL,  # A new building in July, so only in the 365 days.
+            WINTER,  # No type, so "other".
+            permit("TEST-4", "Building", "Addition/Alteration"),
+            permit("TEST-5", "Building", "Tenant Improvment"),
+            permit("TEST-6", "Demolition"),
+            NOT_ISSUED,
+        )
+    )
+    winter = {"alteration": 2, "demolition": 1, "other": 1}
+    assert stored_counts(conn, "building_permits", 30) == winter
+    assert stored_counts(conn, "building_permits", 365) == winter | {"new_building": 1}

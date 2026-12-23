@@ -21,6 +21,7 @@ import psycopg
 from db import connect
 from db.transit import MEASURES_SQL, METERS
 from ingest.addresses import SAMPLE_SIZE, sample_addresses
+from ingest.neighborhoods import save_transit
 from ingest.refresh import refresh
 from ingest.source import fetch_bytes
 
@@ -238,6 +239,7 @@ def run(fetch: FetchBytes = fetch_bytes, today: date | None = None) -> int:
                 raise ValueError(f"{feed.name} shrank to {count} departures")
         r.records_saved = sum(saved.values())
         _save_sample(r.conn)
+        save_transit(r.conn)
         r.covers_from = _midnight(covers_from)
         r.covers_to = _midnight(covers_to + timedelta(days=1))
     return r.records_saved

@@ -11,6 +11,7 @@ This records what each version 1 source contains and allows. "Last 12 months" me
 | [Building Permits](#building-permits) | 41, confirmed | Street address and point | Daily | Allowed (public domain) | Not required by the dataset; credit City of Seattle |
 | [Customer Service Requests](#customer-service-requests) | 16, confirmed | Street address and point | Daily | Allowed (public domain) | Same |
 | [Real Time Fire 911 Calls](#real-time-fire-911-calls) | 7, confirmed | Street address or intersection, and point | Every 5 minutes | Allowed (public domain) | Same |
+| [Neighborhood outlines](#neighborhoods) | 3 used, confirmed | Outlines | Rarely | Allowed (public domain) | Not required; the city calls them unofficial |
 | [Transit agency feeds](#replacement-feeds) (7) | Confirmed 2026-12-23 | Stop coordinates | Each agency's own schedule | Not excluded, but conditions apply | Pierce Transit asks for a credit line; agency names and marks restricted |
 | [Consolidated GTFS](#puget-sound-consolidated-gtfs-schedule) | 13 files, confirmed | Stop coordinates | **Retires at the end of 2026** | Same | None required; agency names and marks restricted |
 
@@ -251,6 +252,24 @@ A count within half a mile is called an unusual rise or drop only if all three a
 - **Changes in recording:** comparing with other addresses cancels out a change that affects the whole city equally. It does not cancel one that affects some areas more, such as the two types of medical call that stop on 2025-05-31.
 - **When it is measured:** in each dataset's refresh, so the ranges and the counts always cover the same dates. The addresses must be loaded first.
 - **Biggest difference:** the type of permit, request topic or call group whose count is furthest from its own past average, in number of records. It is not judged as unusual or typical.
+
+## Neighborhoods
+
+Checked 2026-12-23. The main map counts permits, street requests, and fire and medical calls in each neighborhood. Zach approved this on 2026-12-22 (Pacific).
+
+- **Source:** [Neighborhood Map Atlas Neighborhoods](https://data-seattlecitygis.opendata.arcgis.com/datasets/b4a142f592e94d39a3bf787f3c112c1d), from the city's Office of Planning and Community Development. It has 94 areas, each with a unique name (`S_HOOD`), one of 20 larger areas (`L_HOOD`) and other names (`S_HOOD_ALT_NAMES`). Its data was last edited 2025-03-04.
+- **Terms:** public domain ([PDDL 1.0](https://opendatacommons.org/licenses/pddl/1-0/)), so commercial use is allowed and no credit is required.
+- **Not official:** the areas come from the City Clerk's index for filing legislation and photographs. The city says they "are not intended to represent any 'official' City of Seattle neighborhood map". Say so wherever they appear. Some names may surprise people: there is no neighborhood called Capitol Hill, which is a larger area made of Broadway, Stevens, Montlake, Portage Bay and Madison Park.
+- **What they cover:** 83.6 square miles without overlaps, from Pike-Market (0.08) up. They follow the shoreline, so places over the water, such as the houseboats on Portage Bay, are in no neighborhood, and neither are some shoreline streets. Lakes inside the city, such as Green Lake, do count toward an area's size, which lowers its figures per square mile.
+- **Left out of every neighborhood:** in the last 12 months, 0.2% of permits (15 of 6,325), 0.6% of street requests (818 of 146,559) and 0.3% of fire and medical calls (295 of 113,147) that have a location. Records without one are left out too, so neighborhoods add up to slightly less than the city. The outlines also miss some streets along the shore: 364 of those street requests are abandoned vehicle reports at one spot (47.6337, -122.3272), 6 meters outside South Lake Union. Without them, that neighborhood's 3,182 street requests are about 10% low, and its 1,107 abandoned vehicle reports about 25% low.
+
+**How the figures are counted** (the code is in `ingest/neighborhoods.py`)
+
+- **Periods:** the last 30, 60, 90 and 365 days that the dataset covers, and the same dates in up to five past years, as on the cards. Each dataset's refresh replaces its own counts, so they always match its dates.
+- **Which neighborhood:** the published outline that contains the record's point. A point exactly on a shared border counts once, for the first name in the alphabet.
+- **Kinds:** the same permit kinds, street topics and call groups as on the cards.
+- **Transit:** the [transit measures](#replacement-feeds) at 15 addresses per neighborhood, picked by a hash of the address ID so they stay the same, then the middle value of each measure. Addresses on one edge can have far more or less service than the middle one.
+- **On the map:** a copy of the outlines with fewer points and no gaps. It strays up to 22 meters from the original, except on the Matthews Beach outline (53 meters). Nothing is counted with it.
 
 ## Address search
 
