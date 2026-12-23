@@ -1,4 +1,4 @@
-"""Places to visit near a point, compared with a sample of Seattle addresses.
+"""Places to visit near a point and in each neighborhood, compared with the city.
 
 docs/data-sources.md says what each list holds and how the measures are counted.
 """
@@ -9,8 +9,16 @@ import psycopg
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
-from api.comparison import METERS_PER_MILE, NEARBY_SQL, Source, area, snapshot
+from api.comparison import (
+    METERS_PER_MILE,
+    NEARBY_SQL,
+    Source,
+    area,
+    is_loaded,
+    snapshot,
+)
 from ingest.addresses import SAMPLE_SIZE
+from ingest.neighborhoods import EDGE_METERS
 
 router = APIRouter()
 
@@ -32,6 +40,8 @@ DISTANCE = """
 # UTM zone 10 north, whose units are meters. Within Seattle its distances are
 # right to 0.04%, and measuring thousands of them on it is many times faster.
 METRIC = 32610
+
+NOT_LOADED = "Places to visit have not been loaded yet"
 
 
 class Nearest(BaseModel):
@@ -57,13 +67,16 @@ class Citywide(BaseModel):
     addresses: int
 
 
-class Place(BaseModel):
+class AreaPlace(BaseModel):
     kind: Kind
     name: str
     address: str | None
     website: str | None
     open: str | None
     """Days or months, when the place is open only on some."""
+
+
+class Place(AreaPlace):
     miles: float
     latitude: float
     longitude: float
@@ -78,6 +91,21 @@ class Attractions(BaseModel):
     not_loaded: list[Kind]
     """Left out of every figure here."""
     places: list[Place]
+
+
+class KindSource(BaseModel):
+    key: Kind
+    source: Source
+
+
+class NeighborhoodAttractions(BaseModel):
+    kinds: list[KindSource]
+    not_loaded: list[Kind]
+    """Left out of every figure here."""
+    middle: int
+    """Places of every kind in the middle neighborhood."""
+    neighborhoods: dict[str, list[AreaPlace]]
+    """Every neighborhood, with its places by kind and then name."""
 
 
 @router.get("/attractions")
@@ -95,13 +123,36 @@ def attractions(
         return _report(cur, latitude, longitude, radius_miles)
 
 
+@router.get("/neighborhoods/attractions")
+def neighborhood_attractions() -> NeighborhoodAttractions:
+    """The places to visit in every neighborhood.
+
+    A place just outside every outline counts in the nearest neighborhood.
+    """
+    with snapshot() as cur:
+        if not is_loaded(cur, "neighborhoods"):
+            raise HTTPException(503, "Neighborhoods have not been loaded yet")
+        sources = _sources(cur)
+        loaded = [kind for kind in KINDS if kind in sources]
+        if not loaded:
+            raise HTTPException(503, NOT_LOADED)
+        found = _by_neighborhood(cur, loaded)
+    counts = sorted(len(places) for places in found.values())
+    return NeighborhoodAttractions(
+        kinds=[KindSource(key=kind, source=sources[kind]) for kind in loaded],
+        not_loaded=[kind for kind in KINDS if kind not in sources],
+        middle=counts[(len(counts) - 1) // 2],
+        neighborhoods=found,
+    )
+
+
 def _report(
     cur: psycopg.Cursor, latitude: float, longitude: float, radius_miles: float
 ) -> Attractions:
     sources = _sources(cur)
     loaded = [kind for kind in KINDS if kind in sources]
     if not loaded:
-        raise HTTPException(503, "Places to visit have not been loaded yet")
+        raise HTTPException(503, NOT_LOADED)
     params = area(latitude, longitude, radius_miles) | {
         "kinds": loaded,
         "size": SAMPLE_SIZE,
@@ -168,6 +219,49 @@ def _places(cur: psycopg.Cursor, params: dict) -> list[Place]:
         params,
     ).fetchall()
     return [Place(**row) for row in rows]
+
+
+def _by_neighborhood(
+    cur: psycopg.Cursor, kinds: list[Kind]
+) -> dict[str, list[AreaPlace]]:
+    """On a shared border, a place counts for the first name in the alphabet."""
+    rows = cur.execute(
+        f"""
+        WITH area AS MATERIALIZED (
+            SELECT name, ST_Transform(outline::geometry, {METRIC}) AS outline
+            FROM neighborhood
+        ), place AS MATERIALIZED (
+            SELECT
+                dataset_key AS kind, attributes,
+                ST_Transform(location::geometry, {METRIC}) AS spot
+            FROM source_record WHERE dataset_key = ANY (%(kinds)s)
+        ), counted AS (
+            SELECT place.kind, attributes, nearest.name AS neighborhood
+            FROM place CROSS JOIN LATERAL (
+                SELECT name FROM area
+                WHERE ST_DWithin(outline, spot, {EDGE_METERS})
+                ORDER BY ST_Distance(outline, spot), name COLLATE "C" LIMIT 1
+            ) AS nearest
+        )
+        SELECT
+            area.name AS neighborhood, kind,
+            attributes ->> 'name' AS name,
+            attributes ->> 'address' AS address,
+            attributes ->> 'website' AS website,
+            attributes ->> 'open' AS open
+        FROM area LEFT JOIN counted ON neighborhood = area.name
+        ORDER BY
+            area.name, array_position(%(kinds)s, kind),
+            attributes ->> 'name' COLLATE "C"
+        """,
+        {"kinds": kinds},
+    ).fetchall()
+    found: dict[str, list[AreaPlace]] = {}
+    for row in rows:
+        places = found.setdefault(row.pop("neighborhood"), [])
+        if row["kind"]:
+            places.append(AreaPlace(**row))
+    return found
 
 
 def _nearest(cur: psycopg.Cursor, params: dict) -> dict[str, Nearest]:
