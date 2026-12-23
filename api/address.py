@@ -17,7 +17,7 @@ from db import connect
 router = APIRouter()
 
 MAX_TYPED_LENGTH = 100
-MAX_MATCHES = 10
+MAX_NAME_WORDS = 5
 # How alike two words must be for one to count as a misspelling of the other.
 MISSPELLED = 0.75
 
@@ -28,9 +28,16 @@ UNIT = re.compile(
 FLOOR = re.compile(r",?\s*\b\d+(st|nd|rd|th)\s+(floor|fl)\b\.?", re.I)
 COUNTRY = re.compile(r"[\s,]*\b(usa|united states)( of america)?[\s,.]*$", re.I)
 ZIP = re.compile(r"(?<=\S)[\s,.]+(\d{5})(-\d{4})?[\s,.]*$")
+# "West Seattle" and the like are areas only after a comma or a direction. In
+# "14th Ave West Seattle", West belongs to the street.
+AREA = re.compile(
+    r"(,|\b(?:N|S|E|W|NE|NW|SE|SW|(?:north|south)(?:east|west)?|east|west)\b)"
+    r"\s*(?:north|south|east|west)\s+(?=seattle\b)",
+    re.I,
+)
 # "Washington" is also a street, so alone it is only a state after a comma.
 CITY = re.compile(
-    r"([\s,]+(west\s+)?seattle\b[\s,.]*(wa|washington)?|[\s,]+wa|,\s*washington)"
+    r"([\s,]+seattle\b[\s,.]*(wa|washington)?|[\s,]+wa|,\s*washington)"
     r"[\s,.]*$",
     re.I,
 )
@@ -119,7 +126,7 @@ def address(search: Search) -> Matches:
     typed = " ".join(search.address.split())
     typed = UNIT.sub("", FLOOR.sub("", COUNTRY.sub("", typed)))
     zip_code = ZIP.search(typed)
-    typed = CITY.sub("", ZIP.sub("", typed)).strip(" ,.")
+    typed = CITY.sub("", AREA.sub(r"\1 ", ZIP.sub("", typed))).strip(" ,.")
     number = NUMBER.match(typed)
     if not number:
         raise HTTPException(422, "Enter a house number and street, such as 600 4th Ave")
@@ -132,15 +139,17 @@ def address(search: Search) -> Matches:
     matches = _matches(typed, number, listed, _same_name)
     if not matches and listed:
         words = {word for word in _street(typed).name if word.isalpha()}
-        wrong = words - _used_in_addresses(words)
-        matches = _matches(typed, number, listed, partial(_similar_name, wrong))
+        # Each word is looked for in every address, which is slow for many words.
+        if len(words) <= MAX_NAME_WORDS:
+            wrong = words - _used_in_addresses(words)
+            matches = _matches(typed, number, listed, partial(_similar_name, wrong))
     if not matches:
         raise HTTPException(
             404,
             "That address is not in the city's list of Seattle addresses. "
-            "Check the number and spelling",
+            "Check the spelling, or try the number next door",
         )
-    return Matches(matches=[Address(**row) for row in matches[:MAX_MATCHES]])
+    return Matches(matches=[Address(**row) for row in matches])
 
 
 def _with_number(number: str) -> list[dict]:

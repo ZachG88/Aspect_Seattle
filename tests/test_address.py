@@ -13,6 +13,8 @@ client = TestClient(app)
 LISTED = [
     ("1 TEST ST", "98101"),
     ("5 NE TEST ST", "98105"),
+    ("100 E PINE ST", "98122"),
+    ("100 PINE ST", "98101"),
     ("158 22ND AVE", "98122"),
     ("158A 22ND AVE", "98122"),
     ("158B 22ND AVE", "98122"),
@@ -21,10 +23,13 @@ LISTED = [
     ("158 E PINE ST", "98122"),
     ("159 E PIKE ST", "98122"),
     ("500 BROADWAY E", "98102"),
+    ("520 14TH AVE E", "98112"),
     ("600 4TH AVE", "98104"),
     ("600 4TH AVE N", "98109"),
     ("600 W GREEN LAKE DR N", "98103"),
     ("700 S WASHINGTON ST", "98104"),
+    ("1414 1ST AVE", "98101"),
+    ("1414 1ST AVE W", "98119"),
     ("1500 N 45TH ST", "98103"),
     ("1500 NE 45TH ST", "98105"),
     ("4700 42ND AVE SW", "98116"),
@@ -96,6 +101,9 @@ def test_finds_a_seattle_address(addresses):
         ("700 S Washington St, Seattle, Washington", "700 S WASHINGTON ST"),
         ("4700 42nd Ave SW, West Seattle, WA", "4700 42ND AVE SW"),
         ("4700 42nd Ave SW West Seattle", "4700 42ND AVE SW"),
+        ("4700 42nd Avenue Southwest West Seattle", "4700 42ND AVE SW"),
+        ("1414 1st Ave West Seattle", "1414 1ST AVE W"),
+        ("1414 1st Ave West, Seattle", "1414 1ST AVE W"),
         ("500 Broadway Ave E", "500 BROADWAY E"),
         ("600 West Greenlake Dr N", "600 W GREEN LAKE DR N"),
         ("9000 MLK Jr Way S", "9000 M L KING JR WAY S"),
@@ -135,6 +143,7 @@ def test_never_swaps_another_city_or_zip_for_seattle(addresses, typed):
         "5000 35th Ave NW",
         "5000 45th Ave NE",
         "5001 35th Ave NE",
+        "520 14th Ave West Seattle",
         "600 4th Ave NW",
         "600 4th St",
         "5 N Test St",
@@ -158,6 +167,8 @@ def test_lists_every_address_when_a_part_is_left_out(addresses):
 def test_word_for_word_match_comes_first(addresses):
     assert found("600 4th Ave") == ["600 4TH AVE", "600 4TH AVE N"]
     assert found("600 4th Ave N") == ["600 4TH AVE N"]
+    # Here the exact match is second in alphabetical order.
+    assert found("100 Pine St") == ["100 PINE ST", "100 E PINE ST"]
 
 
 def test_lettered_buildings_are_offered_when_the_plain_number_is_not_listed(addresses):
@@ -168,6 +179,16 @@ def test_lettered_buildings_are_offered_when_the_plain_number_is_not_listed(addr
 def test_a_real_street_is_never_taken_for_a_misspelling(addresses):
     assert found("158 E Pien St") == ["158 E PINE ST"]
     assert search("158 E Pike St").status_code == 404
+
+
+def test_spelling_is_not_checked_for_a_long_list_of_words(addresses, monkeypatch):
+    def fail(words):
+        raise AssertionError("checked the spelling of too many words")
+
+    monkeypatch.setattr("api.address._used_in_addresses", fail)
+    assert search("1 aa bb cc dd ee ff").status_code == 404
+    with pytest.raises(AssertionError):
+        search("1 aa bb cc dd ee")
 
 
 def test_exact_spelling_beats_a_similar_one(addresses, conn):
