@@ -147,11 +147,17 @@ Everett Transit and Intercity Transit had no stops in Seattle.
 
 **Gap:** the agency feeds were not opened. The King County Metro and Sound Transit links redirect to `metro.kingcounty.gov` and `feeds.soundtransit.org`, which were blocked from the environment used for this check.
 
-## Services used by the site
+## Address search
 
-Free, with no key needed. Checked 2026-12-23.
+Checked 2026-12-23. Search runs on our own server, so a typed address is never sent to another service. It uses two City of Seattle datasets, both free and with no key.
 
-- **Address lookup:** the [U.S. Census Geocoder](https://geocoding.geo.census.gov/geocoder/Geocoding_Services_API.html). Our API sends it the address a visitor types. It estimates a position along the street from address ranges, so a point can be some way from the building. It also tells us whether the point is inside the Seattle city limits. **Gap:** no request limit for single lookups was found.
+- **[Active Addresses (MAF)](https://data.seattle.gov/d/e96i-whw5):** 291,583 addresses in Seattle and nearby cities, each with a point. `MAF_ID` is present and unique on every row, and no row lacks a point. We store the address, ZIP code and point. The description says "Data refreshed daily"; it was last edited 2026-12-22 at 5:51 AM Pacific.
+- **[Seattle City Council Districts including Water](https://data-seattlecitygis.opendata.arcgis.com/datasets/d814188c70264f4a8359d9b28944eb33):** 7 areas that together cover the city. We keep only the 231,203 addresses inside them. The list's own `CITY` column is not enough: 11,625 rows say Seattle but are outside the city. The version without water leaves out piers and houseboats, and the "Seattle City Limits" file has only lines.
+- **Accuracy:** of 600 random addresses with a permit issued since 2024, the list had 599. For permits issued since 2020 whose address is written the same way in both datasets, the median distance between the two points is 1.3 m, and 7 of 30,431 are over 100 m apart.
+- **Terms:** both name "City of Seattle, Enterprise Data" as the source and say the city makes "no representation or warranty" on accuracy. **Gap:** unlike the datasets above, neither states a license. *Inference:* the Open Data Policy covers them. Confirm with the city before launch.
+- **Limits:** a house number that is not in the list is not found, and street crossings are not supported. New addresses appear once the city adds them and we refresh.
+
+**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits` takes coordinates in its URL. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
 
 ## How this was checked
 
