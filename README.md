@@ -52,6 +52,7 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 - Permit data is treated as complete through the day before the city's last update. That rests on one observed update, so check more before showing the latest days as complete.
 - Fire and medical call groups go by what each type's name says, because the city publishes no list. Ask the Fire Department to confirm them before launch. If the city renames a common type, the load stops until we add the new name.
 - The transit terms do not say whether computing measures counts as changing the data. Ask Sound Transit before launch.
+- Before the transit API is public, it needs to pass on the [data terms](docs/data-sources.md#puget-sound-consolidated-gtfs-schedule), because anyone who gets the data from us must get the same terms.
 - Transit schedules cover only current and coming service, so the transit card cannot compare with past years. The agency feeds also leave out Amtrak.
 
 ## Why
