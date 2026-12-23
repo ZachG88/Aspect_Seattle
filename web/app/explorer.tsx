@@ -525,9 +525,9 @@ export default function Explorer() {
     <section className="welcome" aria-labelledby="welcome-title">
       <h2 id="welcome-title">What is changing around Seattle?</h2>
       <p>
-        See street conditions, emergency calls, transit, parks, home prices and
-        building permits, compared with past years or the rest of the city. Every
-        number has a source.
+        See street conditions, emergency calls, transit, parks, places to visit,
+        home prices and building permits, compared with past years or the rest of
+        the city. Every number has a source.
       </p>
       <ul>
         <li>

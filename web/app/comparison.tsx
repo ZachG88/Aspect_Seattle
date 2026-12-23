@@ -1,6 +1,9 @@
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import {
   type Address,
+  type AreaAttraction,
+  ATTRACTIONS,
+  type AttractionKind,
   type Figures,
   formatDay,
   getFigures,
@@ -16,8 +19,9 @@ import {
   type Source,
   type Transit,
 } from "./api";
+import { NotLoaded, placeMiles, PLACES_CAVEAT, PlaceSources } from "./attractions-card";
 import { formatPeriod, SourceNote } from "./card-parts";
-import type { CityData } from "./city";
+import { type CityData, kindCounts } from "./city";
 import { changeShade, dollars, parkShare } from "./city-figures";
 import { HOMES_LEFT_OUT, HOMES_NOTE } from "./homes";
 import { miles, PARKS_CAVEAT } from "./parks-card";
@@ -111,6 +115,14 @@ export default function Comparison({
   ];
   const nearParks = loaded.flatMap((f) => ("data" in f.parks ? [f.parks.data] : []));
   const areaParks = areas && city.parks && "data" in city.parks ? city.parks.data : null;
+  const nearPlaces = loaded.flatMap((f) =>
+    "data" in f.attractions ? [f.attractions.data] : [],
+  );
+  const areaPlaces =
+    areas && city.attractions && "data" in city.attractions
+      ? city.attractions.data
+      : null;
+  const lists = [...nearPlaces, ...(areaPlaces ? [areaPlaces] : [])];
   const homes = [
     ...loaded.flatMap((f) => ("data" in f.homes ? [f.homes.data] : [])),
     ...(areas && city.homes && "data" in city.homes ? [city.homes.data] : []),
@@ -218,6 +230,22 @@ export default function Comparison({
         Parks here are a quarter acre or more. Play areas and restrooms count at
         any size. {PARKS_CAVEAT} There is no past to compare with.
       </Row>
+      <Row title="Places to visit" places={places} cells={cells(placesCell, (name) => areaPlacesCell(city, name))}>
+        {unique(nearPlaces.flatMap((data) => data.citywide ?? [])).map((middle) => (
+          <span key={JSON.stringify(middle)}>
+            The middle Seattle address has {number(middle.nearby)} within 0.5
+            miles.{" "}
+          </span>
+        ))}
+        {areaPlaces && `The middle neighborhood has ${number(areaPlaces.middle)}. `}
+        {nearPlaces.length > 0 ? "Counts and distances" : "Counts"} include places
+        closed for the season or for a while. Each place is one point, even a
+        large park or a trail
+        {nearPlaces.length > 0 && ", so its nearest edge may be closer than shown"}
+        .{" "}
+        {PLACES_CAVEAT} There is no past to compare with.
+      </Row>
+      <NotLoaded kinds={unique(lists.flatMap((data) => data.not_loaded))} />
 
       <Row
         title="Home prices"
@@ -254,6 +282,13 @@ export default function Comparison({
         {sources.map((source) => (
           <SourceNote key={JSON.stringify(source)} source={source} />
         ))}
+        {lists.length > 0 && (
+          <PlaceSources
+            kinds={unique(
+              lists.flatMap(({ kinds }) => kinds.map(({ key, source }) => ({ key, source }))),
+            )}
+          />
+        )}
         {unique(homes.map((data) => data.source)).map((source) => (
           <SourceNote key={JSON.stringify(source)} source={source} by="county" />
         ))}
@@ -527,5 +562,49 @@ const parkFigures = (counts: ParkMeasures, more: ReactNode): Cell => ({
       {counts.parks === 1 ? "park" : "parks"}. {more} With a play area:{" "}
       {number(counts.play_areas)}. With restrooms: {number(counts.restrooms)}.
     </p>
+  ),
+});
+
+function placesCell({ attractions }: Figures): Cell {
+  if ("error" in attractions)
+    return { dates: null, body: <p>{attractions.error}</p> };
+  const { places, kinds } = attractions.data;
+  return placeFigures(
+    places,
+    kinds,
+    <p>
+      The closest of each kind:{" "}
+      {kinds
+        .map(({ key, nearest }) => `${ATTRACTIONS[key].one.toLowerCase()} ${placeMiles(nearest.miles)}`)
+        .join(", ")}
+      .
+    </p>,
+  );
+}
+
+function areaPlacesCell({ attractions }: CityData, name: string): Cell {
+  if (!attractions) return LOADING;
+  if ("error" in attractions)
+    return { dates: null, body: <p>{attractions.error}</p> };
+  const here = attractions.data.neighborhoods[name];
+  if (!here) return { dates: null, body: <p>No data.</p> };
+  return placeFigures(here, attractions.data.kinds, null);
+}
+
+const placeFigures = (
+  places: AreaAttraction[],
+  kinds: { key: AttractionKind }[],
+  more: ReactNode,
+): Cell => ({
+  dates: null,
+  body: (
+    <>
+      <p>
+        <strong className="big">{number(places.length)}</strong>{" "}
+        {places.length === 1 ? "place" : "places"} to visit.
+        {places.length > 0 && ` ${kindCounts(places, { kinds })}.`}
+      </p>
+      {more}
+    </>
   ),
 });
