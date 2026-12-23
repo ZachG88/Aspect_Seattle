@@ -473,7 +473,7 @@ export default function LayerMap(props: Props) {
             </li>
           </ul>
           Each square is about a quarter mile wide and counts all of its calls,
-          also outside the dashed circle, from{" "}
+          including any outside the dashed circle, from{" "}
           {formatMonth(calls.period.first_day)} to{" "}
           {formatMonth(calls.period.last_day)}. The period you choose does not
           change them. Darker often means more people live in or pass through a
