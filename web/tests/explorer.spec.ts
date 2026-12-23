@@ -2947,9 +2947,58 @@ test("opens a park on the map, and hides parks on request", async ({ page }) => 
   // The parks drawn here run from 0.10 to 0.17 miles south.
   await clickAt(page, -0.14);
   await expect(page.locator(".maplibregl-popup")).toContainText(/Park|Triangle/);
+  const popup = page.locator(".maplibregl-popup");
   await page.getByRole("checkbox", { name: "Parks" }).uncheck();
-  await expect(page.locator(".maplibregl-popup")).toHaveCount(0);
+  await expect(popup).toHaveCount(0);
   await expect(page.getByText("Parks and green spaces with any part inside")).toHaveCount(0);
+  // Any switch closes the popup, so click the same spot to see that the park is gone.
+  await page.waitForTimeout(500);
+  const box = (await mapOf(page).boundingBox())!;
+  await page.mouse.click(
+    box.x + box.width / 2,
+    box.y + box.height / 2 + (0.14 * (box.height / 2 - 16)) / 0.5,
+  );
+  await page.waitForTimeout(500);
+  await expect(popup).toHaveCount(0);
+
+  await page.getByRole("checkbox", { name: "Parks" }).check();
+  await clickAt(page, -0.14);
+  await expect(popup).toContainText(/Park|Triangle/);
+});
+
+test("anything drawn on top of a park answers the click", async ({ page }) => {
+  // The park covers the whole map. The square is 0.1 miles south of the address.
+  const park = { ...parkAt("Big Park", 0, []), outline: box(-122.35, 47.58, -122.31, 47.62) };
+  const middle = PINE.latitude - (0.1 * 1609.344) / 111_195;
+  const square = {
+    south: middle - 0.0005,
+    north: middle + 0.0005,
+    west: PINE.longitude - 0.00075,
+    east: PINE.longitude + 0.00075,
+    requests: 7,
+    by_topic: { potholes: 7 },
+  };
+  await open(page, {
+    report: { permits: [NORTH] },
+    streets: { squares: [square] },
+    fire: { map: CALL_MAP },
+    parks: (route) => route.fulfill({ json: { ...PARKS, parks: [park] } }),
+  });
+  await search(page);
+  const popup = page.locator(".maplibregl-popup");
+  const opens = async (milesNorth: number, text: string) => {
+    await clickAt(page, milesNorth);
+    await expect(popup).toHaveCount(1);
+    await expect(popup).toContainText(text);
+    // It would cover the next spot.
+    await popup.getByRole("button", { name: "Close popup" }).click();
+  };
+  await opens(0.3, "Addition or alteration");
+  await opens(-0.3, "Test Ave & Pine St");
+  await opens(-0.1, "7 street requests in this square");
+  await opens(0.15, "Big Park");
+  await page.getByRole("checkbox", { name: "Fire and medical calls" }).check();
+  await opens(-0.2, "Calls not shown for this square");
 });
 
 test("says an address is inside or beside a park, not 0 miles away", async ({ page }) => {
@@ -2961,6 +3010,9 @@ test("says an address is inside or beside a park, not 0 miles away", async ({ pa
   });
   await search(page);
   await expect(parksCard(page)).toContainText("This address is inside or beside Test Park.");
+  await expect(parksCard(page).getByRole("row", { name: /Distance to the nearest/ })).toHaveText(
+    "Distance to the nearestInside or beside0.13 miles",
+  );
   await page.getByRole("button", { name: "Compare with Broadway" }).click();
   await expect(row(page, "Parks").getByRole("listitem").nth(0)).toContainText(
     "8 parks. It is inside or beside one.",

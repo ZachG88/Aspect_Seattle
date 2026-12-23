@@ -56,7 +56,11 @@ export default function ParksCard({ data }: { data: Parks }) {
           ))}
           <tr>
             <th scope="row">Distance to the nearest</th>
-            <td>{miles(nearby.nearest_miles)}</td>
+            <td>
+              {nearby.nearest_miles === 0
+                ? "Inside or beside"
+                : miles(nearby.nearest_miles)}
+            </td>
             <td>{miles(citywide?.nearest_miles ?? null)}</td>
           </tr>
         </tbody>
