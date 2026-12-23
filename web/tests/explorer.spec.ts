@@ -338,6 +338,67 @@ const HOOD_TRANSIT = {
   },
 };
 
+const listSource = (name: string) => ({
+  name,
+  publisher: "City of Test",
+  url: `https://example.org/${name.toLowerCase()}`,
+  last_updated: "2026-12-23T00:18:00Z",
+  source_updated_at: "2026-12-22T08:00:00Z",
+  last_attempt_failed: false,
+});
+
+const place = (kind: string, name: string, more: object = {}) => ({
+  kind,
+  name,
+  address: "2 TEST ST",
+  website: null,
+  open: null,
+  miles: 0.4,
+  // East of the search point, clear of everything else on the test map.
+  latitude: 47.6,
+  longitude: -122.3236,
+  ...more,
+});
+
+const ATTRACTIONS = {
+  radius_miles: 0.5,
+  nearby: 3,
+  citywide: { nearby: 1, addresses: 2000 },
+  kinds: [
+    {
+      key: "museums_and_sights",
+      source: listSource("Checked"),
+      nearby: 2,
+      nearest: { name: "Test Museum", open: null, miles: 0.3 },
+      citywide_nearest_miles: 1.23,
+    },
+    {
+      key: "viewpoints",
+      source: listSource("Viewpoints"),
+      nearby: 1,
+      nearest: { name: "Test Viewpoint", open: null, miles: 0.04 },
+      citywide_nearest_miles: 0.63,
+    },
+    {
+      key: "libraries",
+      source: listSource("Libraries"),
+      nearby: 0,
+      nearest: { name: "Test Library", open: "Mondays", miles: 1.38 },
+      citywide_nearest_miles: 0.68,
+    },
+  ],
+  not_loaded: [] as string[],
+  places: [
+    place("viewpoints", "Test Viewpoint", { miles: 0.04, latitude: 47.6005 }),
+    place("museums_and_sights", "Test Museum", {
+      miles: 0.3,
+      website: "https://example.org/museum",
+      open: "Sundays",
+    }),
+    place("museums_and_sights", "Upstairs Museum", { miles: 0.3 }),
+  ],
+};
+
 /** A tenth of a mile south of the address, away from what other tests click. */
 const parkAt = (name: string, miles: number, features: string[] | null, small = false) => ({
   name,
@@ -388,6 +449,7 @@ const HOOD_PARKS = {
 type Options = {
   parks?: (route: Route) => Promise<void>;
   hoodParks?: (route: Route) => Promise<void>;
+  attractions?: (route: Route) => Promise<void>;
   outlines?: (route: Route) => Promise<void>;
   hoodCounts?: (route: Route) => Promise<void>;
   blocks?: (route: Route) => Promise<void>;
@@ -432,6 +494,10 @@ async function open(page: Page, options: Options = {}) {
   await page.route(
     "**/v1/neighborhoods/parks",
     options.hoodParks ?? ((route) => route.fulfill({ json: HOOD_PARKS })),
+  );
+  await page.route(
+    "**/v1/attractions?*",
+    options.attractions ?? ((route) => route.fulfill({ json: ATTRACTIONS })),
   );
   await page.route(
     "**/v1/neighborhoods",
@@ -961,6 +1027,7 @@ test("puts living conditions before building permits", async ({ page }) => {
     "Fire and medical activity",
     "Transit",
     "Parks",
+    "Places to visit",
     "Building permits",
   ]);
   await expect(page.locator("label", { has: page.getByRole("checkbox") })).toHaveText([
@@ -968,6 +1035,7 @@ test("puts living conditions before building permits", async ({ page }) => {
     "Fire and medical calls",
     "Transit stops",
     "Parks",
+    "Places to visit",
     "Building permits",
   ]);
 });
@@ -987,10 +1055,17 @@ test("loads its font from our own site", async ({ page }) => {
 test("shows no figures or map when every layer fails", async ({ page }) => {
   const down = (route: Route) =>
     route.fulfill({ status: 503, json: { detail: "Database unavailable" } });
-  await open(page, { permits: down, streetsRoute: down, fireRoute: down, transit: down, parks: down });
+  await open(page, {
+    permits: down,
+    streetsRoute: down,
+    fireRoute: down,
+    transit: down,
+    parks: down,
+    attractions: down,
+  });
   await search(page);
   await expect(message(page)).toHaveText(
-    "Street conditions: Database unavailable Fire and medical activity: Database unavailable Transit: Database unavailable Parks: Database unavailable Building permits: Database unavailable",
+    "Street conditions: Database unavailable Fire and medical activity: Database unavailable Transit: Database unavailable Parks: Database unavailable Places to visit: Database unavailable Building permits: Database unavailable",
   );
   await expect(card(page)).toHaveCount(0);
   await expect(mapOf(page)).toHaveCount(0);
@@ -1192,6 +1267,132 @@ test("a stop on top of a street request square answers the click", async ({ page
   await clickAt(page, -0.3);
   await expect(page.locator(".maplibregl-popup")).toHaveCount(1);
   await expect(page.locator(".maplibregl-popup")).toContainText("Test Ave & Pine St");
+});
+
+const placesCard = (page: Page) =>
+  page.getByRole("region", { name: "Places to visit", exact: true });
+
+test("shows places to visit beside the middle address, with their sources", async ({
+  page,
+}) => {
+  await open(page);
+  await search(page);
+  const card = placesCard(page);
+  await expect(card).toContainText("3 places to visit within 0.5 miles");
+  await expect(card).toContainText("The middle Seattle address has 1.");
+  await expect(card).toContainText("a sample of 2,000");
+  const row = (name: string) => card.getByRole("row").filter({ hasText: name });
+  await expect(row("Museums and sights").getByRole("cell")).toHaveText([
+    "2",
+    "0.3 milesTest Museum",
+    "1.2 miles",
+  ]);
+  await expect(row("Viewpoints").getByRole("cell")).toHaveText([
+    "1",
+    "under 0.1 milesTest Viewpoint",
+    "0.6 miles",
+  ]);
+  await expect(row("Libraries").getByRole("cell")).toHaveText([
+    "0",
+    "1.4 milesTest LibraryOpen: Mondays",
+    "0.7 miles",
+  ]);
+  const museum = card.getByRole("listitem").filter({ hasText: "Test Museum" });
+  await expect(museum).toContainText("Museum or sight, 0.3 miles, 2 TEST ST");
+  await expect(museum).toContainText("Open: Sundays");
+  await expect(museum.getByRole("link", { name: "Test Museum" })).toHaveAttribute(
+    "href",
+    "https://example.org/museum",
+  );
+  await expect(card).toContainText("include places closed for the season");
+  await expect(card).toContainText("one point, even a large park");
+  await expect(card).toContainText("Checked, City of Test. Checked by hand Dec 22, 2026.");
+  await expect(card).toContainText("Updated by the city Dec 22, 2026, 12:00 AM.");
+  await expect(card).not.toContainText("update failed");
+  await expect(card).not.toContainText("Not loaded yet");
+});
+
+test("keeps a long list of places short until asked", async ({ page }) => {
+  const places = Array.from({ length: 9 }, (_, i) => place("libraries", `Library ${i}`));
+  await open(page, {
+    attractions: (route) =>
+      route.fulfill({ json: { ...ATTRACTIONS, nearby: 9, places } }),
+  });
+  await search(page);
+  const card = placesCard(page);
+  await expect(card.getByText("Library 7")).toBeVisible();
+  await expect(card.getByText("Library 8")).toBeHidden();
+  await card.getByText("Show 1 more").click();
+  await expect(card.getByText("Library 8")).toBeVisible();
+});
+
+test("says which places are missing, old or cannot be compared", async ({ page }) => {
+  const [museums, ...rest] = ATTRACTIONS.kinds.map((kind) => ({
+    ...kind,
+    citywide_nearest_miles: null,
+  }));
+  museums.source = { ...museums.source, last_attempt_failed: true };
+  await open(page, {
+    attractions: (route) =>
+      route.fulfill({
+        json: {
+          ...ATTRACTIONS,
+          citywide: null,
+          kinds: [museums, ...rest],
+          not_loaded: ["farmers_markets"],
+        },
+      }),
+  });
+  await search(page);
+  const card = placesCard(page);
+  await expect(card).toContainText("Not loaded yet, so not counted: farmers markets.");
+  await expect(card).toContainText("The latest update failed for museums and sights");
+  await expect(card).not.toContainText("middle Seattle address");
+  await expect(card).not.toContainText("Middle address");
+});
+
+test("shows places on the map, all of those in one building, and hides them", async ({
+  page,
+}) => {
+  await open(page);
+  await search(page);
+  const popup = page.locator(".maplibregl-popup");
+  const click = async () => {
+    const box = (await mapOf(page).boundingBox())!;
+    // 0.0064 degrees of longitude here is 480 m, or 0.298 miles.
+    const right = (0.298 * (box.height / 2 - 16)) / 0.5;
+    await page.mouse.click(box.x + box.width / 2 + right, box.y + box.height / 2);
+  };
+  await mapOf(page).scrollIntoViewIfNeeded();
+  await expect(async () => {
+    await click();
+    await expect(popup).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 15_000 });
+  await expect(popup).toContainText("Test Museum");
+  await expect(popup).toContainText("Museum or sight. Open: Sundays.");
+  await expect(popup).toContainText("Upstairs Museum");
+  await popup.getByRole("button", { name: "Close popup" }).click();
+  await page.getByRole("checkbox", { name: "Places to visit" }).uncheck();
+  await page.waitForTimeout(500);
+  await click();
+  await page.waitForTimeout(500);
+  await expect(popup).toHaveCount(0);
+});
+
+test("shows the other layers and says why when places to visit fail", async ({ page }) => {
+  await open(page, {
+    attractions: (route) =>
+      route.fulfill({
+        status: 503,
+        json: { detail: "Places to visit have not been loaded yet" },
+      }),
+  });
+  await search(page);
+  await expect(message(page)).toContainText(
+    "Places to visit: Places to visit have not been loaded yet",
+  );
+  await expect(transitCard(page)).toBeVisible();
+  await expect(placesCard(page)).toHaveCount(0);
 });
 
 const NOT_LOADED = "Transit schedules have not been loaded yet";
@@ -2734,6 +2935,7 @@ test("keeps the map beside an address's figures, and jumps between them", async 
     "Fire and medical",
     "Transit",
     "Parks",
+    "Places to visit",
     "Permits",
   ]);
   await jump.getByRole("button", { name: "Permits" }).click();
@@ -2790,6 +2992,7 @@ test("uses the whole page when an address has no figures", async ({ page }) => {
     fireRoute: fail,
     transit: fail,
     parks: fail,
+    attractions: fail,
     changes: fail,
   });
   await search(page);
@@ -2978,7 +3181,13 @@ test("anything drawn on top of a park answers the click", async ({ page }) => {
     requests: 7,
     by_topic: { potholes: 7 },
   };
+  const north = PINE.latitude + (0.22 * 1609.344) / 111_195;
+  const museum = place("museums_and_sights", "Park Museum", {
+    latitude: north,
+    longitude: PINE.longitude,
+  });
   await open(page, {
+    attractions: (route) => route.fulfill({ json: { ...ATTRACTIONS, places: [museum] } }),
     report: { permits: [NORTH] },
     streets: { squares: [square] },
     fire: { map: CALL_MAP },
@@ -2996,6 +3205,7 @@ test("anything drawn on top of a park answers the click", async ({ page }) => {
   await opens(0.3, "Addition or alteration");
   await opens(-0.3, "Test Ave & Pine St");
   await opens(-0.1, "7 street requests in this square");
+  await opens(0.22, "Park Museum");
   await opens(0.15, "Big Park");
   await page.getByRole("checkbox", { name: "Fire and medical calls" }).check();
   await opens(-0.2, "Calls not shown for this square");
