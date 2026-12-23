@@ -21,6 +21,9 @@ from ingest.refresh import refresh
 from ingest.source import Fetch, fetch_json
 
 KEY = "neighborhoods"
+# Medians cannot be added up from stored counts, so each sale has its own
+# neighborhood instead.
+HOME_SALES = "home_sales"
 URL = (
     "https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services"
     "/nma_nhoods_sub/FeatureServer/0"
@@ -98,6 +101,7 @@ def run(fetch: Fetch = fetch_json) -> int:
             print("Skipped transit, which is not loaded yet.", file=sys.stderr)
         else:
             save_transit(r.conn)
+        save_neighborhood_of_each(r.conn, HOME_SALES)
     return len(features)
 
 
@@ -216,6 +220,29 @@ def save_counts(
     ) as copy:
         for place, records in counts.items():
             copy.write_row((key, *place, records))
+
+
+def save_neighborhood_of_each(conn: psycopg.Connection, key: str) -> bool:
+    """Write each record's neighborhood on it, or null if it is in none.
+
+    Returns False if no neighborhoods are loaded.
+    """
+    _lock(conn, key)
+    if not conn.execute("SELECT 1 FROM neighborhood LIMIT 1").fetchone():
+        return False
+    _split_outlines(conn)
+    point = "location::geometry"
+    conn.execute(
+        f"""
+        UPDATE source_record
+        SET attributes = attributes || jsonb_build_object('neighborhood', coalesce(
+            ({_neighborhood_of(point)}), ({_neighborhood_near(point)})
+        ))
+        WHERE dataset_key = %s
+        """,
+        [key],
+    )
+    return True
 
 
 def save_transit(conn: psycopg.Connection) -> None:
