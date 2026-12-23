@@ -21,6 +21,7 @@ import Comparison, { MAX_PLACES, PlaceList } from "./comparison";
 import FireCard from "./fire-card";
 import { CompareIcon, MapIcon, Mark, PinIcon } from "./icons";
 import type { Shown } from "./layer-map";
+import ParksCard from "./parks-card";
 import SearchBox from "./search-box";
 import StreetCard from "./street-card";
 import TransitCard from "./transit-card";
@@ -78,6 +79,7 @@ export default function Explorer() {
     squares: true,
     calls: false,
     stops: true,
+    parks: true,
   });
   const [error, setError] = useState<string | null>(null);
   /** Kept only in this page: a link to it would put addresses in a URL. */
@@ -299,6 +301,8 @@ export default function Explorer() {
   const fire = reports && "data" in reports.fire ? reports.fire.data : null;
   const transit = reports && "data" in reports.transit ? reports.transit.data : null;
 
+  const parks = reports && "data" in reports.parks ? reports.parks.data : null;
+
   const choosing = areas.length > 0 || (matches.length > 1 && !matches.includes(place!));
   const canUndo =
     cleared.length > 0 && (!started || comparing) && !error && !choosing && !waiting;
@@ -316,10 +320,11 @@ export default function Explorer() {
         : "";
   else if (current && reports)
     status = [
-      (permits || streets || fire || transit) && `Showing results near ${current.address}.`,
+      (permits || streets || fire || transit || parks) && `Showing results near ${current.address}.`,
       "error" in reports.streets && `Street conditions: ${reports.streets.error}`,
       "error" in reports.fire && `Fire and medical activity: ${reports.fire.error}`,
       "error" in reports.transit && `Transit: ${reports.transit.error}`,
+      "error" in reports.parks && `Parks: ${reports.parks.error}`,
       "error" in reports.permits && `Building permits: ${reports.permits.error}`,
       changes && "error" in changes && `What changed: ${changes.error}`,
     ]
@@ -477,6 +482,7 @@ export default function Explorer() {
     streets && ["street-title", "Streets"],
     fire && ["fire-title", "Fire and medical"],
     transit && ["transit-title", "Transit"],
+    parks && ["parks-title", "Parks"],
     permits && ["change-title", "Permits"],
   ].filter((one) => Array.isArray(one));
 
@@ -493,8 +499,8 @@ export default function Explorer() {
     <section className="welcome" aria-labelledby="welcome-title">
       <h2 id="welcome-title">What is changing around Seattle?</h2>
       <p>
-        See street conditions, emergency calls, transit and building permits,
-        compared with past years. Every number has a source.
+        See street conditions, emergency calls, transit, parks and building
+        permits, compared with past years or the rest of the city. Every number has a source.
       </p>
       <ul>
         <li>
@@ -686,7 +692,7 @@ export default function Explorer() {
               />
             )}
             {current && !reports && <div className="address-map" />}
-            {current && (permits || streets || fire?.map || transit) && (
+            {current && (permits || streets || fire?.map || transit || parks) && (
               <div className="address-map">
                 <LayerMap
                   latitude={current.latitude}
@@ -696,6 +702,7 @@ export default function Explorer() {
                   squares={streets?.squares ?? null}
                   calls={fire?.map ?? null}
                   stops={transit?.stops ?? null}
+                  parks={parks?.parks ?? null}
                   shown={shown}
                   onShownChange={setShown}
                 />
@@ -704,6 +711,7 @@ export default function Explorer() {
             {current && streets && <StreetCard data={streets} radiusMiles={RADIUS_MILES} />}
             {current && fire && <FireCard data={fire} radiusMiles={RADIUS_MILES} />}
             {current && transit && <TransitCard data={transit} />}
+            {current && parks && <ParksCard data={parks} />}
             {current && permits && <ChangeCard data={permits} radiusMiles={RADIUS_MILES} />}
             <footer>
               The map background comes from OpenFreeMap, which can see your IP
