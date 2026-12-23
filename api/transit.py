@@ -74,11 +74,16 @@ class Stop(BaseModel):
     routes: list[str]
 
 
-class Transit(BaseModel):
+class Service(BaseModel):
+    """The schedules that every figure comes from."""
+
     source: TransitSource
     schedule: Period
     schedule_ended: bool
     typical_days: TypicalDays
+
+
+class Transit(Service):
     radius_miles: float
     nearby: Measures
     citywide: Citywide
@@ -104,6 +109,18 @@ def transit(
 
 
 def _report(cur: psycopg.Cursor, point: dict[str, float]) -> Transit:
+    return Transit(
+        **service(cur).model_dump(),
+        radius_miles=METERS / METERS_PER_MILE,
+        nearby=Measures(**_nearby(cur, point)),
+        citywide=Citywide(**citywide(cur)),
+        hours=[Hour(**row) for row in _hours(cur, point)],
+        routes=[Route(**row) for row in _routes(cur, point)],
+        stops=[Stop(**row) for row in _stops(cur, point)],
+    )
+
+
+def service(cur: psycopg.Cursor) -> Service:
     source = cur.execute(
         "SELECT * FROM dataset_status WHERE key = %s", [KEY]
     ).fetchone()
@@ -117,7 +134,7 @@ def _report(cur: psycopg.Cursor, point: dict[str, float]) -> Transit:
     days = cur.execute(
         "SELECT DISTINCT day_type, service_date FROM transit_trip"
     ).fetchall()
-    return Transit(
+    return Service(
         source=TransitSource(
             name=source["name"],
             publisher=source["publisher"],
@@ -132,12 +149,6 @@ def _report(cur: psycopg.Cursor, point: dict[str, float]) -> Transit:
         typical_days=TypicalDays(
             **{row["day_type"]: row["service_date"] for row in days}
         ),
-        radius_miles=METERS / METERS_PER_MILE,
-        nearby=Measures(**_nearby(cur, point)),
-        citywide=Citywide(**_citywide(cur)),
-        hours=[Hour(**row) for row in _hours(cur, point)],
-        routes=[Route(**row) for row in _routes(cur, point)],
-        stops=[Stop(**row) for row in _stops(cur, point)],
     )
 
 
@@ -147,7 +158,7 @@ def _nearby(cur: psycopg.Cursor, point: dict[str, float]) -> dict[str, Any]:
     ).fetchone()
 
 
-def _citywide(cur: psycopg.Cursor) -> dict[str, Any]:
+def citywide(cur: psycopg.Cursor) -> dict[str, Any]:
     """Each address's own weekend average comes first, then the middle one."""
     middle = ", ".join(
         f"percentile_disc(0.5) WITHIN GROUP (ORDER BY {name}) AS {name}"

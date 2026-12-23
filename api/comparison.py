@@ -53,6 +53,16 @@ def snapshot() -> Iterator[psycopg.Cursor]:
         raise HTTPException(503, "Database unavailable") from error
 
 
+def is_loaded(cur: psycopg.Cursor, key: str) -> bool:
+    return (
+        cur.execute(
+            "SELECT 1 FROM dataset_status WHERE key = %s AND last_updated IS NOT NULL",
+            [key],
+        ).fetchone()
+        is not None
+    )
+
+
 def load_source(
     cur: psycopg.Cursor, key: str, not_loaded: str, days: int
 ) -> tuple[Source, Period, list[Period]]:
