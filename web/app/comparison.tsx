@@ -11,14 +11,16 @@ import {
   type LayerKey,
   type Loaded,
   nameOf,
+  type ParkMeasures,
   type Place,
   type Source,
   type Transit,
 } from "./api";
 import { formatPeriod, SourceNote } from "./card-parts";
 import type { CityData } from "./city";
-import { changeShade, dollars } from "./city-figures";
+import { changeShade, dollars, parkShare } from "./city-figures";
 import { HOMES_NOTE } from "./homes";
+import { miles, PARKS_CAVEAT } from "./parks-card";
 import {
   CALLS_CAVEAT,
   explain,
@@ -107,6 +109,8 @@ export default function Comparison({
     ...loaded.flatMap((f) => ("data" in f.transit ? [f.transit.data] : [])),
     ...(areas && city.transit && "data" in city.transit ? [city.transit.data] : []),
   ];
+  const nearParks = loaded.flatMap((f) => ("data" in f.parks ? [f.parks.data] : []));
+  const areaParks = areas && city.parks && "data" in city.parks ? city.parks.data : null;
   const homes = [
     ...loaded.flatMap((f) => ("data" in f.homes ? [f.homes.data] : [])),
     ...(areas && city.homes && "data" in city.homes ? [city.homes.data] : []),
@@ -117,6 +121,8 @@ export default function Comparison({
     ...changes.flatMap((data) => data.layers.map((layer) => layer.source)),
     ...areaCounts.map((layer) => layer.source),
     ...transit.map((data) => data.source),
+    ...nearParks.map((data) => data.source),
+    ...(areaParks ? [areaParks.source] : []),
   ]);
 
   const cells = (
@@ -200,6 +206,19 @@ export default function Comparison({
         no past to compare with. A frequent route averages a departure every 15
         minutes or better from 6 AM to 7 PM on a weekday.
       </Row>
+      <Row title="Parks" places={places} cells={cells(parksCell, (name) => areaParksCell(city, name))}>
+        {unique(nearParks.flatMap((data) => data.citywide ?? [])).map((middle) => (
+          <span key={JSON.stringify(middle)}>
+            The middle Seattle address has {number(middle.parks)} parks within 0.5
+            miles, and the nearest is {miles(middle.nearest_miles)} away.{" "}
+          </span>
+        ))}
+        {areaParks &&
+          `The middle neighborhood has ${number(areaParks.middle.parks)} parks, and ${parkShare(areaParks.middle.share)} of its area is park. `}
+        Parks here are a quarter acre or more. Play areas and restrooms count at
+        any size. {PARKS_CAVEAT} There is no past to compare with.
+      </Row>
+
       <Row
         title="Home prices"
         places={places}
@@ -479,3 +498,34 @@ function transitFigures(
     ),
   };
 }
+
+function parksCell({ parks }: Figures): Cell {
+  if ("error" in parks) return { dates: null, body: <p>{parks.error}</p> };
+  const { nearby } = parks.data;
+  return parkFigures(
+    nearby,
+    nearby.nearest_miles !== null &&
+      (nearby.nearest_miles === 0
+        ? "It is inside or beside one."
+        : `The nearest is ${miles(nearby.nearest_miles)} away.`),
+  );
+}
+
+function areaParksCell({ parks }: CityData, name: string): Cell {
+  if (!parks) return LOADING;
+  if ("error" in parks) return { dates: null, body: <p>{parks.error}</p> };
+  const here = parks.data.neighborhoods[name];
+  if (!here) return { dates: null, body: <p>No data.</p> };
+  return parkFigures(here, `${parkShare(here.share)} of its area is park.`);
+}
+
+const parkFigures = (counts: ParkMeasures, more: ReactNode): Cell => ({
+  dates: null,
+  body: (
+    <p>
+      <strong className="big">{number(counts.parks)}</strong>{" "}
+      {counts.parks === 1 ? "park" : "parks"}. {more} With a play area:{" "}
+      {number(counts.play_areas)}. With restrooms: {number(counts.restrooms)}.
+    </p>
+  ),
+});
