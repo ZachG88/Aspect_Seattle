@@ -226,14 +226,15 @@ main {
 /* What a search found, under the box. Its column is the box's own. */
 .top .over {
   grid-row: 1;
-  grid-column: 2;
-  max-height: 60dvh;
+  grid-column: 2 / 3;
   padding: 0.75rem 1rem;
-  overflow: auto;
 }
 
 .top .strip {
-  grid-column: 1 / -1;
+  grid-row: 2;
+  grid-column: 2 / 3;
+  max-height: 40dvh;
+  overflow: auto;
 }
 
 .found p {
@@ -1364,6 +1365,11 @@ main:has(.city) {
     grid-column: 1 / -1;
   }
 
+  .top .strip {
+    grid-row: 3;
+    grid-column: 1 / -1;
+  }
+
   .city {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) 36%;
@@ -1458,6 +1464,10 @@ main:has(.city) {
     color: HighlightText;
     background: Highlight;
     forced-color-adjust: none;
+  }
+
+  .suggest [aria-selected="true"] .meta {
+    color: inherit;
   }
 
   .top nav a[aria-current] {

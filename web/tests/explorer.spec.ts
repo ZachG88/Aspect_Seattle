@@ -2558,3 +2558,58 @@ test("fits its header on a small phone", async ({ page }) => {
     .evaluateAll((links) => links.every((a) => a.getBoundingClientRect().right <= 360));
   expect(inside).toBe(true);
 });
+
+test("leaves nothing over the map after coming back from an address", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await open(page, { address: findPlace });
+  await search(page, PLACES[0].address);
+  await expect(streetCard(page)).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("status")).toHaveText("");
+  // A click fails when something else is in the way.
+  await tab(page, "Transit").click();
+  await expect(tab(page, "Transit")).toHaveAttribute("aria-pressed", "true");
+  await page.goForward();
+  await page.getByRole("button", { name: "Back to the map of Seattle" }).click();
+  await tab(page, "Permits").click();
+  await expect(tab(page, "Permits")).toHaveAttribute("aria-pressed", "true");
+  // Nor does a message that stays until the next search.
+  await search(page, "Nowhere");
+  await expect(page.getByRole("banner").getByRole("status")).toHaveText("Address not found");
+  await tab(page, "Streets").click();
+  await expect(tab(page, "Streets")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("keeps the address when the next search finds nothing", async ({ page }) => {
+  await open(page, { address: findPlace });
+  const title = (name: string) => page.getByRole("heading", { name, exact: true });
+  await search(page, PLACES[0].address);
+  await expect(title(PLACES[0].address)).toBeFocused();
+  await search(page, "Nowhere");
+  await expect(page.getByRole("status")).toHaveText("Address not found");
+  await expect(title(PLACES[0].address)).toBeVisible();
+  await expect(streetCard(page)).toBeVisible();
+  await search(page, PLACES[1].address);
+  await expect(title(PLACES[1].address)).toBeFocused();
+});
+
+test("drops a search for the comparison when going back to an address", async ({ page }) => {
+  let answer = () => {};
+  await open(page, {
+    address: async (route) => {
+      if (route.request().postDataJSON().address === PLACES[1].address)
+        await new Promise<void>((done) => (answer = done));
+      await findPlace(route).catch(() => {});
+    },
+  });
+  await compare(page, 1);
+  const asked = page.waitForRequest("**/v1/address");
+  await search(page, PLACES[1].address);
+  await asked;
+  await page.goBack();
+  await expect(streetCard(page)).toBeVisible();
+  answer();
+  await expect(page.getByLabel("Seattle address")).toHaveValue("");
+  await page.goForward();
+  await expect(comparison(page)).toContainText("Add one more place");
+});

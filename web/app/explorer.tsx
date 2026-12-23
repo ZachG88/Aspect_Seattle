@@ -86,24 +86,20 @@ export default function Explorer() {
 
   const neighborhood = neighborhoods.find(({ name }) => slug(name) === mapHash) ?? null;
   // Reloading the page forgets the address, so there may be none to show.
-  const looking = place !== null || search !== null || matches.length > 0 || error !== null;
   const view =
-    hash === COMPARE ? "compare" : hash === ADDRESS && looking ? "address" : "map";
+    hash === COMPARE ? "compare" : hash === ADDRESS && place ? "address" : "map";
   const comparing = view === "compare";
   /** What the page is about, which can be added to the comparison. */
-  const open: Place | null = base === ADDRESS ? place : neighborhood;
+  const open: Place | null = base === ADDRESS && place ? place : neighborhood;
+  const waiting = search !== null && !error && matches.length === 0;
+  /** Hidden during a search, and back if it finds nothing. */
+  const current = view === "address" && !waiting ? place : null;
 
   useEffect(() => {
     if (!search) return;
     const controller = new AbortController();
     setMatches([]);
     setError(null);
-    if (!search.add) {
-      setPlace(null);
-      // Cleared here too, or the old figures show beside the new address for a moment.
-      setReports(null);
-      setChanges(null);
-    }
     findAddress(search.address, controller.signal).then(
       (found) => {
         setMatches(found.matches);
@@ -142,8 +138,9 @@ export default function Explorer() {
 
   // Leaving a page also drops what was being searched for there.
   useEffect(() => {
-    const leave = () => {
-      if (window.location.hash !== `#${ADDRESS}`) clearSearch();
+    const leave = ({ oldURL }: HashChangeEvent) => {
+      const kept = window.location.hash === `#${ADDRESS}`;
+      if (!kept || new URL(oldURL).hash === `#${COMPARE}`) clearSearch();
     };
     window.addEventListener("hashchange", leave);
     return () => window.removeEventListener("hashchange", leave);
@@ -161,6 +158,9 @@ export default function Explorer() {
 
   function choose(found: Address) {
     setPlace(found);
+    // Cleared here too, or the old figures show beside the new address for a moment.
+    setReports(null);
+    setChanges(null);
     window.location.hash = ADDRESS;
     scrollTo(0, 0);
   }
@@ -253,33 +253,34 @@ export default function Explorer() {
   }, [compared]);
 
   // After the first render, moving between pages moves the keyboard too.
-  const before = useRef(view);
+  const page = view === "address" ? place : view;
+  const before = useRef(page);
   useEffect(() => {
-    if (view === before.current) return;
-    before.current = view;
-    if (view === "map") setMapFocus((count) => count + 1);
+    if (page === before.current) return;
+    before.current = page;
+    if (page === "map") setMapFocus((count) => count + 1);
     else title.current?.focus({ preventScroll: true });
-  }, [view]);
+  }, [page]);
 
   const permits = reports && "data" in reports.permits ? reports.permits.data : null;
   const streets = reports && "data" in reports.streets ? reports.streets.data : null;
   const fire = reports && "data" in reports.fire ? reports.fire.data : null;
   const transit = reports && "data" in reports.transit ? reports.transit.data : null;
 
+  const choosing = areas.length > 0 || (matches.length > 1 && !matches.includes(place!));
   let status = "";
   if (error) status = error;
   else if (areas.length) status = "More than one neighborhood matches. Choose yours.";
-  else if (matches.length > 1 && (comparing || !place))
-    status = "More than one address matches. Choose yours.";
+  else if (choosing) status = "More than one address matches. Choose yours.";
+  else if (waiting) status = "Loading…";
   else if (comparing)
-    status = search
-      ? "Loading…"
-      : added && compared.some((p) => nameOf(p) === added)
+    status =
+      added && compared.some((p) => nameOf(p) === added)
         ? `${added} is in the comparison.`
         : "";
-  else if (place && reports)
+  else if (current && reports)
     status = [
-      (permits || streets || fire || transit) && `Showing results near ${place.address}.`,
+      (permits || streets || fire || transit) && `Showing results near ${current.address}.`,
       "error" in reports.streets && `Street conditions: ${reports.streets.error}`,
       "error" in reports.fire && `Fire and medical activity: ${reports.fire.error}`,
       "error" in reports.transit && `Transit: ${reports.transit.error}`,
@@ -288,18 +289,17 @@ export default function Explorer() {
     ]
       .filter(Boolean)
       .join(" ");
-  else if (search || place) status = "Loading…";
+  else if (current) status = "Loading…";
 
-  const waiting = search !== null && !place && !error && matches.length === 0;
-  // Beside the search box: what it found or could not find. Otherwise a line
-  // of its own for what is missing from the page, or only for screen readers.
+  const failed =
+    current && [...Object.values(reports ?? {}), changes].some((one) => one && "error" in one);
+  // A line of its own under the header, so it never covers what is on the page.
+  // Anything else is said on the page too, or is over in a moment.
   const statusClass = comparing
     ? "found"
-    : view === "address" && place
-      ? matches.length > 1 || (reports && status.includes(": "))
-        ? "found strip"
-        : "found quiet"
-      : status
+    : error || areas.length > 0 || matches.length > 1 || failed
+      ? "found strip"
+      : waiting && view === "map"
         ? "found over"
         : "found quiet";
 
@@ -481,7 +481,9 @@ export default function Explorer() {
             <button
               type="button"
               className="plain"
-              onClick={() => (window.location.hash = open ? base : mapHash)}
+              onClick={() =>
+                (window.location.hash = open && open === place ? ADDRESS : mapHash)
+              }
             >
               {open ? `Back to ${nameOf(open)}` : "Back to the map of Seattle"}
             </button>
@@ -521,10 +523,10 @@ export default function Explorer() {
                   ? `Back to ${neighborhood.name}`
                   : "Back to the map of Seattle"}
               </button>
-              {place && (
+              {current && (
                 <>
                   <h2 ref={title} tabIndex={-1}>
-                    {place.address}
+                    {current.address}
                   </h2>
                   <p className="meta">Everything here is within half a mile.</p>
                   {actions}
@@ -532,23 +534,23 @@ export default function Explorer() {
                 </>
               )}
             </div>
-            {(waiting || (place && !reports)) && (
+            {(waiting || !reports) && (
               <p className="card" aria-hidden="true">
                 Loading…
               </p>
             )}
-            {place && changes && "data" in changes && (
+            {current && changes && "data" in changes && (
               <WhatChanged
                 data={changes.data}
-                address={place.address}
+                address={current.address}
                 days={days}
                 periods={PERIODS}
               />
             )}
-            {place && (permits || streets || fire?.map || transit) && (
+            {current && (permits || streets || fire?.map || transit) && (
               <LayerMap
-                latitude={place.latitude}
-                longitude={place.longitude}
+                latitude={current.latitude}
+                longitude={current.longitude}
                 radiusMiles={RADIUS_MILES}
                 permits={permits?.permits ?? null}
                 squares={streets?.squares ?? null}
@@ -558,10 +560,10 @@ export default function Explorer() {
                 onShownChange={setShown}
               />
             )}
-            {streets && <StreetCard data={streets} radiusMiles={RADIUS_MILES} />}
-            {fire && <FireCard data={fire} radiusMiles={RADIUS_MILES} />}
-            {transit && <TransitCard data={transit} />}
-            {permits && <ChangeCard data={permits} radiusMiles={RADIUS_MILES} />}
+            {current && streets && <StreetCard data={streets} radiusMiles={RADIUS_MILES} />}
+            {current && fire && <FireCard data={fire} radiusMiles={RADIUS_MILES} />}
+            {current && transit && <TransitCard data={transit} />}
+            {current && permits && <ChangeCard data={permits} radiusMiles={RADIUS_MILES} />}
             <footer>
               The map background comes from OpenFreeMap, which can see your IP
               address and the area you view.
