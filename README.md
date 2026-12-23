@@ -21,6 +21,7 @@ Both use the same API, so the site never shows a number that a researcher cannot
 - **Say what the data misses.** More service requests may mean more engaged neighbors, not worse streets.
 - **No overall neighborhood score.** Users choose the layers they care about.
 - **No individual-level views.** Do not show names or build profiles of people or households.
+- **Fire and medical calls appear only as area totals.** The source lists exact addresses beside medical call types, so never show a single call, its address or its point on the map.
 - **Money never changes the data.** Any future sponsorship is labeled and kept separate from the findings.
 
 ## Version 1
@@ -41,9 +42,9 @@ A resident enters an address and gets:
 | Change | Seattle Building Permits | `76t5-zqzr` |
 | Street conditions | Seattle Customer Service Requests | `5ngg-rpne` |
 | Fire and medical activity | Seattle Real Time Fire 911 Calls | `kzjm-xkqj` |
-| Transit | Puget Sound Consolidated GTFS Schedule (Sound Transit) | n/a |
+| Transit | Separate GTFS Schedule feeds from the agencies serving Seattle, [listed here](docs/data-sources.md#replacement-feeds) | n/a |
 
-IDs refer to Seattle's open data portal. Before building each layer, confirm its columns, location accuracy, refresh schedule, and terms for commercial use and attribution. Record the answers in `docs/data-sources.md`.
+IDs refer to Seattle's open data portal. Transit uses separate feeds because Sound Transit is [retiring its consolidated file](https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/consolidated-schedule-decommissioning) at the end of 2026. Before building each layer, confirm its columns, location accuracy, refresh schedule, and terms for commercial use and attribution. Record the answers in `docs/data-sources.md`.
 
 ## Proposed architecture
 
