@@ -199,6 +199,7 @@ uv run --env-file .env python -m ingest.transit            # about a minute
 uv run --env-file .env python -m ingest.parks              # a few seconds
 uv run --env-file .env python -m ingest.home_sales         # about three minutes, for a 150 MB file
 uv run --env-file .env python -m ingest.rents              # a few seconds
+uv run --env-file .env python -m ingest.homes_for_sale     # a few seconds
 uv run --env-file .env pytest
 uv run --env-file .env uvicorn api.main:app --reload   # http://localhost:8000/v1/health
 cd web && npm ci && npm run dev                        # http://localhost:3000
