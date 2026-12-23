@@ -291,7 +291,7 @@ export default function LayerMap(props: Props) {
           </p>
         )}
       </div>
-      {most > 0 && (
+      {most > 0 && shown.squares && !failed && (
         <p className="hint">
           <span
             className="swatch"
