@@ -271,6 +271,22 @@ Checked 2026-12-23. The main map counts permits, street requests, and fire and m
 - **Transit:** the [transit measures](#replacement-feeds) at 15 addresses per neighborhood, picked by a hash of the address ID so they stay the same, then the middle value of each measure. Addresses on one edge can have far more or less service than the middle one.
 - **On the map:** a copy of the outlines with fewer points and no gaps. It strays up to 22 meters from the original, except on the Matthews Beach outline (53 meters). Nothing is counted with it.
 
+**Small fire and medical totals are hidden** (the code is in `api/hiding.py`). Zach approved hiding totals under 20. The other rules here stop someone from working those out by subtracting:
+
+- A total under 20 is hidden, for all calls together and for each call group, in this year and past years.
+- If one call group is hidden, so is the next smallest, because the total less the other two would give it. If the hidden groups add up to under 20, the third is hidden too. When the total is hidden, all three groups are.
+- In the same way, if one neighborhood is hidden, so is the next smallest, because the city's total less the others would nearly give it. The hidden ones must add up to at least 20.
+- When a longer period has fewer than 20 calls more than a shorter one, the shorter is hidden, because the difference would count the days between.
+- An average or change that uses a hidden total is hidden too.
+
+In the 2026-12-22 load this hides the total for 9 of 94 neighborhoods over 30 days, 3 over 60, 2 over 90 and none over 365. It hides the fire group and everything else in 77, 76, 41 and 2.
+
+We tested this on that load for this year and three past years, by working out every value each hidden total could have, given everything shown and assuming the calls outside all neighborhoods were known. None could be narrowed to fewer than 7 values. The map's quarter-mile squares give only ranges, over different dates, so they cannot be subtracted from these totals.
+
+**Limits:** the fire and medical card still gives exact totals within half a mile of any point, as Zach chose, so someone could use it to estimate a hidden neighborhood. Comparing these totals from one day to the next can also show how many calls a single day had.
+
+**Street requests on the map:** the block squares are the same as on the street conditions card, but each counts all of its requests, whatever part of the map is in view.
+
 ## Address search
 
 Checked 2026-12-23. Search runs on our own server, so a typed address is never sent to another service. It uses two City of Seattle datasets, both free and with no key.

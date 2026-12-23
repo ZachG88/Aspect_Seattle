@@ -20,6 +20,7 @@ from api.comparison import (
     area,
     average,
     bounds,
+    is_loaded,
     load_source,
     snapshot,
 )
@@ -115,7 +116,7 @@ def changes(
     not_loaded: list[LayerKey] = []
     with snapshot() as cur:
         for key in LAYERS:
-            if _is_loaded(cur, key):
+            if is_loaded(cur, key):
                 layers.append(_layer(cur, key, here))
             else:
                 not_loaded.append(key)
@@ -145,16 +146,6 @@ def judge(
     if count < min(past) and change < 0 and change <= citywide.low:
         return "unusual_drop"
     return "typical"
-
-
-def _is_loaded(cur: psycopg.Cursor, key: LayerKey) -> bool:
-    return (
-        cur.execute(
-            "SELECT 1 FROM dataset_status WHERE key = %s AND last_updated IS NOT NULL",
-            [key],
-        ).fetchone()
-        is not None
-    )
 
 
 def _layer(cur: psycopg.Cursor, key: LayerKey, here: dict[str, float]) -> LayerChanges:
