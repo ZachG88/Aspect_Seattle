@@ -89,14 +89,14 @@ def run(fetch: Fetch = fetch_json) -> int:
 
         for key in LAYERS:
             print(f"Counting {key} in each neighborhood.", flush=True)
-            _lock(r.conn, key)
+            lock(r.conn, key)
             covered = _coverage(r.conn, key)
             if covered is None:
                 print(f"Skipped {key}, which is not loaded yet.", file=sys.stderr)
             else:
                 save_counts(r.conn, key, *covered)
         print("Measuring transit in each neighborhood.", flush=True)
-        _lock(r.conn, "transit")
+        lock(r.conn, "transit")
         if _coverage(r.conn, "transit") is None:
             print("Skipped transit, which is not loaded yet.", file=sys.stderr)
         else:
@@ -169,7 +169,7 @@ def save_counts(
     conn: psycopg.Connection, key: str, covers_from: datetime, covers_to: datetime
 ) -> None:
     """Replace a dataset's counts for every neighborhood, period and past year."""
-    _lock(conn, key)
+    lock(conn, key)
     conn.execute("DELETE FROM neighborhood_count WHERE dataset_key = %s", [key])
     if not _outlines_loaded(conn):
         return
@@ -227,7 +227,7 @@ def save_neighborhood_of_each(conn: psycopg.Connection, key: str) -> bool:
 
     Returns False if no neighborhoods are loaded.
     """
-    _lock(conn, key)
+    lock(conn, key)
     if not conn.execute("SELECT 1 FROM neighborhood LIMIT 1").fetchone():
         return False
     _split_outlines(conn)
@@ -247,7 +247,7 @@ def save_neighborhood_of_each(conn: psycopg.Connection, key: str) -> bool:
 
 def save_transit(conn: psycopg.Connection) -> None:
     """Measure transit near the same few addresses in each neighborhood."""
-    _lock(conn, "transit")
+    lock(conn, "transit")
     conn.execute("DELETE FROM neighborhood_transit")
     if not _outlines_loaded(conn):
         return
@@ -348,11 +348,12 @@ def _coverage(conn: psycopg.Connection, key: str) -> tuple[datetime, datetime] |
     ).fetchone()
 
 
-def _lock(conn: psycopg.Connection, key: str) -> None:
+def lock(conn: psycopg.Connection, key: str) -> None:
     """Wait for any other refresh that is writing this dataset's figures.
 
     Otherwise a load of the outlines could count records from before a dataset's
-    refresh and save them after it.
+    refresh and save them after it. A refresh whose own records are changed here
+    must call this before it writes them, or the two can block each other.
     """
     conn.execute(
         "SELECT pg_advisory_xact_lock(hashtext('neighborhood'), hashtext(%s))", [key]

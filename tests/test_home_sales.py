@@ -9,9 +9,13 @@ import io
 import zipfile
 from urllib.parse import parse_qs, urlparse
 
+import psycopg
 import pytest
 
+from db import connect
+from ingest import neighborhoods
 from ingest.home_sales import (
+    NOT_MARKET_PRICE,
     PARCELS_URL,
     SALES_FILE,
     SALES_URL,
@@ -19,9 +23,10 @@ from ingest.home_sales import (
     home,
     run,
 )
-from ingest.neighborhoods import save_neighborhood_of_each, save_outlines
+from ingest.neighborhoods import lock, save_neighborhood_of_each, save_outlines
+from ingest.refresh import Refresh
 from tests.test_fire_calls_api import pacific
-from tests.test_neighborhoods import EAST, IN_EAST, IN_WEST, NOWHERE, WEST
+from tests.test_neighborhoods import EAST, IN_EAST, IN_WEST, NOWHERE, WEST, source
 
 HOUSE = {"PrincipalUse": "6", "PropertyClass": "8", "PropertyType": "11"}
 CONDO = {"PrincipalUse": "2", "PropertyClass": "3", "PropertyType": "14"}
@@ -252,3 +257,37 @@ def test_each_sale_gets_its_neighborhood_whichever_loads_first(conn, capsys):
     load(sale("1"), sale("2", "1111110020"), sale("3", "2222220150", **CONDO))
     names = {key: value["neighborhood"] for key, value in stored(conn).items()}
     assert names == expected
+
+
+def test_loading_the_outlines_updates_each_sale(conn, monkeypatch):
+    monkeypatch.setattr(neighborhoods, "NEIGHBORHOODS", 2)
+    load(sale("1"), sale("2", "1111110020"), sale("3", "2222220150", **CONDO))
+    neighborhoods.run(source(WEST, EAST))
+    names = {key: value["neighborhood"] for key, value in stored(conn).items()}
+    assert names == {"1": "West", "2": "East", "3": None}
+
+
+def test_waits_for_the_outlines_before_writing_any_sale(conn, monkeypatch):
+    """Otherwise each load could hold what the other needs."""
+    load(sale("1"))
+    written = []
+    monkeypatch.setattr(Refresh, "save", lambda self, records: written.append(records))
+    monkeypatch.setenv("PGOPTIONS", "-c lock_timeout=200ms")
+    with connect() as other, other.transaction():
+        # As when the outlines are loading, before they change the sales.
+        lock(other, "home_sales")
+        with pytest.raises(psycopg.errors.LockNotAvailable):
+            load(sale("1", price="950000"))
+    assert written == []
+
+
+def test_reads_every_page_of_parcels(conn):
+    others = [(f"333333{n:04}", 2, IN_EAST) for n in range(2000)]
+    assert load(sale("1"), parcels=[*others, *PARCELS]) == 1
+
+
+def test_the_warnings_that_leave_a_sale_out():
+    assert NOT_MARKET_PRICE == set(
+        "2 5 10 11 14 15 16 18 19 20 21 22 23 24 25 31 32 33 37 38 39 40 42 43"
+        " 45 46 51 52 53 54 55 59".split()
+    )

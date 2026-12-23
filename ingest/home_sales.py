@@ -22,7 +22,7 @@ from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 from db import connect
-from ingest.neighborhoods import save_neighborhood_of_each
+from ingest.neighborhoods import lock, save_neighborhood_of_each
 from ingest.refresh import Record, refresh
 from ingest.source import Fetch, fetch_bytes, fetch_json
 
@@ -231,6 +231,8 @@ def run(
         if newest is None or newest < end - timedelta(days=DAYS_TO_ARRIVE):
             raise ValueError(f"the newest home sale is {newest}, in a file from {made}")
 
+        # Loading the outlines changes these records too, so wait for it first.
+        lock(r.conn, KEY)
         r.save(records)
         r.delete_unseen()
         r.covers_from, r.covers_to = _midnight(start), _midnight(end)
