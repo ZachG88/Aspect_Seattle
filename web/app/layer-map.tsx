@@ -3,7 +3,12 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import * as maplibregl from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
-import { formatDay, KINDS, type Kind, type Permit } from "./api";
+import {
+  formatDay,
+  KINDS,
+  type Kind,
+  type Permit,
+} from "./api";
 
 const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
 // The bundler moves the library, so it cannot find its own worker file.
@@ -19,11 +24,15 @@ type Props = {
   latitude: number;
   longitude: number;
   radiusMiles: number;
-  permits: Permit[];
+  /** Null when the layer could not be loaded. */
+  permits: Permit[] | null;
 };
 
+const LAYERS = { permits: "Building permits" };
+type Layer = keyof typeof LAYERS;
+
 /** The search area as a polygon, close enough to the API's circle to draw. */
-function circle({ latitude, longitude, radiusMiles }: Omit<Props, "permits">) {
+function circle({ latitude, longitude, radiusMiles }: Omit<Props, Layer>) {
   const dLat = (radiusMiles * METERS_PER_MILE) / METERS_PER_DEGREE;
   const dLon = dLat / Math.cos((latitude * Math.PI) / 180);
   return Array.from({ length: 65 }, (_, i): [number, number] => {
@@ -36,7 +45,7 @@ function circle({ latitude, longitude, radiusMiles }: Omit<Props, "permits">) {
 }
 
 /** Built from text nodes, so nothing in the source data can run as HTML. */
-function popupContent(permits: Permit[]) {
+function permitContent(permits: Permit[]) {
   const root = document.createElement("div");
   for (const permit of permits) {
     const title = document.createElement("strong");
@@ -48,10 +57,12 @@ function popupContent(permits: Permit[]) {
   return root;
 }
 
-export default function PermitMap(props: Props) {
+export default function LayerMap(props: Props) {
   const { latitude, longitude, radiusMiles, permits } = props;
   const container = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState<maplibregl.Map | null>(null);
   const [failed, setFailed] = useState(false);
+  const [shown, setShown] = useState({ permits: true });
 
   useEffect(() => {
     if (!container.current) return;
@@ -107,7 +118,7 @@ export default function PermitMap(props: Props) {
         type: "geojson",
         data: {
           type: "FeatureCollection",
-          features: permits.map((permit, index) => ({
+          features: (permits ?? []).map((permit, index) => ({
             type: "Feature",
             properties: { index, kind: permit.kind },
             geometry: {
@@ -137,39 +148,71 @@ export default function PermitMap(props: Props) {
       map.on("click", "permits", (event) => {
         // Several permits often share one point.
         const found = (event.features ?? []).map(
-          (feature) => permits[feature.properties.index],
+          (feature) => permits![feature.properties.index],
         );
         new maplibregl.Popup({ maxWidth: "280px" })
           .setLngLat(event.lngLat)
-          .setDOMContent(popupContent(found))
+          .setDOMContent(permitContent(found))
           .addTo(map);
       });
-      map.on("mouseenter", "permits", () => {
-        map.getCanvas().style.cursor = "pointer";
-      });
-      map.on("mouseleave", "permits", () => {
-        map.getCanvas().style.cursor = "";
-      });
+      for (const layer of Object.keys(LAYERS)) {
+        map.on("mouseenter", layer, () => {
+          map.getCanvas().style.cursor = "pointer";
+        });
+        map.on("mouseleave", layer, () => {
+          map.getCanvas().style.cursor = "";
+        });
+      }
+      setReady(map);
     });
     return () => {
       clearTimeout(timer);
+      setReady(null);
       map.remove();
     };
   }, [latitude, longitude, radiusMiles, permits]);
 
+  useEffect(() => {
+    for (const layer of Object.keys(LAYERS) as Layer[])
+      ready?.setLayoutProperty(
+        layer,
+        "visibility",
+        shown[layer] ? "visible" : "none",
+      );
+  }, [ready, shown]);
+
   return (
-    <div className="map-frame">
-      <div
-        ref={container}
-        className="map"
-        role="region"
-        aria-label="Map of permits. The same permits are listed below."
-      />
-      {failed && (
-        <p className="map-failed" role="status">
-          The map could not be loaded. The permits are listed below.
-        </p>
-      )}
-    </div>
+    <>
+      <fieldset>
+        <legend>On the map</legend>
+        {(Object.keys(LAYERS) as Layer[])
+          .filter((layer) => props[layer])
+          .map((layer) => (
+            <label key={layer}>
+              <input
+                type="checkbox"
+                checked={shown[layer]}
+                onChange={() =>
+                  setShown({ ...shown, [layer]: !shown[layer] })
+                }
+              />
+              {LAYERS[layer]}
+            </label>
+          ))}
+      </fieldset>
+      <div className="map-frame">
+        <div
+          ref={container}
+          className="map"
+          role="region"
+          aria-label="Map of permits. The same permits are listed below."
+        />
+        {failed && (
+          <p className="map-failed" role="status">
+            The map could not be loaded. The permits are listed below.
+          </p>
+        )}
+      </div>
+    </>
   );
 }

@@ -123,7 +123,19 @@ ID `kzjm-xkqj` · [dataset](https://data.seattle.gov/d/kzjm-xkqj) · [metadata](
 
 - Most calls are medical, not fires. "Aid Response" and "Medic Response" alone are 60% of the last 12 months, so the card should not be labeled as fires.
 - The data has dispatches only: no outcome, severity or response time.
-- **Gap:** no official list of `type` values was found.
+- **Gap:** no official list of `type` values was found, so our groups go by what each name says.
+- The way calls are typed changes. "Nurseline/AMR" and "Triaged Incident", 52,750 calls since January 2020, both stop on 2025-05-31. *Inference:* similar calls now get another type or no fire dispatch, so a fall after that date may not mean fewer emergencies.
+
+- The number of calls recorded drops by about two thirds on a few days, such as 2020-06-21 and 2024-09-19 (92 calls each). *Inference:* some calls are missing on those days.
+
+**What we store:** each call's number, time, point and broad group, from January 1 six years back through the day before the refresh. We never ask for `address` or `report_location`, and we drop the exact type after grouping. The site shows exact totals within half a mile, never a single call, its address or its point.
+
+- **Medical:** types that name aid, medics, patients, a nurse line or an ambulance company ("AMR"), plus poison control, the crisis center and "Triaged Incident" (*inference*).
+- **Fires and fire alarms:** types that name a fire, burning or a fire alarm, including false alarms.
+- **Everything else:** crashes, rescues, violence, gas, power, water, hazardous materials, carbon monoxide alarms, help sent to other cities, and codes the city does not explain, such as "1RED 1 Unit". A type we have not seen before also lands here, and the refresh prints its name.
+- **Left out:** the two test types.
+
+Small totals are shown exactly, so someone who compares many overlapping searches could work out where a single call was. Zach accepted this on 2026-12-22, because the city already publishes every call.
 
 ## Puget Sound Consolidated GTFS Schedule
 
