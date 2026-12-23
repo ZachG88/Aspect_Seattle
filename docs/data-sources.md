@@ -98,7 +98,28 @@ ID `kzjm-xkqj` · [dataset](https://data.seattle.gov/d/kzjm-xkqj) · [metadata](
 
 - Most calls are medical, not fires. "Aid Response" and "Medic Response" alone are 60% of the last 12 months, so the card should not be labeled as fires.
 - The data has dispatches only: no outcome, severity or response time.
-- **Gap:** no official list of `type` values was found.
+- **Gap:** no official list of `type` values was found, so our groups go by what each name says.
+- The way calls are typed changes. "Nurseline/AMR" and "Triaged Incident", 49,125 calls since December 2020, both stop on 2025-05-31. *Inference:* similar calls now get another type or no fire dispatch, so a fall after that date may not mean fewer emergencies.
+
+**What we store:** only totals. While reading, `ingest/fire_calls.py` adds calls up by neighborhood, week and group, then drops them. It never asks for `address`, `report_location` or `incident_number`, and never stores a point, a time or an exact type. It keeps 312 weeks: the last 52 and the same weeks in the five years before.
+
+- **Weeks** run Monday to Sunday, Seattle time. The week in progress is left out.
+- **Medical:** types that name aid, medics, patients, a nurse line or an ambulance company ("AMR"), plus poison control, the crisis center and "Triaged Incident" (*inference*).
+- **Fires and fire alarms:** types that name a fire, burning or a fire alarm, including false alarms.
+- **Everything else:** crashes, rescues, violence, gas, power, water, hazardous materials, carbon monoxide alarms, help sent to other cities, and codes the city does not explain, such as "1RED 1 Unit". A type we have not seen before also lands here, and the refresh prints its name.
+- **Left out:** the two test types.
+- **Neighborhoods** are described [below](#neighborhoods). Calls with no point, or a point outside the city, are kept in a citywide-only total.
+
+**Why not a circle around the address:** we compared the 30 days to 2026-12-22 at 399 random spots in the city. At 23% of them, moving a half-mile circle 30 meters (about 100 feet) changed which calls were inside by exactly one, which singles out that call. Fixed neighborhoods and whole weeks give the same answer wherever in the neighborhood you search.
+
+## Neighborhoods
+
+[Community Reporting Areas](https://data-seattlecitygis.opendata.arcgis.com/datasets/23e2cd44d0b248c5ba6115eaee6df9cf) · published by the Office of Planning and Community Development · checked 2026-12-23
+
+- **What they are:** 53 areas made for reporting city data, following 2020 census tracts. The city says they have "no overlapping areas" and "complete coverage of the city", and that they do not claim to be the boundaries neighborhoods draw for themselves. Their land area ranges from 0.3 to 3.7 square miles, with a median of 1.5.
+- **Columns used:** `GEN_ALIAS` (the name) and the shape. Most areas have separate shapes for land and water, which we join.
+- **Refresh:** no schedule is stated. The data was last edited 2023-09-18.
+- **Terms:** PDDL, a public domain license, with "no representation or warranty" on accuracy. The credit line is "City of Seattle, Office of Planning and Community Development".
 
 ## Puget Sound Consolidated GTFS Schedule
 

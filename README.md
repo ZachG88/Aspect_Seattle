@@ -5,9 +5,9 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 6:24 PM Pacific, in [PR 14](https://github.com/ZachG88/Aspect_Seattle/pull/14)
+**Last updated:** December 22, 2026, 6:45 PM Pacific, in [PR NN](https://github.com/ZachG88/Aspect_Seattle/pull/NN)
 
-**Now:** building permits, the first of four layers, work from start to finish and are on `main` ([PR 13](https://github.com/ZachG88/Aspect_Seattle/pull/13)). Run the site locally, search a Seattle address, and it shows nearby permits on a map with a card comparing them to past years and the whole city. It is not online yet.
+**Now:** building permits, the first of four layers, work from start to finish and are on `main` ([PR 13](https://github.com/ZachG88/Aspect_Seattle/pull/13)). Run the site locally, search a Seattle address, and it shows nearby permits on a map with a card comparing them to past years and the whole city. It is not online yet. Fire and medical activity can now be loaded, but does not show on the site yet.
 
 This section describes the `dev` branch and changes when a pull request merges. For anything newer, see the [open pull requests](https://github.com/ZachG88/Aspect_Seattle/pulls) and [recent merges](https://github.com/ZachG88/Aspect_Seattle/pulls?q=is%3Apr+is%3Amerged+sort%3Aupdated-desc).
 
@@ -17,7 +17,7 @@ This section describes the `dev` branch and changes when a pull request merges. 
 |---|---|
 | 1. Repo setup, schema and tests | ✅ Done ([PR 1](https://github.com/ZachG88/Aspect_Seattle/pull/1)) |
 | 2. Building permits, start to finish | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12) added the card and map) |
-| 3. Remaining three layers | Not started |
+| 3. Remaining three layers | In progress |
 | 4. "What changed" view and citywide comparisons | Not started, except permit comparisons on the card |
 | 5. Plain-English summary | Not started |
 | 6. Public launch and feedback | Not started |
@@ -28,7 +28,7 @@ This section describes the `dev` branch and changes when a pull request merges. 
 |---|---|---|---|---|
 | Building permits | ✅ Done | ✅ Done ([PR 4](https://github.com/ZachG88/Aspect_Seattle/pull/4)) | ✅ Done ([PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6), more tests in [PR 11](https://github.com/ZachG88/Aspect_Seattle/pull/11)) | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12)) |
 | Street conditions | ✅ Done | Not started | Not started | Not started |
-| Fire and medical activity | ✅ Done | Not started | Not started | Not started |
+| Fire and medical activity | ✅ Done | ✅ Done ([PR NN](https://github.com/ZachG88/Aspect_Seattle/pull/NN)) | Next | Not started |
 | Transit | Partly: agency feeds not opened yet | Not started | Not started | Not started |
 
 Address search, which every card needs, is ready in the API ([PR 10](https://github.com/ZachG88/Aspect_Seattle/pull/10)). It uses the city's own address list, stored in our database, so typed addresses never leave our server.
@@ -39,7 +39,7 @@ Nothing right now.
 
 ### Up next
 
-1. Start the remaining three layers.
+1. Finish the remaining three layers.
 
 ### Known gaps
 
@@ -47,6 +47,7 @@ Nothing right now.
 - The city's address list states no license. Confirm its terms with the city before launch.
 - Nothing refreshes the data nightly yet. That needs a choice of host.
 - Permit data is treated as complete through the day before the city's last update. That rests on one observed update, so check more before showing the latest days as complete.
+- Fire and medical call groups go by what each type's name says, because the city publishes no list. Ask the Fire Department to confirm them before launch.
 - The transit terms do not say whether computing measures counts as changing the data. Ask Sound Transit before launch.
 
 ## Why
@@ -67,16 +68,16 @@ Both use the same API, so the site never shows a number that a researcher cannot
 - **Say what the data misses.** More service requests may mean more engaged neighbors, not worse streets.
 - **No overall neighborhood score.** Users choose the layers they care about.
 - **No individual-level views.** Do not show names or build profiles of people or households.
-- **Fire and medical calls appear only as area totals.** The source lists exact addresses beside medical call types, so never show a single call, its address or its point on the map.
+- **Fire and medical calls appear only as area totals.** The source lists exact addresses beside medical call types, so never show a single call, its address or its point on the map. Count them by whole neighborhood and whole week, round to the nearest 10, and show anything under 10 as "fewer than 10". The API follows the same rule. [Why](docs/data-sources.md#real-time-fire-911-calls).
 - **Money never changes the data.** Any future sponsorship is labeled and kept separate from the findings.
 
 ## Version 1
 
 A resident enters an address and gets:
 
-- A map of activity within a chosen distance (default: half a mile)
+- A map of activity within a chosen distance (default: half a mile), except fire and medical calls, which are counted for the whole neighborhood
 - Four cards: change, street conditions, fire and medical activity, transit
-- A "what changed" view covering the last 30 days, 90 days and year
+- A "what changed" view covering the last 30 days, 90 days and year (for fire and medical calls, the last 4, 13 and 52 full weeks)
 - A short plain-English summary built only from the computed numbers
 
 **Not in version 1:** user accounts, email alerts, crime data, forecasts, home prices, advertising, other cities.
@@ -149,6 +150,8 @@ docker compose up -d --wait
 uv run --env-file .env python -m db.migrate
 uv run --env-file .env python -m ingest.building_permits   # about a minute
 uv run --env-file .env python -m ingest.addresses          # about two minutes
+uv run --env-file .env python -m ingest.neighborhoods      # a few seconds
+uv run --env-file .env python -m ingest.fire_calls         # about two minutes, after neighborhoods
 uv run --env-file .env pytest
 uv run --env-file .env uvicorn api.main:app --reload   # http://localhost:8000/v1/health
 cd web && npm ci && npm run dev                        # http://localhost:3000
