@@ -150,6 +150,7 @@ docker compose up -d --wait
 uv run --env-file .env python -m db.migrate
 uv run --env-file .env python -m ingest.building_permits   # about a minute
 uv run --env-file .env python -m ingest.addresses          # about two minutes
+uv run --env-file .env python -m ingest.transit            # about a minute, after the addresses
 uv run --env-file .env pytest
 uv run --env-file .env uvicorn api.main:app --reload   # http://localhost:8000/v1/health
 cd web && npm ci && npm run dev                        # http://localhost:3000
