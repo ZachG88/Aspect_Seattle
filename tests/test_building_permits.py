@@ -127,7 +127,8 @@ def test_other_datasets_are_left_alone(conn):
         " VALUES ('example', 'keep', 1, 1)"
     )
     run(Source(WINTER))
-    assert [row[0] for row in permits(conn)] == ["TEST-2", "keep"]
+    # Sorted here because databases order mixed-case text differently.
+    assert sorted(row[0] for row in permits(conn)) == ["TEST-2", "keep"]
 
 
 @pytest.mark.parametrize(
