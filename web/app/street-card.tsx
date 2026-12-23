@@ -72,7 +72,8 @@ export default function StreetCard({
           times, and some are never reported. The count covers only the topics
           above. It leaves out requests entered by city staff, and reports about
           encampments. Citywide figures may include a few requests from just
-          outside Seattle. Overgrown plants may look lower since August 2026, when
+          outside Seattle. Past years go back only to November 2021, when all
+          nine topics could first be compared. Overgrown plants may look lower since August 2026, when
           the city added a separate type for plants near power lines.{" "}
           {data.citywide_without_location > 0 &&
             `Nearby counts leave out requests with no location: ${data.citywide_without_location} citywide in this period.`}

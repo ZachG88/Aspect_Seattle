@@ -473,6 +473,7 @@ test("shows street requests with their comparisons, limits and source", async ({
     "More requests can mean more neighbors reporting, not worse streets.",
     "one problem can be reported many times",
     "leaves out requests entered by city staff, and reports about encampments",
+    "Past years go back only to November 2021",
     "Overgrown plants may look lower since August 2026",
     "no location: 4 citywide",
     "Updated by the city Dec 21, 2026, 6:00 PM.",
