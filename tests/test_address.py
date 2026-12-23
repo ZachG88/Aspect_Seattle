@@ -34,7 +34,11 @@ def lookup():
             return reply or {"result": {"addressMatches": list(matches)}}
 
         app.dependency_overrides[get_geocode] = lambda: geocode
-        return client.post("/v1/address", content=json.dumps({"address": typed}))
+        return client.post(
+            "/v1/address",
+            content=json.dumps({"address": typed}),
+            headers={"Content-Type": "application/json"},
+        )
 
     run.asked = asked
     yield run
