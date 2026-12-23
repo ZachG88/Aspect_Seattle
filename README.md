@@ -31,7 +31,7 @@ This section describes the `dev` branch and changes when a pull request merges. 
 | Fire and medical activity | ✅ Done | Not started | Not started | Not started |
 | Transit | Partly: agency feeds not opened yet | Not started | Not started | Not started |
 
-Address search, which every card needs, is built but has no pull request yet.
+Address search, which every card needs, is in review ([PR 8](https://github.com/ZachG88/Aspect_Seattle/pull/8)).
 
 ### Needs Zach
 
@@ -40,7 +40,7 @@ Nothing right now.
 ### Up next
 
 1. Finish the separate review of the permits API, which merged before its review was posted. Fix anything it finds.
-2. Open pull requests for address search, then the permit card and map.
+2. Merge address search, then open the permit card and map.
 3. Start the remaining three layers.
 
 ### Known gaps
