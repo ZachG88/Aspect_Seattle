@@ -7,7 +7,7 @@ See what is actually happening around any Seattle address, with a source for eve
 
 **Last updated:** December 22, 2026, 4:35 PM Pacific, in [PR 7](https://github.com/ZachG88/Aspect_Seattle/pull/7)
 
-**Now:** building permits, the first of four layers. The data downloads into the database, and the API is in review. The site shows no data yet.
+**Now:** building permits, the first of four layers. The data downloads into the database and the API serves it. The site shows no data yet.
 
 This section describes the `dev` branch and changes when a pull request merges. For anything newer, see the [open pull requests](https://github.com/ZachG88/Aspect_Seattle/pulls) and [recent merges](https://github.com/ZachG88/Aspect_Seattle/pulls?q=is%3Apr+is%3Amerged+sort%3Aupdated-desc).
 
@@ -26,7 +26,7 @@ This section describes the `dev` branch and changes when a pull request merges. 
 
 | Layer | Source checked | Ingestion | API | Card and map |
 |---|---|---|---|---|
-| Building permits | ✅ Done | ✅ Done ([PR 4](https://github.com/ZachG88/Aspect_Seattle/pull/4)) | 👀 In review ([PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6)) | 🔨 Built, no pull request yet |
+| Building permits | ✅ Done | ✅ Done ([PR 4](https://github.com/ZachG88/Aspect_Seattle/pull/4)) | ✅ Done ([PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6)) | 🔨 Built, no pull request yet |
 | Street conditions | ✅ Done | Not started | Not started | Not started |
 | Fire and medical activity | ✅ Done | Not started | Not started | Not started |
 | Transit | Partly: agency feeds not opened yet | Not started | Not started | Not started |
@@ -35,12 +35,13 @@ Address search, which every card needs, is built but has no pull request yet.
 
 ### Needs Zach
 
-- Approve the permit metric definitions in [PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6), once its review is clear.
+Nothing right now.
 
 ### Up next
 
-1. Merge the permits API, then address search, then the permit card and map.
-2. Start the remaining three layers.
+1. Finish the separate review of the permits API, which merged before its review was posted. Fix anything it finds.
+2. Open pull requests for address search, then the permit card and map.
+3. Start the remaining three layers.
 
 ### Known gaps
 
