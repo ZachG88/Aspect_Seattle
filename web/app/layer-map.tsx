@@ -9,6 +9,7 @@ import {
   type Kind,
   type Permit,
   type Square,
+  type Stop,
   type Topic,
   TOPICS,
 } from "./api";
@@ -30,12 +31,17 @@ type Props = {
   /** Null when the layer could not be loaded. */
   permits: Permit[] | null;
   squares: Square[] | null;
+  stops: Stop[] | null;
   /** Kept by the page, so a choice outlasts the map when the period changes. */
   shown: Shown;
   onShownChange: (shown: Shown) => void;
 };
 
-const LAYERS = { permits: "Building permits", squares: "Street requests" };
+const LAYERS = {
+  permits: "Building permits",
+  squares: "Street requests",
+  stops: "Transit stops",
+};
 type Layer = keyof typeof LAYERS;
 
 export type Shown = Record<Layer, boolean>;
@@ -83,8 +89,20 @@ function permitContent(permits: Permit[]) {
   return root;
 }
 
+function stopContent(stops: Stop[]) {
+  const root = document.createElement("div");
+  for (const stop of stops) {
+    const title = document.createElement("strong");
+    title.textContent = stop.name;
+    const text = document.createElement("p");
+    text.textContent = `Transit stop. Routes: ${stop.routes.join(", ")}.`;
+    root.append(title, text);
+  }
+  return root;
+}
+
 export default function LayerMap(props: Props) {
-  const { latitude, longitude, radiusMiles, permits, squares, shown } = props;
+  const { latitude, longitude, radiusMiles, permits, squares, stops, shown } = props;
   const container = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState<maplibregl.Map | null>(null);
   const [failed, setFailed] = useState(false);
@@ -180,6 +198,44 @@ export default function LayerMap(props: Props) {
         source: "area",
         paint: { "line-color": "#1f2933", "line-dasharray": [3, 2] },
       });
+      // Under the permits, and hollow, so that the two are easy to tell apart.
+      map.addSource("stops", {
+        type: "geojson",
+        data: {
+          type: "FeatureCollection",
+          features: (stops ?? []).map((stop, index) => ({
+            type: "Feature",
+            properties: { index },
+            geometry: {
+              type: "Point",
+              coordinates: [stop.longitude, stop.latitude],
+            },
+          })),
+        },
+      });
+      map.addLayer({
+        id: "stops",
+        type: "circle",
+        source: "stops",
+        paint: {
+          "circle-radius": 5,
+          "circle-color": "#ffffff",
+          "circle-stroke-color": "#1f2933",
+          "circle-stroke-width": 2,
+        },
+      });
+      map.on("click", "stops", (event) => {
+        // A permit drawn over the stop answers the click instead.
+        if (map.queryRenderedFeatures(event.point, { layers: ["permits"] }).length)
+          return;
+        const found = (event.features ?? []).map(
+          (feature) => stops![feature.properties.index],
+        );
+        popup.current = new maplibregl.Popup({ maxWidth: "280px" })
+          .setLngLat(event.lngLat)
+          .setDOMContent(stopContent(found))
+          .addTo(map);
+      });
       map.addSource("permits", {
         type: "geojson",
         data: {
@@ -222,8 +278,9 @@ export default function LayerMap(props: Props) {
           .addTo(map);
       });
       map.on("click", "squares", (event) => {
-        // A permit drawn on top of the square opens instead.
-        if (map.queryRenderedFeatures(event.point, { layers: ["permits"] }).length)
+        // A permit or stop drawn on top of the square opens instead.
+        const above = { layers: ["permits", "stops"] };
+        if (map.queryRenderedFeatures(event.point, above).length)
           return;
         const index = event.features![0].properties.index;
         popup.current = new maplibregl.Popup({ maxWidth: "280px" })
@@ -246,7 +303,7 @@ export default function LayerMap(props: Props) {
       setReady(null);
       map.remove();
     };
-  }, [latitude, longitude, radiusMiles, permits, squares, most]);
+  }, [latitude, longitude, radiusMiles, permits, squares, stops, most]);
 
   useEffect(() => {
     // It may describe a layer that is now hidden.
@@ -283,7 +340,7 @@ export default function LayerMap(props: Props) {
           ref={container}
           className="map"
           role="region"
-          aria-label="Map of permits and street requests. The cards below list the same permits and give the request totals."
+          aria-label="Map of permits, street requests and transit stops. The cards below list the same permits and stops and give the request totals."
         />
         {failed && (
           <p className="map-failed" role="status">

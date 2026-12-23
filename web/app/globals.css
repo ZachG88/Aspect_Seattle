@@ -169,7 +169,8 @@ td {
 }
 
 .kinds,
-.permits {
+.permits,
+.stops {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -181,7 +182,8 @@ td {
   gap: 0.25rem 1.25rem;
 }
 
-.permits li {
+.permits li,
+.stops li {
   padding: 0.75rem 0;
   border-bottom: 1px solid #d3dae0;
   overflow-wrap: anywhere;

@@ -49,6 +49,43 @@ export type BuildingPermits = {
   permits: Permit[];
 };
 
+export type Stop = {
+  name: string;
+  latitude: number;
+  longitude: number;
+  modes: string[];
+  routes: string[];
+};
+
+export type TransitMeasures = {
+  weekday: number;
+  weekday_evening: number;
+  /** Trips per weekend day: the average of the Saturday and the Sunday. */
+  weekend: number;
+  frequent_routes: number;
+};
+
+export type Transit = {
+  source: Source & { attribution: string | null };
+  schedule: Period;
+  schedule_ended: boolean;
+  typical_days: { weekday: string; saturday: string; sunday: string };
+  radius_miles: number;
+  nearby: TransitMeasures;
+  citywide: TransitMeasures & { addresses: number };
+  routes: {
+    name: string;
+    agency: string;
+    mode: string;
+    frequent: boolean;
+    weekday: number;
+    weekend: number;
+    saturday: number;
+    sunday: number;
+  }[];
+  stops: Stop[];
+};
+
 export type Topic =
   | "dumping"
   | "graffiti"
@@ -150,6 +187,7 @@ export type Reports = {
   permits: Loaded<BuildingPermits>;
   streets: Loaded<StreetConditions>;
   fire: Loaded<FireCalls>;
+  transit: Loaded<Transit>;
 };
 
 /** Every layer near a place. One that fails does not stop the others. */
@@ -170,12 +208,14 @@ export async function getReports(
       (data) => ({ data }),
       (reason: Error) => ({ error: reason.message }),
     );
-  const [permits, streets, fire] = await Promise.all([
+  const [permits, streets, fire, transit] = await Promise.all([
     load<BuildingPermits>("/v1/building-permits"),
     load<StreetConditions>("/v1/street-conditions"),
     load<FireCalls>("/v1/fire-calls"),
+    // It ignores the period and radius: schedules have dates of their own.
+    load<Transit>("/v1/transit"),
   ]);
-  return { permits, streets, fire };
+  return { permits, streets, fire, transit };
 }
 
 /** Fetch JSON, or throw an error whose message can be shown to the reader. */
