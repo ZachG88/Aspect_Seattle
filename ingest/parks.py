@@ -24,6 +24,7 @@ OTHERS_URL = f"{SERVICES}/Park_Boundaries/FeatureServer/3"
 FEATURES_URL = f"{SERVICES}/Park_Features_PT_VW/FeatureServer/0"
 PLAY_AREAS_URL = f"{SERVICES}/Play_Area/FeatureServer/0"
 RESTROOMS_URL = f"{SERVICES}/Parks_Restrooms/FeatureServer/0"
+LISTS = (OUTLINES_URL, OTHERS_URL, FEATURES_URL, PLAY_AREAS_URL, RESTROOMS_URL)
 
 SQUARE_METERS_PER_ACRE = 4046.8564224
 # UTM zone 10 north, whose units are meters.
@@ -124,7 +125,10 @@ def run(fetch: Fetch = fetch_json) -> int:
         )
 
     with refresh(KEY) as r:
-        updated = fetch(f"{OUTLINES_URL}?f=json")["editingInfo"]["dataLastEditDate"]
+        # The oldest, so no figure looks newer than the list it comes from.
+        updated = min(
+            fetch(f"{url}?f=json")["editingInfo"]["dataLastEditDate"] for url in LISTS
+        )
         ours = _read(fetch, OUTLINES_URL, "NAME,PMA")
         others = _read(fetch, OTHERS_URL, "NAME")
         rows = [f["properties"] for f in _read(fetch, FEATURES_URL, "*")]
@@ -266,12 +270,12 @@ def _save_features(r: Refresh, ours: list[dict], rows: list[dict]) -> None:
 def _save_points(r: Refresh, ours: list[dict], points: list[dict], kind: str) -> None:
     """Give each play area or restroom to the nearest park in its management area.
 
-    If we leave that park out, a park right beside it gets it.
+    If it has no area, or we leave that park out, a park right beside it gets it.
     """
     by_area = defaultdict(set)
     for feature in ours:
-        area = str(feature["properties"]["PMA"])
-        by_area[area].add(_key(feature["properties"]["NAME"]))
+        if area := feature["properties"]["PMA"]:
+            by_area[str(area)].add(_key(feature["properties"]["NAME"]))
     for one in points:
         row = one["properties"]
         longitude, latitude = one["geometry"]["coordinates"]

@@ -315,6 +315,8 @@ Checked 2026-12-23. The API counts parks within half a mile of an address and in
 - **In a neighborhood:** a park counts in every neighborhood that holds at least a quarter acre of it, so a large one can count in several. One with no such neighborhood counts where most of it is, or in the nearest within 25 meters. A park farther out than that, such as Salmon Cove Park, counts in none.
 - **Share of a neighborhood that is park:** the park area inside its outline over its whole area. Both can include water: a neighborhood's outline can hold a lake, and a shore park's outline can hold tidelands. Together, 9.7% of the neighborhoods' area is park.
 
+**Date shown:** the oldest of the five lists' last edits, so no figure looks newer than its source. In the 2026-12-23 load that is the restrooms list, edited December 8.
+
 **What the lists cannot show**
 
 - Whether a park is open, developed, safe, crowded or in good condition. Some are land the city has bought but not yet built on.

@@ -158,7 +158,7 @@ tests/     fixtures and shared tests
 
 ### Next up
 
-Planned for December 23, 2026. The aim is a site people can explore and compare with, not only look up an address. No data source has been checked for the new layers, so confirm each one's coverage, cost and terms before building it.
+Planned for December 23, 2026. The aim is a site people can explore and compare with, not only look up an address. Confirm each new source's coverage, cost and terms before building it.
 
 - **Start from a map of Seattle:** done in [PR 41](https://github.com/ZachG88/Aspect_Seattle/pull/41).
 - **Compare places:** done for up to four addresses in [PR 37](https://github.com/ZachG88/Aspect_Seattle/pull/37), and for neighborhoods in [PR 43](https://github.com/ZachG88/Aspect_Seattle/pull/43).

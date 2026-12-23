@@ -283,13 +283,13 @@ def _areas(cur: psycopg.Cursor) -> dict[str, Any]:
     places = {
         row["place"]: AreaMeasures(
             **{name: row[name] for name in Measures.model_fields},
-            share=round(row["covered"] / row["area"], 4),
+            share=round(row["covered"] / row["area"], 6),
         )
         for row in rows
     }
     return {
         "city_share": round(
-            sum(row["covered"] for row in rows) / sum(row["area"] for row in rows), 4
+            sum(row["covered"] for row in rows) / sum(row["area"] for row in rows), 6
         ),
         "middle": AreaMeasures(
             **{

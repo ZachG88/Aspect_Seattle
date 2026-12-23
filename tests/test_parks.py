@@ -98,13 +98,17 @@ class Source:
         }
 
     def __call__(self, url):
-        if url == f"{OUTLINES_URL}?f=json":
-            return {"editingInfo": {"dataLastEditDate": UPDATED}}
+        if url.endswith("?f=json"):
+            # The features list is the oldest of the five.
+            newer = 0 if url.startswith(FEATURES_URL) else 86_400_000
+            return {"editingInfo": {"dataLastEditDate": UPDATED + newer}}
         address, query = url.split("/query?")
         query = {key: value[0] for key, value in parse_qs(query).items()}
         assert urlparse(url).scheme == "https"
         if address == RESTROOMS_URL:
-            assert "OPENTOPUBLIC = 'YES'" in query["where"]
+            assert query["where"] == (
+                "LIFECYCLESTATUSTXT = 'A' AND OPENTOPUBLIC = 'YES'"
+            )
         if "returnCountOnly" in query:
             return {"count": len(self.lists[address]) + self.missing}
         assert query["outSR"] == "4326"
@@ -197,6 +201,18 @@ def test_a_play_area_of_a_park_left_out_goes_to_one_beside_it(conn, capsys):
     printed = capsys.readouterr().out
     assert "play_area at Alone" in printed
     assert "Beside" not in printed
+
+
+def test_management_area_0_means_none(conn):
+    ours = [*OURS, park("NO AREA", 47.65, pma=0)]
+    restrooms = [
+        spot("Beside Near Park", 0, 47.6009),  # 11 m south of it.
+        spot("Alone", 0, 47.62),
+    ]
+    run(Source(ours=ours, restrooms=restrooms))
+    found = stored(conn)
+    assert found["No Area"] is None
+    assert "restrooms" in found["Near Park"]
 
 
 def test_says_when_a_name_to_leave_out_is_gone(conn, capsys):
@@ -326,6 +342,19 @@ def test_compares_with_the_middle_address(conn):
     # A new load is measured again, not answered from what was kept.
     load_addresses(47.60)
     assert near()["citywide"]["parks"] == 3
+
+
+def test_the_citywide_nearest_park_is_not_a_small_one(conn):
+    conn.execute(
+        "INSERT INTO dataset (key, name, publisher, source_url) VALUES"
+        " ('addresses', 'Addresses', 'Test', 'https://example.org')"
+    )
+    small = park("SMALL", 47.601, side=0.0003)
+    run(Source(ours=[small, park("BIG", 47.604)], others=[park("Far", 47.7)]))
+    load_addresses(47.60)
+    citywide = near()["citywide"]
+    assert citywide["small_parks"] == 1
+    assert citywide["nearest_miles"] == 0.28  # 445 m to Big, not 111 m to Small.
 
 
 def test_a_new_load_of_parks_is_measured_again(conn):
