@@ -11,7 +11,7 @@
   --accent: #0c4a5b;
   --link: #0b5a7a;
   --warning: #8a1c1c;
-  /* How tall the bar at the top is, where it is one row. */
+  /* How tall the bar at the top is. The page measures it and keeps this up to date. */
   --bar: 4.1rem;
 }
 
@@ -64,14 +64,18 @@ main {
   border-bottom: 1px solid var(--line);
 }
 
+/* The list a chosen address came from may be long, so it scrolls away. */
+.top:has(.chosen) {
+  position: static;
+}
+
+:root:has(.top .chosen) {
+  --bar: 0px !important;
+}
+
 @media (min-width: 52.01rem) {
   .top {
-    min-height: var(--bar);
-  }
-
-  /* A message under the search box takes about two lines more. */
-  :root:has(.top .strip) {
-    --bar: 7.4rem;
+    min-height: 4.1rem;
   }
 }
 
@@ -1512,7 +1516,7 @@ main:has(.city) {
 }
 
 .address-page :is(h2, section) {
-  scroll-margin-top: 8.5rem;
+  scroll-margin-top: calc(var(--bar) + 1rem);
 }
 
 .jump {
@@ -1567,6 +1571,13 @@ main:has(.city) {
     background: var(--page);
   }
 
+  /* Without any figures there is no map to put on the left. */
+  .address-page:not(:has(> .address-map)) {
+    display: block;
+    max-width: 48rem;
+    margin: 0 auto;
+  }
+
   .address-page > * {
     grid-column: 2;
     margin-inline: 1.25rem;
@@ -1613,9 +1624,5 @@ main:has(.city) {
     margin-bottom: 0;
     overflow: auto;
     font-size: 0.8rem;
-  }
-
-  .address-page :is(h2, section) {
-    scroll-margin-top: calc(var(--bar) + 1rem);
   }
 }

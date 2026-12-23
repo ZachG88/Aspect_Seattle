@@ -83,6 +83,17 @@ export default function Explorer() {
   const input = useRef<HTMLInputElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const compareLink = useRef<HTMLAnchorElement>(null);
+  const top = useRef<HTMLElement>(null);
+
+  // Messages make the bar taller, and what sticks or scrolls below it must clear it.
+  useEffect(() => {
+    const bar = top.current!;
+    const observer = new ResizeObserver(() =>
+      document.documentElement.style.setProperty("--bar", `${bar.offsetHeight}px`),
+    );
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
 
   const neighborhood = neighborhoods.find(({ name }) => slug(name) === mapHash) ?? null;
   // Reloading the page forgets the address, so there may be none to show.
@@ -300,11 +311,15 @@ export default function Explorer() {
   // Anything else is said on the page too, or is over in a moment.
   const statusClass = comparing
     ? "found"
-    : error || areas.length > 0 || matches.length > 1 || failed
+    : error || choosing
       ? "found strip"
-      : waiting && view === "map"
-        ? "found over"
-        : "found quiet";
+      : matches.length > 1
+        ? "found strip chosen"
+        : failed
+          ? "found strip"
+          : waiting && view === "map"
+            ? "found over"
+            : "found quiet";
 
   const searchBox = (
     <>
@@ -475,7 +490,7 @@ export default function Explorer() {
 
   return (
     <>
-      <header className="top">
+      <header className="top" ref={top}>
         <h1>
           <a href="/" title="Start over" onClick={restart}>
             <Mark />
