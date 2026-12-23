@@ -71,7 +71,7 @@ export default function FireCard({
         <p>
           These are calls the Fire Department was sent to, not confirmed fires
           or injuries, and they include false alarms. Everything else means
-          crashes, rescues, hazards and calls the city does not explain.
+          crashes, rescues, violence, hazards and calls the city does not explain.
           Single calls are never listed or put on the map.{" "}
           {data.citywide_without_location > 0 &&
             `Nearby counts leave out calls with no location: ${data.citywide_without_location} citywide in this period.`}
