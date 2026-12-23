@@ -4,6 +4,8 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import * as maplibregl from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import {
+  type Attraction,
+  ATTRACTIONS,
   type CallSquare,
   describePark,
   type FireCalls,
@@ -58,6 +60,7 @@ type Props = {
   routes: RouteLine[] | null;
   stations: FireStations | null;
   parks: Park[] | null;
+  places: Attraction[] | null;
   /** Kept by the page, so a choice outlasts the map when the period changes. */
   shown: Shown;
   onShownChange: (shown: Shown) => void;
@@ -70,6 +73,7 @@ const LAYERS = {
   routes: "Transit routes",
   stops: "Transit stops",
   parks: "Parks",
+  places: "Places to visit",
   permits: "Building permits",
 };
 type Layer = keyof typeof LAYERS;
@@ -79,6 +83,8 @@ export type Shown = Record<Layer, boolean>;
 // The map cannot read the page's color variables. This one is --ink.
 export const INK = "#12303a";
 const SQUARE_COLOR = "#0f4635";
+/** Violet, which no other layer uses. */
+const PLACE_COLOR = [91, 42, 134];
 const CALL_COLOR = "#9a3412";
 const PARK_COLOR = "#5f8f1f";
 /** How dark each range is, by its lowest count. */
@@ -116,6 +122,21 @@ export function stripes() {
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++)
       if ((x + y) % 8 === 0) data.set([82, 96, 109, 110], (y * size + x) * 4);
+  return { width: size, height: size, data };
+}
+
+/** A diamond with a white edge, so it cannot be taken for a stop or a permit. */
+function diamond() {
+  const size = 40;
+  const data = new Uint8Array(size * size * 4);
+  const middle = (size - 1) / 2;
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const out = Math.abs(x - middle) + Math.abs(y - middle);
+      if (out > middle) continue;
+      const color = out > middle - 5 ? [255, 255, 255] : PLACE_COLOR;
+      data.set([...color, 255], (y * size + x) * 4);
+    }
   return { width: size, height: size, data };
 }
 
@@ -183,6 +204,18 @@ function stopContent(stops: Stop[]) {
   return root;
 }
 
+function placeContent(places: Attraction[]) {
+  const root = document.createElement("div");
+  for (const place of places) {
+    const title = document.createElement("strong");
+    title.textContent = place.name;
+    const text = document.createElement("p");
+    text.textContent = `${ATTRACTIONS[place.kind].one}.${place.open ? ` Open: ${place.open}.` : ""}`;
+    root.append(title, text);
+  }
+  return root;
+}
+
 function parkContent(park: Park) {
   const root = document.createElement("div");
   const title = document.createElement("strong");
@@ -194,7 +227,8 @@ function parkContent(park: Park) {
 }
 
 export default function LayerMap(props: Props) {
-  const { latitude, longitude, radiusMiles, permits, squares, calls, stops, routes, stations, parks, shown } = props;
+  const { latitude, longitude, radiusMiles, permits, squares, calls, stops, routes, stations, parks, places, shown } =
+    props;
   // The map's own listeners are added once, and read the latest props here.
   const latest = useRef(props);
   latest.current = props;
@@ -232,7 +266,7 @@ export default function LayerMap(props: Props) {
 
     /** Something drawn on top of a square or park opens instead of it. */
     const covered = (point: maplibregl.Point) =>
-      map.queryRenderedFeatures(point, { layers: ["permits", "stops", "stations"] })
+      map.queryRenderedFeatures(point, { layers: ["permits", "stops", "stations", "places"] })
         .length > 0 || routesAt(map, point, latest.current.routes ?? []).length > 0;
     /** Darken these routes for as long as the popup about them is open. */
     const pick = (names: string[]) => {
@@ -389,9 +423,9 @@ export default function LayerMap(props: Props) {
         },
       });
       map.on("click", "stops", (event) => {
-        // A permit drawn over the stop answers the click instead.
-        if (map.queryRenderedFeatures(event.point, { layers: ["permits"] }).length)
-          return;
+        // A permit or place drawn over the stop answers the click instead.
+        const above = { layers: ["permits", "places"] };
+        if (map.queryRenderedFeatures(event.point, above).length) return;
         const found = (event.features ?? []).map(
           (feature) => stops![feature.properties.index],
         );
@@ -403,8 +437,8 @@ export default function LayerMap(props: Props) {
       });
       addStations(map);
       map.on("click", "stations", (event) => {
-        // A permit or stop beside it can cover it.
-        const above = { layers: ["permits", "stops"] };
+        // A permit, stop or place beside it can cover it.
+        const above = { layers: ["permits", "stops", "places"] };
         if (map.queryRenderedFeatures(event.point, above).length) return;
         const index = event.features![0].properties.index;
         popup.current = new maplibregl.Popup({ maxWidth: "280px" })
@@ -414,7 +448,7 @@ export default function LayerMap(props: Props) {
       });
       // Not for one layer, because a thin line is hard to hit exactly.
       map.on("click", (event) => {
-        const above = { layers: ["permits", "stops", "stations"] };
+        const above = { layers: ["permits", "stops", "stations", "places"] };
         if (map.queryRenderedFeatures(event.point, above).length) return;
         const found = routesAt(map, event.point, latest.current.routes ?? []);
         if (!found.length) return;
@@ -456,6 +490,9 @@ export default function LayerMap(props: Props) {
         },
       });
       map.on("click", "permits", (event) => {
+        // A place drawn over the permit answers the click instead.
+        if (map.queryRenderedFeatures(event.point, { layers: ["places"] }).length)
+          return;
         // Several permits often share one point.
         const found = (event.features ?? []).map(
           (feature) => permits![feature.properties.index],
@@ -463,6 +500,38 @@ export default function LayerMap(props: Props) {
         popup.current = new maplibregl.Popup({ maxWidth: "280px" })
           .setLngLat(event.lngLat)
           .setDOMContent(permitContent(found))
+          .addTo(map);
+      });
+      map.addImage("diamond", diamond(), { pixelRatio: 2 });
+      map.addSource("places", {
+        type: "geojson",
+        data: {
+          type: "FeatureCollection",
+          features: (places ?? []).map((place, index) => ({
+            type: "Feature",
+            properties: { index },
+            geometry: {
+              type: "Point",
+              coordinates: [place.longitude, place.latitude],
+            },
+          })),
+        },
+      });
+      map.addLayer({
+        id: "places",
+        type: "symbol",
+        source: "places",
+        // Never dropped to make room for a label or another place.
+        layout: { "icon-image": "diamond", "icon-allow-overlap": true },
+      });
+      map.on("click", "places", (event) => {
+        // Some places share a building.
+        const found = (event.features ?? []).map(
+          (feature) => places![feature.properties.index],
+        );
+        popup.current = new maplibregl.Popup({ maxWidth: "280px" })
+          .setLngLat(event.lngLat)
+          .setDOMContent(placeContent(found))
           .addTo(map);
       });
       map.on("click", "squares", (event) => {
@@ -507,7 +576,7 @@ export default function LayerMap(props: Props) {
       setReady(null);
       map.remove();
     };
-  }, [latitude, longitude, radiusMiles, permits, squares, calls, stops, parks, most]);
+  }, [latitude, longitude, radiusMiles, permits, squares, calls, stops, parks, places, most]);
 
   useEffect(() => {
     if (ready) setRoutes(ready, routes ?? []);
@@ -553,7 +622,7 @@ export default function LayerMap(props: Props) {
           ref={container}
           className="map"
           role="region"
-          aria-label="Map of permits, street requests, fire and medical calls, fire stations, transit routes and stops, and parks. The cards below list the same permits, routes, stops and parks and give the request and call totals."
+          aria-label="Map of permits, street requests, fire and medical calls, fire stations, transit routes and stops, parks and places to visit. The cards below list the same permits, routes, stops, parks and places and give the request and call totals."
         />
         {failed && (
           <p className="map-failed" role="status">

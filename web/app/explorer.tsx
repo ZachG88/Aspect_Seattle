@@ -14,12 +14,14 @@ import {
   type Place,
   type Reports,
 } from "./api";
+import AttractionsCard from "./attractions-card";
 import { SourceNote } from "./card-parts";
 import ChangeCard from "./change-card";
 import City, { openNeighborhood, useCityData, useHash } from "./city";
 import { findNeighborhoods, neighborhoodAt, slug } from "./city-figures";
 import Comparison, { MAX_PLACES, PlaceList } from "./comparison";
 import FireCard from "./fire-card";
+import { HomeCard } from "./homes";
 import { CompareIcon, MapIcon, Mark, PinIcon } from "./icons";
 import type { Shown } from "./layer-map";
 import { linesNear } from "./map-extras";
@@ -84,6 +86,7 @@ export default function Explorer() {
     routes: true,
     stations: true,
     parks: true,
+    places: true,
   });
   const [error, setError] = useState<string | null>(null);
   /** Kept only in this page: a link to it would put addresses in a URL. */
@@ -161,15 +164,14 @@ export default function Explorer() {
     return () => controller.abort();
   }, [place]);
 
-  // Leaving a page also drops what was being searched for there.
+  // Leaving a page also drops what was being searched for there. It follows what
+  // is on screen, not the browser's event, which can come after a new search.
+  const left = useRef(hash);
   useEffect(() => {
-    const leave = ({ oldURL }: HashChangeEvent) => {
-      const kept = window.location.hash === `#${ADDRESS}`;
-      if (!kept || new URL(oldURL).hash === `#${COMPARE}`) clearSearch();
-    };
-    window.addEventListener("hashchange", leave);
-    return () => window.removeEventListener("hashchange", leave);
-  }, []);
+    if (hash === left.current) return;
+    if (hash !== ADDRESS || left.current === COMPARE) clearSearch();
+    left.current = hash;
+  }, [hash]);
 
   /** Also stops a search that has not been answered. */
   function clearSearch() {
@@ -314,6 +316,9 @@ export default function Explorer() {
     city.stations && "data" in city.stations ? city.stations.data : null;
 
   const parks = reports && "data" in reports.parks ? reports.parks.data : null;
+  const attractions =
+    reports && "data" in reports.attractions ? reports.attractions.data : null;
+  const homes = reports && "data" in reports.homes ? reports.homes.data : null;
 
   const choosing = areas.length > 0 || (matches.length > 1 && !matches.includes(place!));
   const canUndo =
@@ -332,11 +337,14 @@ export default function Explorer() {
         : "";
   else if (current && reports)
     status = [
-      (permits || streets || fire || transit || parks) && `Showing results near ${current.address}.`,
+      (permits || streets || fire || transit || parks || attractions || homes) && `Showing results near ${current.address}.`,
       "error" in reports.streets && `Street conditions: ${reports.streets.error}`,
       "error" in reports.fire && `Fire and medical activity: ${reports.fire.error}`,
       "error" in reports.transit && `Transit: ${reports.transit.error}`,
       "error" in reports.parks && `Parks: ${reports.parks.error}`,
+      "error" in reports.attractions &&
+        `Places to visit: ${reports.attractions.error}`,
+      "error" in reports.homes && `Home prices: ${reports.homes.error}`,
       "error" in reports.permits && `Building permits: ${reports.permits.error}`,
       changes && "error" in changes && `What changed: ${changes.error}`,
     ]
@@ -495,6 +503,8 @@ export default function Explorer() {
     fire && ["fire-title", "Fire and medical"],
     transit && ["transit-title", "Transit"],
     parks && ["parks-title", "Parks"],
+    attractions && ["attractions-title", "Places to visit"],
+    homes && ["homes-title", "Home prices"],
     permits && ["change-title", "Permits"],
   ].filter((one) => Array.isArray(one));
 
@@ -511,8 +521,9 @@ export default function Explorer() {
     <section className="welcome" aria-labelledby="welcome-title">
       <h2 id="welcome-title">What is changing around Seattle?</h2>
       <p>
-        See street conditions, emergency calls, transit, parks and building
-        permits, compared with past years or the rest of the city. Every number has a source.
+        See street conditions, emergency calls, transit, parks, home prices and
+        building permits, compared with past years or the rest of the city. Every
+        number has a source.
       </p>
       <ul>
         <li>
@@ -704,7 +715,7 @@ export default function Explorer() {
               />
             )}
             {current && !reports && <div className="address-map" />}
-            {current && (permits || streets || fire?.map || transit || parks) && (
+            {current && (permits || streets || fire?.map || transit || parks || attractions) && (
               <div className="address-map">
                 <LayerMap
                   latitude={current.latitude}
@@ -717,6 +728,7 @@ export default function Explorer() {
                   routes={routes}
                   stations={stations}
                   parks={parks?.parks ?? null}
+                  places={attractions?.places ?? null}
                   shown={shown}
                   onShownChange={setShown}
                 />
@@ -726,6 +738,8 @@ export default function Explorer() {
             {current && fire && <FireCard data={fire} radiusMiles={RADIUS_MILES} />}
             {current && transit && <TransitCard data={transit} />}
             {current && parks && <ParksCard data={parks} />}
+            {current && attractions && <AttractionsCard data={attractions} />}
+            {current && homes && <HomeCard data={homes} />}
             {current && permits && <ChangeCard data={permits} radiusMiles={RADIUS_MILES} />}
             <footer>
               {stations && <SourceNote source={stations.source} />}

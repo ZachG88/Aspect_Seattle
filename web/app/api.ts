@@ -1,8 +1,8 @@
 /**
  * Shapes returned by the API. See api/address.py, api/building_permits.py,
  * api/street_conditions.py, api/fire_calls.py, api/fire_stations.py,
- * api/transit.py, api/changes.py, api/parks.py and
- * api/neighborhoods.py.
+ * api/transit.py, api/changes.py, api/parks.py, api/attractions.py,
+ * api/neighborhoods.py and api/home_sales.py.
  */
 
 export type Address = { address: string; latitude: number; longitude: number };
@@ -269,6 +269,81 @@ export type FireCalls = {
   map: { period: Period; squares: CallSquare[] } | null;
 };
 
+export type AttractionKind =
+  | "museums_and_sights"
+  | "viewpoints"
+  | "libraries"
+  | "farmers_markets";
+
+export type Attraction = {
+  kind: AttractionKind;
+  name: string;
+  address: string | null;
+  website: string | null;
+  /** Days or months, when it is open only on some. */
+  open: string | null;
+  miles: number;
+  latitude: number;
+  longitude: number;
+};
+
+export type Attractions = {
+  radius_miles: number;
+  nearby: number;
+  /** The middle sampled address. Null until the city's addresses are loaded. */
+  citywide: { nearby: number; addresses: number } | null;
+  kinds: {
+    key: AttractionKind;
+    source: Source;
+    nearby: number;
+    /** The closest one, however far away. */
+    nearest: { name: string; open: string | null; miles: number };
+    citywide_nearest_miles: number | null;
+  }[];
+  not_loaded: AttractionKind[];
+  /** Closest first. */
+  places: Attraction[];
+};
+
+export const ATTRACTIONS: Record<AttractionKind, { one: string; many: string }> = {
+  museums_and_sights: { one: "Museum or sight", many: "Museums and sights" },
+  viewpoints: { one: "Viewpoint", many: "Viewpoints" },
+  libraries: { one: "Library", many: "Libraries" },
+  farmers_markets: { one: "Farmers market", many: "Farmers markets" },
+};
+
+export type Home = "house" | "townhouse" | "condo";
+
+export const HOMES: Record<Home, string> = {
+  house: "Houses",
+  townhouse: "Townhouses",
+  condo: "Condos",
+};
+
+/** A null median means too few homes sold to give one. */
+export type Sales = { sales: number; median_price: number | null };
+
+/** Past years are newest first. */
+export type Prices = Sales & { past: (Period & Sales)[] };
+
+export type HomePrices = Prices & { by_home: Record<Home, Prices> };
+
+/** Always the last full year, whatever period the page shows. */
+export type HomeSales = {
+  source: Source;
+  period: Period;
+  radius_miles: number;
+  nearby: HomePrices;
+  citywide: HomePrices;
+};
+
+export type NeighborhoodHomeSales = {
+  source: Source;
+  period: Period;
+  citywide: HomePrices;
+  neighborhoods: Record<string, HomePrices>;
+};
+
 export type LayerKey = "building_permits" | "service_requests" | "fire_calls";
 
 /** One layer over one period. Changes are shares: -0.5 means half as many. */
@@ -385,6 +460,8 @@ export type Reports = {
   fire: Loaded<FireCalls>;
   transit: Loaded<Transit>;
   parks: Loaded<Parks>;
+  attractions: Loaded<Attractions>;
+  homes: Loaded<HomeSales>;
 };
 
 /** Every layer near a place. One that fails does not stop the others. */
@@ -405,16 +482,19 @@ export async function getReports(
       (data) => ({ data }),
       (reason: Error) => ({ error: reason.message }),
     );
-  const [permits, streets, fire, transit, parks] = await Promise.all([
+  const [permits, streets, fire, transit, parks, attractions, homes] = await Promise.all([
     load<BuildingPermits>("/v1/building-permits"),
     load<StreetConditions>("/v1/street-conditions"),
     load<FireCalls>("/v1/fire-calls"),
     // It ignores the period and radius: schedules have dates of their own.
     load<Transit>("/v1/transit"),
-    // So does this: the lists of parks have no past.
+    // So do these: the lists of parks and places have no past.
     load<Parks>("/v1/parks"),
+    load<Attractions>("/v1/attractions"),
+    // And this: a median needs a full year of sales.
+    load<HomeSales>("/v1/home-sales"),
   ]);
-  return { permits, streets, fire, transit, parks };
+  return { permits, streets, fire, transit, parks, attractions, homes };
 }
 
 /** What changed near a place, over every period at once. */
@@ -434,6 +514,7 @@ export type Figures = {
   changes: Loaded<Changes>;
   transit: Loaded<Transit>;
   parks: Loaded<Parks>;
+  homes: Loaded<HomeSales>;
 };
 
 export async function getFigures(
@@ -444,12 +525,13 @@ export async function getFigures(
     latitude: String(place.latitude),
     longitude: String(place.longitude),
   });
-  const [changes, transit, parks] = await Promise.all([
+  const [changes, transit, parks, homes] = await Promise.all([
     getChanges(place, signal),
     load<Transit>(`/v1/transit?${query}`, signal),
     load<Parks>(`/v1/parks?${query}`, signal),
+    load<HomeSales>(`/v1/home-sales?${query}`, signal),
   ]);
-  return { changes, transit, parks };
+  return { changes, transit, parks, homes };
 }
 
 const load = <T>(url: string, signal: AbortSignal) =>
@@ -475,6 +557,9 @@ export const getFireStations = (signal: AbortSignal) =>
 
 export const getNeighborhoodParks = (signal: AbortSignal) =>
   load<NeighborhoodParks>("/v1/neighborhoods/parks", signal);
+
+export const getNeighborhoodHomes = (signal: AbortSignal) =>
+  load<NeighborhoodHomeSales>("/v1/neighborhoods/home-sales", signal);
 
 /** Street requests per block. The API limits how large a view it answers. */
 export function getStreetSquares(view: View, days: number, signal: AbortSignal) {
@@ -517,6 +602,13 @@ export const formatTime = (moment: string) =>
   new Date(moment).toLocaleString("en-US", {
     dateStyle: "medium",
     timeStyle: "short",
+    timeZone: "America/Los_Angeles",
+  });
+
+/** The day in Seattle when something happened. */
+export const formatDate = (moment: string) =>
+  new Date(moment).toLocaleDateString("en-US", {
+    dateStyle: "medium",
     timeZone: "America/Los_Angeles",
   });
 

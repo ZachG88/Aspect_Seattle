@@ -388,6 +388,67 @@ const HOOD_TRANSIT = {
   },
 };
 
+const listSource = (name: string) => ({
+  name,
+  publisher: "City of Test",
+  url: `https://example.org/${name.toLowerCase()}`,
+  last_updated: "2026-12-23T00:18:00Z",
+  source_updated_at: "2026-12-22T08:00:00Z",
+  last_attempt_failed: false,
+});
+
+const place = (kind: string, name: string, more: object = {}) => ({
+  kind,
+  name,
+  address: "2 TEST ST",
+  website: null,
+  open: null,
+  miles: 0.4,
+  // East of the search point, clear of everything else on the test map.
+  latitude: 47.6,
+  longitude: -122.3236,
+  ...more,
+});
+
+const ATTRACTIONS = {
+  radius_miles: 0.5,
+  nearby: 3,
+  citywide: { nearby: 1, addresses: 2000 },
+  kinds: [
+    {
+      key: "museums_and_sights",
+      source: listSource("Checked"),
+      nearby: 2,
+      nearest: { name: "Test Museum", open: null, miles: 0.3 },
+      citywide_nearest_miles: 1.23,
+    },
+    {
+      key: "viewpoints",
+      source: listSource("Viewpoints"),
+      nearby: 1,
+      nearest: { name: "Test Viewpoint", open: null, miles: 0.04 },
+      citywide_nearest_miles: 0.63,
+    },
+    {
+      key: "libraries",
+      source: listSource("Libraries"),
+      nearby: 0,
+      nearest: { name: "Test Library", open: "Mondays", miles: 1.38 },
+      citywide_nearest_miles: 0.68,
+    },
+  ],
+  not_loaded: [] as string[],
+  places: [
+    place("viewpoints", "Test Viewpoint", { miles: 0.04, latitude: 47.6005 }),
+    place("museums_and_sights", "Test Museum", {
+      miles: 0.3,
+      website: "https://example.org/museum",
+      open: "Sundays",
+    }),
+    place("museums_and_sights", "Upstairs Museum", { miles: 0.3 }),
+  ],
+};
+
 /** A tenth of a mile south of the address, away from what other tests click. */
 const parkAt = (name: string, miles: number, features: string[] | null, small = false) => ({
   name,
@@ -435,9 +496,75 @@ const HOOD_PARKS = {
   },
 };
 
+/** `past` is a year earlier. Two years earlier too few homes sold. */
+const prices = (sales: number, median_price: number | null, past: number | null) => ({
+  sales,
+  median_price,
+  past: [
+    { first_day: "2024-11-20", last_day: "2025-11-19", sales: 30, median_price: past },
+    { first_day: "2023-11-21", last_day: "2024-11-19", sales: 4, median_price: null },
+  ],
+});
+
+const CITY_HOMES = {
+  ...prices(7000, 640_400, 655_000),
+  by_home: {
+    house: prices(3800, 910_000, 920_000),
+    townhouse: prices(1100, 610_000, 620_000),
+    condo: prices(2100, 330_000, 340_000),
+  },
+};
+
+const HOMES = {
+  source: {
+    ...REPORT.source,
+    name: "Real Property Sales",
+    url: "https://example.org/sales",
+  },
+  period: { first_day: "2025-11-20", last_day: "2026-11-19" },
+  radius_miles: 0.5,
+  nearby: {
+    ...prices(75, 700_499, 720_000),
+    by_home: {
+      house: prices(6, null, 1_000_000),
+      townhouse: prices(39, 800_000, 1_000_000),
+      condo: prices(30, 450_000, 475_000),
+    },
+  },
+  citywide: CITY_HOMES,
+};
+
+const HOOD_HOMES = {
+  source: HOMES.source,
+  period: HOMES.period,
+  citywide: CITY_HOMES,
+  neighborhoods: {
+    Ballard: { ...HOMES.nearby, ...prices(163, 540_000, 545_000) },
+    Broadway: {
+      ...prices(90, 1_300_000, 1_200_000),
+      by_home: {
+        house: prices(60, 1_500_000, 1_400_000),
+        townhouse: prices(0, null, null),
+        condo: prices(30, 400_000, 410_000),
+      },
+    },
+    "Madison Park": {
+      ...prices(9, null, null),
+      by_home: {
+        house: prices(9, null, null),
+        townhouse: prices(0, null, null),
+        condo: prices(0, null, null),
+      },
+    },
+  },
+};
+
 type Options = {
   parks?: (route: Route) => Promise<void>;
   hoodParks?: (route: Route) => Promise<void>;
+  attractions?: (route: Route) => Promise<void>;
+  homes?: (route: Route) => Promise<void>;
+  hoodHomes?: (route: Route) => Promise<void>;
   outlines?: (route: Route) => Promise<void>;
   hoodCounts?: (route: Route) => Promise<void>;
   blocks?: (route: Route) => Promise<void>;
@@ -486,12 +613,24 @@ async function open(page: Page, options: Options = {}) {
     options.hoodParks ?? ((route) => route.fulfill({ json: HOOD_PARKS })),
   );
   await page.route(
+    "**/v1/attractions?*",
+    options.attractions ?? ((route) => route.fulfill({ json: ATTRACTIONS })),
+  );
+  await page.route(
     "**/v1/neighborhoods",
     options.outlines ?? ((route) => route.fulfill({ json: HOODS })),
   );
   await page.route(
     "**/v1/neighborhoods/counts?*",
     options.hoodCounts ?? ((route) => route.fulfill({ json: HOOD_COUNTS })),
+  );
+  await page.route(
+    "**/v1/home-sales?*",
+    options.homes ?? ((route) => route.fulfill({ json: HOMES })),
+  );
+  await page.route(
+    "**/v1/neighborhoods/home-sales",
+    options.hoodHomes ?? ((route) => route.fulfill({ json: HOOD_HOMES })),
   );
   await page.route("**/v1/neighborhoods/transit", (route) =>
     route.fulfill({ json: HOOD_TRANSIT }),
@@ -976,6 +1115,9 @@ test("shows the fire card alone, without a map, when the others fail", async ({
     permits: down,
     streetsRoute: down,
     transit: down,
+    parks: down,
+    attractions: down,
+    homes: down,
     fire: {
       nearby: { ...FIRE.nearby, calls: 1 },
       citywide_without_location: 0,
@@ -1021,6 +1163,8 @@ test("puts living conditions before building permits", async ({ page }) => {
     "Fire and medical activity",
     "Transit",
     "Parks",
+    "Places to visit",
+    "Home prices",
     "Building permits",
   ]);
   await expect(page.locator("label", { has: page.getByRole("checkbox") })).toHaveText([
@@ -1030,6 +1174,7 @@ test("puts living conditions before building permits", async ({ page }) => {
     "Transit routes",
     "Transit stops",
     "Parks",
+    "Places to visit",
     "Building permits",
   ]);
 });
@@ -1049,10 +1194,18 @@ test("loads its font from our own site", async ({ page }) => {
 test("shows no figures or map when every layer fails", async ({ page }) => {
   const down = (route: Route) =>
     route.fulfill({ status: 503, json: { detail: "Database unavailable" } });
-  await open(page, { permits: down, streetsRoute: down, fireRoute: down, transit: down, parks: down });
+  await open(page, {
+    permits: down,
+    streetsRoute: down,
+    fireRoute: down,
+    transit: down,
+    parks: down,
+    attractions: down,
+    homes: down,
+  });
   await search(page);
   await expect(message(page)).toHaveText(
-    "Street conditions: Database unavailable Fire and medical activity: Database unavailable Transit: Database unavailable Parks: Database unavailable Building permits: Database unavailable",
+    "Street conditions: Database unavailable Fire and medical activity: Database unavailable Transit: Database unavailable Parks: Database unavailable Places to visit: Database unavailable Home prices: Database unavailable Building permits: Database unavailable",
   );
   await expect(card(page)).toHaveCount(0);
   await expect(mapOf(page)).toHaveCount(0);
@@ -1256,6 +1409,132 @@ test("a stop on top of a street request square answers the click", async ({ page
   await expect(page.locator(".maplibregl-popup")).toContainText("Test Ave & Pine St");
 });
 
+const placesCard = (page: Page) =>
+  page.getByRole("region", { name: "Places to visit", exact: true });
+
+test("shows places to visit beside the middle address, with their sources", async ({
+  page,
+}) => {
+  await open(page);
+  await search(page);
+  const card = placesCard(page);
+  await expect(card).toContainText("3 places to visit within 0.5 miles");
+  await expect(card).toContainText("The middle Seattle address has 1.");
+  await expect(card).toContainText("a sample of 2,000");
+  const row = (name: string) => card.getByRole("row").filter({ hasText: name });
+  await expect(row("Museums and sights").getByRole("cell")).toHaveText([
+    "2",
+    "0.3 milesTest Museum",
+    "1.2 miles",
+  ]);
+  await expect(row("Viewpoints").getByRole("cell")).toHaveText([
+    "1",
+    "under 0.1 milesTest Viewpoint",
+    "0.6 miles",
+  ]);
+  await expect(row("Libraries").getByRole("cell")).toHaveText([
+    "0",
+    "1.4 milesTest LibraryOpen: Mondays",
+    "0.7 miles",
+  ]);
+  const museum = card.getByRole("listitem").filter({ hasText: "Test Museum" });
+  await expect(museum).toContainText("Museum or sight, 0.3 miles, 2 TEST ST");
+  await expect(museum).toContainText("Open: Sundays");
+  await expect(museum.getByRole("link", { name: "Test Museum" })).toHaveAttribute(
+    "href",
+    "https://example.org/museum",
+  );
+  await expect(card).toContainText("include places closed for the season");
+  await expect(card).toContainText("one point, even a large park");
+  await expect(card).toContainText("Checked, City of Test. Checked by hand Dec 22, 2026.");
+  await expect(card).toContainText("Updated by the city Dec 22, 2026, 12:00 AM.");
+  await expect(card).not.toContainText("update failed");
+  await expect(card).not.toContainText("Not loaded yet");
+});
+
+test("keeps a long list of places short until asked", async ({ page }) => {
+  const places = Array.from({ length: 9 }, (_, i) => place("libraries", `Library ${i}`));
+  await open(page, {
+    attractions: (route) =>
+      route.fulfill({ json: { ...ATTRACTIONS, nearby: 9, places } }),
+  });
+  await search(page);
+  const card = placesCard(page);
+  await expect(card.getByText("Library 7")).toBeVisible();
+  await expect(card.getByText("Library 8")).toBeHidden();
+  await card.getByText("Show 1 more").click();
+  await expect(card.getByText("Library 8")).toBeVisible();
+});
+
+test("says which places are missing, old or cannot be compared", async ({ page }) => {
+  const [museums, ...rest] = ATTRACTIONS.kinds.map((kind) => ({
+    ...kind,
+    citywide_nearest_miles: null,
+  }));
+  museums.source = { ...museums.source, last_attempt_failed: true };
+  await open(page, {
+    attractions: (route) =>
+      route.fulfill({
+        json: {
+          ...ATTRACTIONS,
+          citywide: null,
+          kinds: [museums, ...rest],
+          not_loaded: ["farmers_markets"],
+        },
+      }),
+  });
+  await search(page);
+  const card = placesCard(page);
+  await expect(card).toContainText("Not loaded yet, so not counted: farmers markets.");
+  await expect(card).toContainText("The latest update failed for museums and sights");
+  await expect(card).not.toContainText("middle Seattle address");
+  await expect(card).not.toContainText("Middle address");
+});
+
+test("shows places on the map, all of those in one building, and hides them", async ({
+  page,
+}) => {
+  await open(page);
+  await search(page);
+  const popup = page.locator(".maplibregl-popup");
+  const click = async () => {
+    const box = (await mapOf(page).boundingBox())!;
+    // 0.0064 degrees of longitude here is 480 m, or 0.298 miles.
+    const right = (0.298 * (box.height / 2 - 16)) / 0.5;
+    await page.mouse.click(box.x + box.width / 2 + right, box.y + box.height / 2);
+  };
+  await mapOf(page).scrollIntoViewIfNeeded();
+  await expect(async () => {
+    await click();
+    await expect(popup).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 15_000 });
+  await expect(popup).toContainText("Test Museum");
+  await expect(popup).toContainText("Museum or sight. Open: Sundays.");
+  await expect(popup).toContainText("Upstairs Museum");
+  await popup.getByRole("button", { name: "Close popup" }).click();
+  await page.getByRole("checkbox", { name: "Places to visit" }).uncheck();
+  await page.waitForTimeout(500);
+  await click();
+  await page.waitForTimeout(500);
+  await expect(popup).toHaveCount(0);
+});
+
+test("shows the other layers and says why when places to visit fail", async ({ page }) => {
+  await open(page, {
+    attractions: (route) =>
+      route.fulfill({
+        status: 503,
+        json: { detail: "Places to visit have not been loaded yet" },
+      }),
+  });
+  await search(page);
+  await expect(message(page)).toContainText(
+    "Places to visit: Places to visit have not been loaded yet",
+  );
+  await expect(transitCard(page)).toBeVisible();
+  await expect(placesCard(page)).toHaveCount(0);
+});
+
 test("names the routes on a line, by how often they run near the address", async ({ page }) => {
   await open(page);
   await search(page);
@@ -1366,21 +1645,25 @@ test("darkens the routes of a selected line or stop until its popup closes", asy
   await expect.poll(dLine).not.toBe(DARKENED);
 });
 
-test("only the topmost of a permit, stop, station and line answers a click", async ({ page }) => {
+test("only the topmost of a place, permit, stop, station and line answers a click", async ({ page }) => {
   const latitude = PINE.latitude + milesNorth(0.2);
   const permits = [{ ...NORTH, latitude }];
   const stops = [{ ...TRANSIT.stops[0], latitude }];
+  const { longitude } = PINE;
+  const places = [place("libraries", "Test Library", { latitude, longitude })];
   await open(page, {
     report: { permits },
     streets: { squares: [] },
     transit: (route) => route.fulfill({ json: { ...TRANSIT, stops } }),
     lines: (route) => route.fulfill({ json: { routes: [line("D Line", 0.2)] } }),
+    attractions: (route) => route.fulfill({ json: { ...ATTRACTIONS, places } }),
   });
   await search(page);
   await expect(page.getByRole("checkbox", { name: "Transit routes" })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Fire stations" })).toBeVisible();
   const popup = page.locator(".maplibregl-popup");
   for (const [text, layer] of [
+    ["Test Library", "Places to visit"],
     ["Addition or alteration", "Building permits"],
     ["Test Ave & Pine St", "Transit stops"],
     ["Fire Station 18", "Fire stations"],
@@ -1393,6 +1676,35 @@ test("only the topmost of a permit, stop, station and line answers a click", asy
     await expect(popup).toHaveCount(1);
     await popup.getByRole("button", { name: "Close popup" }).click();
     await page.getByRole("checkbox", { name: layer }).uncheck();
+  }
+});
+
+test("a place on top of a fire station or a line answers the click", async ({ page }) => {
+  const at = (name: string, north: number) =>
+    place("libraries", name, {
+      latitude: PINE.latitude + milesNorth(north),
+      longitude: PINE.longitude,
+    });
+  // The first is on the test fire station, and the second on the test lines.
+  const places = [at("Station Library", 0.2), at("Line Library", 0.4)];
+  await open(page, {
+    streets: { squares: [] },
+    attractions: (route) => route.fulfill({ json: { ...ATTRACTIONS, places } }),
+  });
+  await search(page);
+  await expect(page.getByRole("checkbox", { name: "Transit routes" })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Fire stations" })).toBeVisible();
+  const popup = page.locator(".maplibregl-popup");
+  for (const [north, name] of [
+    [0.2, "Station Library"],
+    [0.4, "Line Library"],
+  ] as const) {
+    await expect(async () => {
+      await clickAt(page, north);
+      await expect(popup).toContainText(name, { timeout: 500 });
+    }).toPass({ timeout: 10_000 });
+    await expect(popup).toHaveCount(1);
+    await popup.getByRole("button", { name: "Close popup" }).click();
   }
 });
 
@@ -1947,6 +2259,9 @@ test("offers the fire and medical map when the other layers fail", async ({ page
     permits: down,
     streetsRoute: down,
     transit: down,
+    parks: down,
+    attractions: down,
+    homes: down,
     fire: { map: CALL_MAP },
   });
   await search(page);
@@ -2206,6 +2521,7 @@ test("compares addresses side by side, using only the API's figures", async ({ p
     "Building Permits",
     "Transit agency schedules",
     "Park Boundaries",
+    "Real Property Sales",
   ]);
   await expect(comparison(page)).toContainText("Transit data provided by Agency B.");
 
@@ -2474,6 +2790,7 @@ test("opens a neighborhood from the list by keyboard, and closes it", async ({ p
     "Fire and medical activity 150 About the same as usual",
     "Transit 630 Trips a weekday near a typical address here",
     "Parks 14 2.9% of its area is park",
+    "Home prices $540,000 Median of 163 homes sold in a year",
     "Building permits Not loaded",
   ]);
   const streets = topicCard(page, "Street conditions");
@@ -2548,6 +2865,30 @@ test("asks for the chosen period, and keeps the old dates until it arrives", asy
   await expect(panel(page)).toContainText("Sep 23, 2026 to Dec 21, 2026");
   answer();
   await expect(panel(page)).toContainText("Nov 22, 2026 to Dec 21, 2026");
+});
+
+test("keeps a search made before the browser reports the last move", async ({ page }) => {
+  // Opening a neighborhood changes the address bar, and the event for that can
+  // come after the next search. Make it always come late.
+  await page.addInitScript(() => {
+    const add = window.addEventListener.bind(window) as (...args: unknown[]) => void;
+    window.addEventListener = ((type: string, listener: (event: Event) => void, more: unknown) =>
+      add(
+        type,
+        type === "hashchange" ? (event: Event) => setTimeout(() => listener(event), 300) : listener,
+        more,
+      )) as typeof window.addEventListener;
+  });
+  await open(page);
+  await expect(panel(page)).toContainText("All neighborhoods");
+  await search(page, "adams");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Ballard");
+  await search(page, "Capitol Hill");
+  // Past the late event.
+  await page.waitForTimeout(600);
+  await expect(
+    page.getByRole("list", { name: "Matching neighborhoods" }).getByRole("button"),
+  ).toHaveText(["Broadway", "Madison Park"]);
 });
 
 test("finds a neighborhood by any of its names without an address lookup", async ({
@@ -2723,6 +3064,9 @@ test("fits a phone, where the panel can cover the map", async ({ page }) => {
     return [scrollWidth, scrollHeight];
   });
   expect(size).toEqual([360, 700]);
+  // The layers are wider than the screen, so the last one scrolls into view.
+  await tab(page, "Permits").click();
+  await expect(tab(page, "Permits")).toBeInViewport({ ratio: 1 });
   await page.getByRole("button", { name: "Show more" }).click();
   await expect(cityMap(page)).toBeHidden();
   await page.getByRole("button", { name: "Show the map" }).click();
@@ -2779,6 +3123,7 @@ test("compares neighborhoods, using only the figures the map has", async ({ page
     "Fire Calls",
     "Transit agency schedules",
     "Park Boundaries",
+    "Real Property Sales",
   ]);
   expect(urls.filter((url) => /v1\/(changes|address|transit|parks)/.test(url))).toEqual([]);
 
@@ -3077,6 +3422,8 @@ test("keeps the map beside an address's figures, and jumps between them", async 
     "Fire and medical",
     "Transit",
     "Parks",
+    "Places to visit",
+    "Home prices",
     "Permits",
   ]);
   await jump.getByRole("button", { name: "Permits" }).click();
@@ -3133,6 +3480,8 @@ test("uses the whole page when an address has no figures", async ({ page }) => {
     fireRoute: fail,
     transit: fail,
     parks: fail,
+    attractions: fail,
+    homes: fail,
     changes: fail,
   });
   await search(page);
@@ -3321,7 +3670,13 @@ test("anything drawn on top of a park answers the click", async ({ page }) => {
     requests: 7,
     by_topic: { potholes: 7 },
   };
+  const north = PINE.latitude + (0.22 * 1609.344) / 111_195;
+  const museum = place("museums_and_sights", "Park Museum", {
+    latitude: north,
+    longitude: PINE.longitude,
+  });
   await open(page, {
+    attractions: (route) => route.fulfill({ json: { ...ATTRACTIONS, places: [museum] } }),
     report: { permits: [NORTH] },
     streets: { squares: [square] },
     fire: { map: CALL_MAP },
@@ -3339,6 +3694,7 @@ test("anything drawn on top of a park answers the click", async ({ page }) => {
   await opens(0.3, "Addition or alteration");
   await opens(-0.3, "Test Ave & Pine St");
   await opens(-0.1, "7 street requests in this square");
+  await opens(0.22, "Park Museum");
   await opens(0.15, "Big Park");
   await page.getByRole("checkbox", { name: "Fire and medical calls" }).check();
   await opens(-0.2, "Calls not shown for this square");
@@ -3421,4 +3777,168 @@ test("compares parks for an address and a neighborhood", async ({ page }) => {
   );
   await expect(parks).toContainText("The middle Seattle address has 4 parks within 0.5 miles");
   await expect(parks).toContainText("The middle neighborhood has 4 parks, and 4.8% of its area is park.");
+});
+
+const homeCard = (page: Page) =>
+  page.getByRole("region", { name: "Home prices", exact: true });
+
+test("shows the median home price with its comparisons, dates and source", async ({ page }) => {
+  await open(page);
+  await search(page);
+  const homes = homeCard(page);
+  // 700,499 to the nearest thousand.
+  await expect(homes).toContainText("$700,000 median price of homes sold within 0.5 miles");
+  await expect(homes).toContainText("75 homes sold, Nov 20, 2025 to Nov 19, 2026");
+  await expect(homes.getByRole("row")).toHaveText([
+    "Kind of homeNearbyCitywide",
+    "HousesToo few sales 6 sold. $1,000,000 a year earlier$910,000 3,800 sold. $920,000 a year earlier",
+    "Townhouses$800,000 39 sold. $1,000,000 a year earlier$610,000 1,100 sold. $620,000 a year earlier",
+    "Condos$450,000 30 sold. $475,000 a year earlier$330,000 2,100 sold. $340,000 a year earlier",
+    "All homes$700,000 75 sold. $720,000 a year earlier$640,000 7,000 sold. $655,000 a year earlier",
+  ]);
+  await expect(homes).toContainText("not what any home is worth");
+  await expect(homes).toContainText("Homes for sale now are not included");
+  await expect(homes).toContainText("Updated by the county Dec 21, 2026, 6:00 PM.");
+  await expect(homes.getByRole("link", { name: "Real Property Sales" })).toHaveAttribute(
+    "href",
+    "https://example.org/sales",
+  );
+});
+
+test("charts each year's median home price to scale, for the kind picked", async ({ page }) => {
+  await open(page);
+  await search(page);
+  const homes = homeCard(page);
+  const nearby = homes.getByRole("group", { name: "Nearby median price, by year" });
+  await expect(nearby.getByRole("listitem")).toHaveText([
+    "2026$700,000",
+    "2025$720,000",
+    "2024Too few",
+  ]);
+  await homes.getByLabel("Kind of home").selectOption("Townhouses");
+  await expect(nearby.getByRole("listitem")).toHaveText([
+    "2026$800,000",
+    "2025$1,000,000",
+    "2024Too few",
+  ]);
+  // The highest of either chart is 1,000,000, so 800,000 fills 80% of its track.
+  const width = async (row: Locator, part: string) =>
+    (await row.locator(part).boundingBox())!.width;
+  const now = nearby.getByRole("listitem").first();
+  expect((await width(now, ".bar")) / (await width(now, ".track"))).toBeCloseTo(0.8, 2);
+  await expect(nearby.locator(".bar")).toHaveCount(2);
+});
+
+test("says so when too few homes sold nearby", async ({ page }) => {
+  await open(page, {
+    homes: (route) =>
+      route.fulfill({
+        json: { ...HOMES, nearby: { ...HOMES.nearby, sales: 1, median_price: null } },
+      }),
+  });
+  await search(page);
+  await expect(homeCard(page)).toContainText(
+    "Too few homes sold within 0.5 miles to give a median price",
+  );
+  await expect(homeCard(page)).toContainText("1 home sold");
+});
+
+test("keeps the other cards when home prices fail", async ({ page }) => {
+  await open(page, {
+    homes: (route) =>
+      route.fulfill({
+        status: 503,
+        json: { detail: "Home sales have not been loaded yet" },
+      }),
+  });
+  await search(page);
+  await expect(message(page)).toContainText(
+    "Home prices: Home sales have not been loaded yet",
+  );
+  await expect(card(page)).toBeVisible();
+  await expect(homeCard(page)).toHaveCount(0);
+});
+
+test("maps the median price of each neighborhood, by kind of home", async ({ page }) => {
+  await open(page);
+  await tab(page, "Home prices").click();
+  await expect(panel(page)).toContainText(
+    "$640,000 median price of 7,000 homes sold citywide. A year earlier it was $655,000.",
+  );
+  await expect(panel(page)).toContainText("Nov 20, 2025 to Nov 19, 2026");
+  await expect(page.locator(".legend-box")).toContainText("Striped: under 10 sales.");
+  const areas = panel(page).locator(".areas").getByRole("button");
+  await expect(areas).toHaveText([
+    "Ballard $540,000 median",
+    "Broadway $1,300,000 median",
+    "Madison Park Too few sales",
+  ]);
+  await panel(page).getByLabel("Sort by").selectOption("Highest price");
+  await expect(areas.first()).toHaveText("Broadway $1,300,000 median");
+
+  await panel(page).getByLabel("Kind of home").selectOption("Condos");
+  await expect(page.locator(".legend-box")).toContainText(
+    "Home prices: condos, median of the last year",
+  );
+  await expect(areas).toHaveText([
+    "Ballard $450,000 median",
+    "Broadway $400,000 median",
+    "Madison Park Too few sales",
+  ]);
+  await expect(panel(page)).toContainText("$330,000 median price of 2,100 condos sold");
+
+  await areas.first().click();
+  const homes = topicCard(page, "Home prices");
+  await expect(homes.getByRole("row", { name: /^Townhouses/ })).toHaveText(
+    "Townhouses$800,000 39 sold. $1,000,000 a year earlier$610,000 1,100 sold. $620,000 a year earlier",
+  );
+  await expect(homes.getByRole("group", { name: "Condos median price" })).toBeVisible();
+});
+
+test("keeps the map's other layers when home prices are not loaded", async ({ page }) => {
+  await open(page, {
+    hoodHomes: (route) =>
+      route.fulfill({ status: 503, json: { detail: "Home sales have not been loaded yet" } }),
+  });
+  await expect(panel(page)).toContainText("180 street requests citywide");
+  await tab(page, "Home prices").click();
+  await expect(panel(page)).toContainText("Home sales have not been loaded yet");
+  await tab(page, "Streets").click();
+  await expect(panel(page)).toContainText("180 street requests citywide");
+});
+
+test("shows the map's other layers while home prices are still loading", async ({ page }) => {
+  let answer = () => {};
+  const wait = new Promise<void>((done) => (answer = done));
+  await open(page, {
+    hoodHomes: async (route) => {
+      await wait;
+      await route.fulfill({ json: HOOD_HOMES });
+    },
+  });
+  await expect(panel(page)).toContainText("180 street requests citywide");
+  await panel(page).locator(".areas").getByRole("button", { name: "Ballard" }).click();
+  await expect(topicCard(page, "Home prices")).toContainText("Loading…");
+  await tab(page, "Home prices").click();
+  await expect(panel(page).getByRole("status")).toHaveText("Loading…");
+  answer();
+  await expect(topicCard(page, "Home prices")).toContainText("$540,000");
+  await expect(topicCard(page, "Home prices")).toContainText("not adjusted for inflation");
+  await expect(topicCard(page, "Home prices")).toContainText("Left out: the last few weeks");
+});
+
+test("compares home prices for an address and a neighborhood", async ({ page }) => {
+  await open(page);
+  await compareAreas(page, "Broadway");
+  await search(page);
+  const homes = row(page, "Home prices");
+  await expect(homes.getByRole("listitem").nth(0)).toHaveText(
+    "ABroadway$1,300,000 median of 90 homes soldHouses: $1,500,000 (60 sold)Townhouses: too few sales (0 sold)Condos: $400,000 (30 sold)",
+  );
+  await expect(homes.getByRole("listitem").nth(1)).toContainText(
+    "$700,000 median of 75 homes soldHouses: too few sales (6 sold)",
+  );
+  await expect(homes).toContainText(
+    "Citywide, the median is $910,000 for houses, $610,000 for townhouses, $330,000 for condos.",
+  );
 });

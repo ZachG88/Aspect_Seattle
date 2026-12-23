@@ -507,7 +507,8 @@ td {
 
 .kinds,
 .permits,
-.stops {
+.stops,
+.plain-list {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -613,6 +614,22 @@ figcaption {
   grid-template-columns: 2.5rem 1fr 3.5rem;
   gap: 0.5rem;
   align-items: center;
+}
+
+.price-table :is(th, td) {
+  vertical-align: top;
+}
+
+.price-table + .choice {
+  margin-top: 0.75rem;
+}
+
+.price-table .meta {
+  display: block;
+}
+
+.prices.years li {
+  grid-template-columns: 2.5rem 1fr 5.5rem;
 }
 
 .years .now {
@@ -1162,12 +1179,16 @@ main:has(.city) {
 
 .tabs {
   top: 0.75rem;
+  /* Scrolls sideways where the layers do not all fit. */
+  max-width: calc(100% - 1.5rem);
+  overflow-x: auto;
   display: flex;
   gap: 2px;
   padding: 4px;
 }
 
 .tabs button {
+  flex: none;
   min-height: 2.75rem;
   color: var(--ink);
   background: none;
@@ -1461,6 +1482,7 @@ main:has(.city) {
   .tabs {
     right: 0.5rem;
     left: 0.5rem;
+    max-width: none;
     justify-content: space-between;
   }
 
