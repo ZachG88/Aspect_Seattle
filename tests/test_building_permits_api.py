@@ -121,6 +121,8 @@ def test_lists_the_nearby_permits_newest_first(dataset):
         "alteration",
         "first-day",
     ]
+    # The detailed type is preferred to the broad one, "Building".
+    assert permits[-1]["type"] == "New"
     assert permits[0] == {
         "number": "last-day",
         "issued_on": "2026-12-20",
