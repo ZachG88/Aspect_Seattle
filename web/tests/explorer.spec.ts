@@ -2597,6 +2597,10 @@ test("keeps the address when the next search finds nothing", async ({ page }) =>
   await expect(message(page)).toHaveText("Address not found");
   await expect(title(PLACES[0].address)).toBeVisible();
   await expect(streetCard(page)).toBeVisible();
+  // Choosing another period drops the message, not the address.
+  await page.getByLabel("60 days").check();
+  await expect(message(page)).toHaveText(`Showing results near ${PLACES[0].address}.`);
+  await expect(streetCard(page)).toBeVisible();
   await search(page, PLACES[1].address);
   await expect(title(PLACES[1].address)).toBeFocused();
 });
@@ -2794,4 +2798,21 @@ test("brings back a comparison that starting over cleared", async ({ page }) => 
   await restart.click();
   await panel(page).getByRole("button", { name: "Ballard" }).click();
   await expect(undo).toHaveCount(0);
+  // The comparison still offers it, which is where the back button leads.
+  await page.getByRole("link", { name: "Compare", exact: true }).click();
+  await undo.click();
+  await expect(comparison(page).getByRole("heading", { name: "2 places, last 90 days" })).toBeFocused();
+  // Emptying it by hand is not something to undo.
+  await comparison(page).getByRole("button", { name: /^Remove/ }).first().click();
+  await comparison(page).getByRole("button", { name: /^Remove/ }).first().click();
+  await expect(comparison(page)).toContainText("Add two places");
+  await expect(undo).toHaveCount(0);
+});
+
+test("drops an old error when an offered place is added", async ({ page }) => {
+  await open(page, { path: "/#compare", address: findPlace });
+  await search(page, "Nowhere");
+  await expect(message(page)).toHaveText("Address not found");
+  await comparison(page).getByRole("button", { name: "Ballard" }).click();
+  await expect(message(page)).toHaveText("Ballard is in the comparison.");
 });

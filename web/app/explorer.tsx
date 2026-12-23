@@ -49,7 +49,7 @@ const EXAMPLES = ["Ballard", "Broadway", "Columbia City"];
 
 export default function Explorer() {
   const [text, setText] = useState("");
-  // A new object for every search, so searching again always refetches.
+  // Set until it is answered. A new object each time, so the same text refetches.
   const [search, setSearch] = useState<{ address: string; add: boolean } | null>(null);
   const [matches, setMatches] = useState<Address[]>([]);
   const [areas, setAreas] = useState<Neighborhood[]>([]);
@@ -83,7 +83,7 @@ export default function Explorer() {
   /** Kept only in this page: a link to it would put addresses in a URL. */
   const [compared, setCompared] = useState<Place[]>([]);
   const [added, setAdded] = useState<string | null>(null);
-  /** What starting over took out of the comparison, until something is opened. */
+  /** What starting over took out of the comparison, until something is added. */
   const [cleared, setCleared] = useState<Place[]>([]);
   const input = useRef<HTMLInputElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -107,7 +107,7 @@ export default function Explorer() {
   const comparing = view === "compare";
   /** What the page is about, which can be added to the comparison. */
   const open: Place | null = base === ADDRESS && place ? place : neighborhood;
-  const waiting = search !== null && !error && matches.length === 0;
+  const waiting = search !== null;
   /** Hidden during a search, and back if it finds nothing. */
   const current = view === "address" && !waiting ? place : null;
 
@@ -118,13 +118,16 @@ export default function Explorer() {
     setError(null);
     findAddress(search.address, controller.signal).then(
       (found) => {
+        setSearch(null);
         setMatches(found.matches);
         if (found.matches.length !== 1) return;
         if (search.add) addFound(found.matches[0]);
         else choose(found.matches[0]);
       },
       (reason: Error) => {
-        if (!controller.signal.aborted) setError(reason.message);
+        if (controller.signal.aborted) return;
+        setSearch(null);
+        setError(reason.message);
       },
     );
     return () => controller.abort();
@@ -208,7 +211,10 @@ export default function Explorer() {
 
   function undo() {
     setCompared(cleared);
+    setCleared([]);
     window.location.hash = COMPARE;
+    // From the map, the comparison takes the keyboard when it opens.
+    title.current?.focus();
   }
 
   function submit() {
@@ -236,6 +242,7 @@ export default function Explorer() {
 
   /** One already there is replaced, which loads its figures again if they failed. */
   function add(found: Place) {
+    setCleared([]);
     setCompared((list) => {
       if (list.some((p) => nameOf(p) === nameOf(found)))
         return list.map((p) => (nameOf(p) === nameOf(found) ? found : p));
@@ -294,12 +301,14 @@ export default function Explorer() {
 
   const choosing = areas.length > 0 || (matches.length > 1 && !matches.includes(place!));
   const canUndo =
-    cleared.length > 0 && !started && !error && !choosing && !waiting;
+    cleared.length > 0 && (!started || comparing) && !error && !choosing && !waiting;
   let status = "";
   if (error) status = error;
   else if (areas.length) status = "More than one neighborhood matches. Choose yours.";
   else if (choosing) status = "More than one address matches. Choose yours.";
   else if (waiting) status = "Loading…";
+  else if (canUndo)
+    status = `Your comparison of ${cleared.length} ${cleared.length === 1 ? "place" : "places"} was cleared.`;
   else if (comparing)
     status =
       added && compared.some((p) => nameOf(p) === added)
@@ -317,8 +326,6 @@ export default function Explorer() {
       .filter(Boolean)
       .join(" ");
   else if (current) status = "Loading…";
-  else if (canUndo)
-    status = `Your comparison of ${cleared.length} ${cleared.length === 1 ? "place" : "places"} was cleared.`;
 
   const failed =
     current && [...Object.values(reports ?? {}), changes].some((one) => one && "error" in one);
@@ -606,6 +613,7 @@ export default function Explorer() {
                         // An address still being looked up is added as well.
                         onClick={() => {
                           add(area);
+                          setError(null);
                           setAdded(area.name);
                           input.current?.focus();
                         }}
