@@ -140,6 +140,18 @@ tests/     fixtures and shared tests
 
 ## Later (phase 2)
 
+### Next up
+
+Planned for December 23, 2026. The aim is a site people can explore and compare with, not only look up an address. No data source has been checked for the new layers, so confirm each one's coverage, cost and terms before building it.
+
+- **Start from a map of Seattle:** the main page is a citywide map that people can explore without entering an address.
+- **Compare addresses:** show several addresses side by side.
+- **Put living conditions first:** reorder the cards so building permits sit lower on the page.
+- **Housing:** median prices and homes available.
+- **Parks and attractions:** public parks and things to visit nearby.
+
+### Also planned
+
 - **Nearby places:** a card counting coffee shops, restaurants and other businesses within half a mile, by type, compared with the rest of the city.
   - Possible free source: [Overture Maps](https://docs.overturemaps.org/guides/places). Check its Seattle data for duplicates and closed places first.
   - It shows how many places exist, not how many people visit, so it is not a busyness score.
