@@ -70,7 +70,7 @@ ID `5ngg-rpne` · [dataset](https://data.seattle.gov/d/5ngg-rpne) · [metadata](
 
 **Key:** `servicerequestnumber` is unique across all 2,584,666 rows, which start 2013-01-01.
 
-**Location accuracy:** full street addresses, with coordinates for "validated locations only". The guide mentions no blurring. It says names, contact details, photos and free text are left out. Coordinates are missing on 78,516 rows (3.0%), and on 3,780 of 325,671 (1.2%) in the last 12 months.
+**Location accuracy:** full street addresses, with coordinates for "validated locations only". The guide mentions no blurring. It says names, contact details, photos and free text are left out. Coordinates are missing on 78,516 rows (3.0%), and on 3,780 of 325,671 (1.2%) in the last 12 months. The `location` text is mostly an address or crossing, but across all years a few entries hold phone numbers or an email address, and about 3,300 name an apartment or unit.
 
 **Refresh:** daily, "current through the previous calendar day", per the guide. Last refreshed 2026-12-22 at 8:14 AM Pacific.
 
@@ -81,6 +81,29 @@ ID `5ngg-rpne` · [dataset](https://data.seattle.gov/d/5ngg-rpne) · [metadata](
 - Some requests come from city staff, and some departments record phone and email requests elsewhere.
 - Some locations fall outside Seattle.
 - Some addresses may be defaults. 534 general inquiries in the last 12 months share the address 1900 2nd Ave. *Inference:* these are not about that spot, so consider leaving "General Inquiry" types out of the street conditions card.
+- City staff log some requests themselves, through "Mass Entry" and the "PremierOne CSR Mobile Apps" channel, according to the guide. Their graffiti entries rose from 4,195 in 2024 to 12,227 in 2025, which would look like a rise in graffiti.
+- "Abandoned Vehicle" requests nearly stopped from April 2020 until the renamed type began on 2021-10-14.
+- Duplicate statuses are added later, so recent requests have fewer of them. Leaving duplicates out would make recent periods look busier than past ones.
+
+**What we store:** requests made since 2021-11-01 by the public, not staff, for the street conditions topics below. For each: its number, type, date and point. We do not download `location`, because of the personal details above. Zach approved the topics and counting rules on 2026-12-22 (Pacific).
+
+| Topic | Request types |
+|---|---|
+| Dumping | Illegal Dumping / Needles |
+| Graffiti | Graffiti |
+| Abandoned vehicles | Abandoned Vehicle/72hr Parking Ordinance |
+| Potholes | Pothole |
+| Sidewalks | Damaged Sidewalk |
+| Storm drains | Clogged Storm Drain |
+| Signs and signals | Street Sign Maintenance; Traffic Signal Maintenance; before June 2023, Street Sign and Traffic Signal Maintenance |
+| Streetlights | Streetlight Maintenance |
+| Overgrown plants | Overgrown Vegetation |
+
+- **Why 2021-11-01:** it is the first full month in which people could choose all nine topics.
+- **Counting:** every request counts, including repeats about the same problem. The number is requests, not problems.
+- **Left out:** "Unauthorized Encampment" (it concerns where people live, and began in June 2022), "Parking Enforcement" (it stopped in September 2025), types that began too recently to compare (such as "Bicycle Facility Maintenance"), and types not about street conditions (general inquiries, parks, animals, noise, businesses).
+- **If a type is renamed:** a refresh fails and keeps the old data when any current type has no request in the latest 30 days.
+- **Outside the city:** in the last 12 months, 864 of the 146,572 requests we store (0.6%) have a point but no council district, so citywide totals may include a few from outside Seattle. 12 have no point.
 
 ## Real Time Fire 911 Calls
 
