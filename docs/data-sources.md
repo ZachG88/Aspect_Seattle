@@ -103,6 +103,7 @@ ID `5ngg-rpne` · [dataset](https://data.seattle.gov/d/5ngg-rpne) · [metadata](
 - **Why 2021-11-01:** it is the first full month in which people could choose all nine topics.
 - **Counting:** every request counts, including repeats about the same problem. The number is requests, not problems.
 - **Left out:** "Unauthorized Encampment" (it concerns where people live, and began in June 2022), "Parking Enforcement" (it stopped in September 2025), types that began too recently to compare (such as "Bicycle Facility Maintenance"), and types not about street conditions (general inquiries, parks, animals, noise, businesses).
+- **Places:** the API gives totals per square, about 111 m on a side, and never a single request's point or address. Only requests inside the search area count.
 - **If a type is renamed or split:** a refresh fails and keeps the old data when the source uses a type name that is not on our lists of types to count or leave out, or when a current type has no request in the latest 10 days. Since November 2021 the longest gap for any current type is under 6 days. A new type of any kind therefore stops refreshes until someone adds it to a list in `ingest/service_requests.py`.
 - **Overgrown plants since August 2026:** "Vegetation Near Power Lines" began on 2026-08-13 and has 997 requests, which we do not count. *Inference:* some may have been "Overgrown Vegetation" before, so a recent drop in overgrown plants may not be real.
 - **Outside the city:** in the last 12 months, 864 of the 146,572 requests we store (0.6%) have a point but no council district, so citywide totals may include a few from outside Seattle. 12 have no point.
@@ -235,7 +236,7 @@ Checked 2026-12-23. Search runs on our own server, so a typed address is never s
 
 **Map background:** [OpenFreeMap](https://openfreemap.org/tos/), free with no key. It comes "as-is" and may stop without notice. A visitor's browser contacts it directly, so OpenFreeMap can see their IP address and which part of the map they view, but not the address they typed. If it fails, the site still shows the card and the list. The map credits OpenFreeMap, OpenMapTiles and OpenStreetMap.
 
-**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits` takes coordinates in its URL. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
+**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits` and `/v1/street-conditions` take coordinates in their URLs. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
 
 ## How this was checked
 
