@@ -1269,7 +1269,8 @@ test("a stop on top of a street request square answers the click", async ({ page
   await expect(page.locator(".maplibregl-popup")).toContainText("Test Ave & Pine St");
 });
 
-const placesCard = (page: Page) => page.getByRole("region", { name: "Places to visit" });
+const placesCard = (page: Page) =>
+  page.getByRole("region", { name: "Places to visit", exact: true });
 
 test("shows places to visit beside the middle address, with their sources", async ({
   page,
