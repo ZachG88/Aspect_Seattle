@@ -135,8 +135,12 @@ tests/     fixtures and shared tests
 5. Plain-English summary
 6. Public launch and resident feedback
 
-## Later
+## Later (phase 2)
 
+- **Nearby places:** a card counting coffee shops, restaurants and other businesses within half a mile, by type, compared with the rest of the city.
+  - Possible free source: [Overture Maps](https://docs.overturemaps.org/guides/places). Check its Seattle data for duplicates and closed places first.
+  - It shows how many places exist, not how many people visit, so it is not a busyness score.
+  - Possible paid addition: ratings and one-line review summaries, from a provider such as Google or Yelp. Confirm the cost and the terms for storing and summarizing reviews first.
 - Saved places and a neighborhood email digest
 - Public API, bulk downloads, versioned snapshots and a methods page
 - Labeled local business sponsorships
