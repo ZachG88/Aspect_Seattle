@@ -1,44 +1,40 @@
-"""Find a typed address with the U.S. Census Geocoder, which is free."""
+"""Find a typed address in the city's address list, which we store ourselves."""
 
-import http.client
-import json
 import re
+from collections import Counter
 from collections.abc import Callable
-from difflib import get_close_matches
-from typing import Annotated, Any
-from urllib.parse import urlencode
-from urllib.request import urlopen
+from difflib import SequenceMatcher
+from functools import partial
+from typing import NamedTuple
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+import psycopg
+from fastapi import APIRouter, HTTPException
+from psycopg.rows import dict_row
+from pydantic import BaseModel
+
+from db import connect
 
 router = APIRouter()
 
-GEOCODER_URL = "https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress"
-GEOCODER_MAX_LENGTH = 100
-SEATTLE_GEOID = "5363000"
-
 MAX_TYPED_LENGTH = 100
+MAX_MATCHES = 10
+# How alike two words must be for one to count as a misspelling of the other.
+MISSPELLED = 0.75
 
-# "West Seattle" and the like are areas. Written after a comma or a street's
-# direction, the first word belongs to the area and not to the street.
-AREA_OF_SEATTLE = re.compile(
-    r"(,|\b(?:N|S|E|W|NE|NW|SE|SW)\b)\s*(?:north|south|east|west)\s+(seattle)\b",
-    re.I,
-)
 UNIT = re.compile(
     r",?\s*(\b(apartment|apt|floor|room|rm|ste|suite|unit)\b[\s.#]*|#\s*)\w+(-\w+)?",
     re.I,
 )
-COUNTRY = re.compile(r",?\s*\b(usa|united states)( of america)?[\s,.]*$", re.I)
-ZIP_AT_END = r"[\s,.]*(\d{5}(-\d{4})?)?[\s,.]*$"
-ENDS_WITH_SEATTLE = re.compile(
-    rf"\bseattle\b[\s,.]*(wa|washington)?\b{ZIP_AT_END}", re.I
+FLOOR = re.compile(r",?\s*\b\d+(st|nd|rd|th)\s+(floor|fl)\b\.?", re.I)
+COUNTRY = re.compile(r"[\s,]*\b(usa|united states)( of america)?[\s,.]*$", re.I)
+ZIP = re.compile(r"(?<=\S)[\s,.]+(\d{5})(-\d{4})?[\s,.]*$")
+# "Washington" is also a street, so alone it is only a state after a comma.
+CITY = re.compile(
+    r"([\s,]+(west\s+)?seattle\b[\s,.]*(wa|washington)?|[\s,]+wa|,\s*washington)"
+    r"[\s,.]*$",
+    re.I,
 )
-# Not "Washington", which is also a street.
-ENDS_WITH_STATE = re.compile(rf"\bwa\b{ZIP_AT_END}", re.I)
-# A house number alone can also have five digits, so a ZIP must follow something.
-ENDS_WITH_ZIP = re.compile(r"\S[\s,.]+(\d{5})(-\d{4})?[\s,.]*$")
+NUMBER = re.compile(r"(\d+)(?:[\s-]?([A-Z])\b)?[\s,]+(?=\S)", re.I)
 
 DIRECTIONS = {
     "NORTH": "N",
@@ -51,51 +47,42 @@ DIRECTIONS = {
     "SOUTHWEST": "SW",
 }
 STREET_TYPES = {
-    "ALLEY": "ALY",
+    "ALLEY": "AL",
+    "ALY": "AL",
     "AVENUE": "AVE",
     "AV": "AVE",
     "BOULEVARD": "BLVD",
     "CIRCLE": "CIR",
     "COURT": "CT",
-    "CRESCENT": "CRES",
     "DRIVE": "DR",
-    "HIGHWAY": "HWY",
     "LANE": "LN",
     "PARKWAY": "PKWY",
     "PLACE": "PL",
-    "PLAZA": "PLZ",
     "ROAD": "RD",
-    "SQUARE": "SQ",
     "STREET": "ST",
     "TERRACE": "TER",
-    "TRAIL": "TRL",
     "WY": "WAY",
 }
-TYPES = set(STREET_TYPES.values()) | {"LOOP", "WALK"}
+TYPES = set(STREET_TYPES.values())
 OTHER_SPELLINGS = {
-    "FIRST": "1ST",
-    "SECOND": "2ND",
-    "THIRD": "3RD",
-    "FOURTH": "4TH",
-    "FIFTH": "5TH",
-    "SIXTH": "6TH",
-    "SEVENTH": "7TH",
-    "EIGHTH": "8TH",
-    "NINTH": "9TH",
-    "TENTH": "10TH",
-    "ELEVENTH": "11TH",
-    "TWELFTH": "12TH",
-    "JUNIOR": "JR",
+    "FIRST": "1",
+    "SECOND": "2",
+    "THIRD": "3",
+    "FOURTH": "4",
+    "FIFTH": "5",
+    "SIXTH": "6",
+    "SEVENTH": "7",
+    "EIGHTH": "8",
+    "NINTH": "9",
+    "TENTH": "10",
+    "ELEVENTH": "11",
+    "TWELFTH": "12",
     "MT": "MOUNT",
     "SAINT": "ST",
 }
 SPELLINGS = DIRECTIONS | STREET_TYPES | OTHER_SPELLINGS
-ORDINAL_ENDS = ("ST", "ND", "RD", "TH")
-IGNORED_WORDS = {"AND", "AT", "JR", "WA", "WASHINGTON"}
-
-TOO_LONG = "That is too long. Enter only the street address, city and ZIP code"
-
-Geocode = Callable[[str], Any]
+# The list writes this street as "M L KING JR WAY".
+MLK = re.compile(r"\b(MARTIN LUTHER|MLK|M L)( KING)?( JR| JUNIOR)?\b")
 
 
 class Search(BaseModel):
@@ -112,152 +99,164 @@ class Matches(BaseModel):
     matches: list[Address]
 
 
-# The parts of the geocoder's reply that we use.
-class _Place(BaseModel):
-    GEOID: str
-
-
-class _Geographies(BaseModel):
-    places: list[_Place] = Field([], alias="Incorporated Places")
-
-
-class _Coordinates(BaseModel):
-    x: float
-    y: float
-
-
-class _Match(BaseModel):
-    matchedAddress: str
-    coordinates: _Coordinates
-    geographies: _Geographies
-
-
-class _Result(BaseModel):
-    addressMatches: list[_Match]
-
-
-class _Reply(BaseModel):
-    result: _Result
-
-
-def census_geocode(address: str) -> Any:
-    query = {
-        "address": address,
-        "benchmark": "Public_AR_Current",
-        "vintage": "Current_Current",
-        "layers": "Incorporated Places",
-        "format": "json",
-    }
-    with urlopen(f"{GEOCODER_URL}?{urlencode(query)}", timeout=15) as response:
-        return json.load(response)
-
-
-def get_geocode() -> Geocode:
-    return census_geocode
+class Street(NamedTuple):
+    name: list[str]
+    types: Counter[str]
+    directions: Counter[str]
 
 
 # POST keeps the address out of the URL, which servers write to their logs.
 @router.post("/address")
-def address(
-    search: Search, geocode: Annotated[Geocode, Depends(get_geocode)]
-) -> Matches:
-    """List the places inside the Seattle city limits that match an address.
+def address(search: Search) -> Matches:
+    """List the addresses inside the Seattle city limits that match.
 
-    Several places can match, for example when N or NE is left out. Positions
-    are estimated along the street, so they can be some way from the building.
+    Several can match, for example when N or NE is left out. An address that
+    matches word for word comes first.
     """
-    # A broken character would otherwise fail later and look like an outage.
-    typed = " ".join(search.address.encode(errors="ignore").decode().split())
     # Checked before any pattern runs, because patterns are slow on long text.
-    if len(typed) > MAX_TYPED_LENGTH:
-        raise HTTPException(422, TOO_LONG)
-    typed = _without_extras(typed)
-    if not typed:
-        raise HTTPException(422, "Enter a street address")
-    text = _with_city(typed)
-    if len(text) > GEOCODER_MAX_LENGTH:
-        raise HTTPException(422, TOO_LONG)
-    try:
-        found = _Reply.model_validate(geocode(text)).result.addressMatches
-    except (OSError, http.client.HTTPException, ValueError) as error:
-        raise HTTPException(503, "Address lookup is unavailable") from error
+    if len(search.address) > MAX_TYPED_LENGTH:
+        raise HTTPException(422, "That is too long. Enter only the street address")
+    typed = " ".join(search.address.split())
+    typed = UNIT.sub("", FLOOR.sub("", COUNTRY.sub("", typed)))
+    zip_code = ZIP.search(typed)
+    typed = CITY.sub("", ZIP.sub("", typed)).strip(" ,.")
+    number = NUMBER.match(typed)
+    if not number:
+        raise HTTPException(422, "Enter a house number and street, such as 600 4th Ave")
 
-    in_seattle = [
-        match
-        for match in found
-        if any(place.GEOID == SEATTLE_GEOID for place in match.geographies.places)
+    listed = [
+        row
+        for row in _with_number(number[1])
+        if not zip_code or row["zip"] == zip_code[1]
     ]
-    if found and not in_seattle:
-        raise HTTPException(404, "That address is outside the Seattle city limits")
-    # Keyed by address, because the geocoder can repeat one.
-    matches = {
-        match.matchedAddress: Address(
-            address=match.matchedAddress,
-            latitude=match.coordinates.y,
-            longitude=match.coordinates.x,
-        )
-        for match in in_seattle
-        if _is_place_typed(typed, match.matchedAddress)
-    }
+    matches = _matches(typed, number, listed, _same_name)
+    if not matches and listed:
+        words = {word for word in _street(typed).name if word.isalpha()}
+        wrong = words - _used_in_addresses(words)
+        matches = _matches(typed, number, listed, partial(_similar_name, wrong))
     if not matches:
         raise HTTPException(
             404,
-            "No matching Seattle address was found. "
-            "Check the spelling, or add Seattle and the ZIP code",
+            "That address is not in the city's list of Seattle addresses. "
+            "Check the number and spelling",
         )
-    return Matches(matches=list(matches.values()))
+    return Matches(matches=[Address(**row) for row in matches[:MAX_MATCHES]])
 
 
-def _without_extras(typed: str) -> str:
-    """Drop parts that do not change the position, such as "Apt 5" or "USA"."""
-    typed = UNIT.sub("", COUNTRY.sub("", typed))
-    return AREA_OF_SEATTLE.sub(r"\1 \2", typed).strip(" ,")
+def _with_number(number: str) -> list[dict]:
+    loaded = _read(
+        "SELECT 1 FROM dataset_status"
+        " WHERE key = 'addresses' AND last_updated IS NOT NULL"
+    )
+    if not loaded:
+        raise HTTPException(503, "The address list has not been loaded")
+    return _read(
+        """
+        SELECT attributes ->> 'address' AS address,
+               attributes ->> 'zip' AS zip,
+               ST_Y(location::geometry) AS latitude,
+               ST_X(location::geometry) AS longitude
+        FROM source_record
+        WHERE dataset_key = 'addresses' AND attributes ->> 'number' = %s
+        ORDER BY address
+        """,
+        [number],
+    )
 
 
-def _with_city(typed: str) -> str:
-    """Add Seattle, which the geocoder needs, unless a place is already named."""
-    if "," in typed or any(
-        pattern.search(typed)
-        for pattern in (ENDS_WITH_SEATTLE, ENDS_WITH_STATE, ENDS_WITH_ZIP)
-    ):
-        return typed
-    return f"{typed}, Seattle, WA"
+def _used_in_addresses(words: set[str]) -> set[str]:
+    """Return the words that are part of any address in the city."""
+    rows = _read(
+        """
+        SELECT word FROM unnest(%s::text[]) AS word
+        WHERE EXISTS (
+            SELECT FROM source_record
+            WHERE dataset_key = 'addresses'
+            AND ' ' || (attributes ->> 'address') || ' ' LIKE '%% ' || word || ' %%'
+        )
+        """,
+        [list(words)],
+    )
+    return {row["word"] for row in rows}
 
 
-def _is_place_typed(typed: str, matched: str) -> bool:
-    """Whether a match keeps everything that was typed.
+def _read(query: str, values: list | None = None) -> list[dict]:
+    try:
+        with connect() as conn, conn.cursor(row_factory=dict_row) as cur:
+            return cur.execute(query, values).fetchall()
+    except psycopg.Error as error:
+        raise HTTPException(503, "Address lookup is unavailable") from error
 
-    The geocoder can swap one city, direction, number or street type for
-    another without saying so. A part that was left out may be filled in.
+
+def _matches(
+    typed: str,
+    number: re.Match,
+    listed: list[dict],
+    is_same_name: Callable[[list[str], list[str]], bool],
+) -> list[dict]:
+    """Return the listed addresses that keep every part that was typed.
+
+    A direction or street type may be left out, but never changed.
     """
-    zip_code = ENDS_WITH_ZIP.search(typed)
-    if zip_code and zip_code[1] not in _words(matched):
-        return False
-    if zip_code:
-        typed = typed[: zip_code.start(1)]
-    typed_words, matched_words = _words(typed), _words(matched)
-    missing = typed_words - matched_words - IGNORED_WORDS
+    # The letter in "158 B 22nd Ave" is part of the number. The one in
+    # "158 E Pine St" is a direction, and the one in "158 M St" is the street.
+    readings = [("", typed[len(number[1]) :])]
+    if number[2]:
+        readings.insert(0, (number[2].upper(), typed[number.end() :]))
 
+    for letter, rest in readings:
+        street = _street(rest)
+        found = []
+        for row in listed:
+            listed_number, listed_rest = row["address"].split(" ", 1)
+            listed_letter = listed_number.lstrip("0123456789")
+            if letter and listed_letter != letter:
+                continue
+            other = _street(listed_rest)
+            if _fits(street, other) and is_same_name(street.name, other.name):
+                found.append(((listed_letter != letter, street != other), row))
+        if found:
+            # Lettered buildings only matter if the plain number has none.
+            same = [f for f in found if not f[0][0]] or found
+            return [row for _, row in sorted(same, key=lambda f: f[0])]
+    return []
+
+
+def _fits(typed: Street, listed: Street) -> bool:
     # A few streets, such as Broadway E, have no type to compare.
-    if not matched_words & TYPES:
-        missing -= TYPES
-    if missing & (TYPES | set(DIRECTIONS.values())):
-        return False
-    for word in missing:
-        if len(word) == 1 and word.isalpha():
-            continue  # The unit in "158 B 22nd Ave".
-        if word[0].isdigit():
-            # "35 Ave" is 35th Ave, but 35th Ave is not 45th Ave.
-            if not any(f"{word}{end}" in matched_words for end in ORDINAL_ENDS):
-                return False
-        # If Seattle was asked for, allow a misspelled street.
-        elif not ENDS_WITH_SEATTLE.search(typed) or not get_close_matches(
-            word, matched_words
-        ):
-            return False
-    return True
+    return typed.directions <= listed.directions and (
+        typed.types <= listed.types or not listed.types
+    )
 
 
-def _words(text: str) -> set[str]:
-    words = re.findall(r"[A-Z0-9]+", text.upper().replace("'", ""))
-    return {SPELLINGS.get(word, word) for word in words}
+def _same_name(typed: list[str], listed: list[str]) -> bool:
+    # Joined, so that "Greenlake" is Green Lake.
+    return "".join(typed) == "".join(listed)
+
+
+def _similar_name(wrong: set[str], typed: list[str], listed: list[str]) -> bool:
+    """Compare names, allowing a misspelling only in the given wrong words.
+
+    Pike and Pine are both streets, so one is not a misspelling of the other.
+    """
+    return len(typed) == len(listed) and all(
+        a == b
+        or (
+            a in wrong
+            and b.isalpha()
+            and SequenceMatcher(None, a, b).ratio() >= MISSPELLED
+        )
+        for a, b in zip(typed, listed, strict=True)
+    )
+
+
+def _street(text: str) -> Street:
+    text = MLK.sub("MLKING", " ".join(re.findall(r"[\w']+", text.upper())))
+    # "35 Ave" is 35th Ave.
+    text = re.sub(r"\b(\d+)(ST|ND|RD|TH)\b", r"\1", text.replace("'", ""))
+    words = [SPELLINGS.get(word, word) for word in text.split()]
+    return Street(
+        name=[w for w in words if w not in TYPES and w not in DIRECTIONS.values()],
+        types=Counter(w for w in words if w in TYPES),
+        directions=Counter(w for w in words if w in DIRECTIONS.values()),
+    )

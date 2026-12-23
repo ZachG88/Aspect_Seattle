@@ -1,85 +1,115 @@
 import json
-from http.client import BadStatusLine, IncompleteRead
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
 
-from api.address import get_geocode
 from api.main import app
+from ingest.refresh import Record, refresh
 
 client = TestClient(app)
 
-SEATTLE, OTHER_CITY = "5363000", "5305210"
-
-
-def match(address="1 TEST ST, SEATTLE, WA, 98101", geoid=SEATTLE):
-    """A made-up match in the shape the Census Geocoder returns."""
-    return {
-        "matchedAddress": address,
-        "coordinates": {"x": -122.33, "y": 47.60},
-        "geographies": {"Incorporated Places": [{"GEOID": geoid}] if geoid else []},
-    }
+# Made-up addresses in the form the city's list uses.
+LISTED = [
+    ("1 TEST ST", "98101"),
+    ("5 NE TEST ST", "98105"),
+    ("158 22ND AVE", "98122"),
+    ("158A 22ND AVE", "98122"),
+    ("158B 22ND AVE", "98122"),
+    ("160A 22ND AVE", "98122"),
+    ("160B 22ND AVE", "98122"),
+    ("158 E PINE ST", "98122"),
+    ("159 E PIKE ST", "98122"),
+    ("500 BROADWAY E", "98102"),
+    ("600 4TH AVE", "98104"),
+    ("600 4TH AVE N", "98109"),
+    ("600 W GREEN LAKE DR N", "98103"),
+    ("700 S WASHINGTON ST", "98104"),
+    ("1500 N 45TH ST", "98103"),
+    ("1500 NE 45TH ST", "98105"),
+    ("4700 42ND AVE SW", "98116"),
+    ("5000 35TH AVE NE", "98105"),
+    ("9000 M L KING JR WAY S", "98118"),
+    ("9100 S MOUNT BAKER BLVD", "98144"),
+]
 
 
 @pytest.fixture
-def lookup():
-    """Look up an address with the geocoder replaced; also records what it got."""
-    asked = []
-
-    def run(typed, *matches, reply=None, error=None):
-        def geocode(text):
-            asked.append(text)
-            if error:
-                raise error
-            return reply or {"result": {"addressMatches": list(matches)}}
-
-        app.dependency_overrides[get_geocode] = lambda: geocode
-        return client.post(
-            "/v1/address",
-            content=json.dumps({"address": typed}),
-            headers={"Content-Type": "application/json"},
+def addresses(conn):
+    conn.execute(
+        "INSERT INTO dataset (key, name, publisher, source_url) VALUES"
+        " ('addresses', 'Addresses', 'Test publisher', 'https://example.org')"
+    )
+    with refresh("addresses") as r:
+        r.save(
+            Record(
+                source_id=str(i),
+                longitude=-122.33,
+                latitude=47.60,
+                attributes={
+                    "address": address,
+                    "number": address.split()[0].rstrip("AB"),
+                    "zip": zip_code,
+                },
+            )
+            for i, (address, zip_code) in enumerate(LISTED)
         )
-
-    run.asked = asked
-    yield run
-    app.dependency_overrides.clear()
+        r.covers_from = r.covers_to = datetime(2026, 12, 22, tzinfo=UTC)
 
 
-def test_finds_a_seattle_address(lookup):
-    response = lookup("1 Test St", match())
-    assert response.status_code == 200
-    assert response.json() == {
-        "matches": [
-            {
-                "address": "1 TEST ST, SEATTLE, WA, 98101",
-                "latitude": 47.60,
-                "longitude": -122.33,
-            }
-        ]
+def search(typed):
+    return client.post(
+        "/v1/address",
+        content=json.dumps({"address": typed}),
+        headers={"Content-Type": "application/json"},
+    )
+
+
+def found(typed):
+    response = search(typed)
+    assert response.status_code == 200, response.json()
+    return [match["address"] for match in response.json()["matches"]]
+
+
+def test_finds_a_seattle_address(addresses):
+    assert search("1 Test St").json() == {
+        "matches": [{"address": "1 TEST ST", "latitude": 47.60, "longitude": -122.33}]
     }
 
 
-@pytest.mark.parametrize("typed", ["1 Test St", "12345 Test St", "1 Washington St"])
-def test_adds_seattle_when_no_place_is_named(lookup, typed):
-    lookup(typed)
-    assert lookup.asked == [f"{typed}, Seattle, WA"]
-
-
 @pytest.mark.parametrize(
-    "typed",
+    ("typed", "listed"),
     [
-        "1 Test St, seattle",
-        "1 Test St Seattle WA 98101",
-        "1 Test St 98101",
-        "747 Market St, Tacoma, WA",
-        "747 Market St, Tacoma",
-        "747 Market St Tacoma WA",
-        "100 Main St, Bellevue, WA 98004",
+        ("1 test street", "1 TEST ST"),
+        ("1 Test St, Seattle", "1 TEST ST"),
+        ("1 Test St Seattle WA 98101", "1 TEST ST"),
+        ("1 Test St, Seattle, Washington 98101-1234, USA", "1 TEST ST"),
+        ("1 Test St 98101", "1 TEST ST"),
+        ("1 Test St WA", "1 TEST ST"),
+        ("1 Test St Apt B", "1 TEST ST"),
+        ("1 Test St #S, Seattle", "1 TEST ST"),
+        ("1 Test St, 5th Floor", "1 TEST ST"),
+        ("1 Tset St", "1 TEST ST"),
+        ("5 Northeast Test St", "5 NE TEST ST"),
+        ("5000 35 Ave NE", "5000 35TH AVE NE"),
+        ("700 S Washington", "700 S WASHINGTON ST"),
+        ("700 S Washington St, Seattle, Washington", "700 S WASHINGTON ST"),
+        ("4700 42nd Ave SW, West Seattle, WA", "4700 42ND AVE SW"),
+        ("4700 42nd Ave SW West Seattle", "4700 42ND AVE SW"),
+        ("500 Broadway Ave E", "500 BROADWAY E"),
+        ("600 West Greenlake Dr N", "600 W GREEN LAKE DR N"),
+        ("9000 MLK Jr Way S", "9000 M L KING JR WAY S"),
+        ("9000 Martin Luther King Way South", "9000 M L KING JR WAY S"),
+        ("9000 Martin Luther King Junior Way S", "9000 M L KING JR WAY S"),
+        ("9100 S Mt Baker Boulevard", "9100 S MOUNT BAKER BLVD"),
+        ("158 E Pine St", "158 E PINE ST"),
+        ("158 B 22nd Ave", "158B 22ND AVE"),
+        ("158-b 22nd Ave", "158B 22ND AVE"),
+        ("1 Test St\ud800", "1 TEST ST"),
     ],
 )
-def test_sends_a_named_place_exactly_as_typed(lookup, typed):
-    lookup(typed)
-    assert lookup.asked == [typed]
+def test_accepts_other_ways_to_write_an_address(addresses, typed, listed):
+    assert found(typed) == [listed]
 
 
 @pytest.mark.parametrize(
@@ -87,193 +117,111 @@ def test_sends_a_named_place_exactly_as_typed(lookup, typed):
     [
         "1 Test St Bellevue",
         "1 Test St, Bellevue, WA",
+        "1 Test St, Bellevue, Seattle, WA",
         "1 Test St, Bellevue, WA 98101",
         "1 Test St Federal Way",
         "1 Test St 98004",
         "1 Test St, Seattle, WA 98199",
     ],
 )
-def test_never_swaps_another_city_or_zip_for_seattle(lookup, typed):
-    response = lookup(typed, match())
-    assert response.status_code == 404
-    assert "No matching" in response.json()["detail"]
+def test_never_swaps_another_city_or_zip_for_seattle(addresses, typed):
+    assert search(typed).status_code == 404
 
 
 @pytest.mark.parametrize(
     "typed",
     [
-        "1 test street",
-        "1 Test St Apt B",
-        "1 Test St #S, Seattle",
-        "1 Test St 98101-1234",
-        "1 Tset St, Seattle",
+        "5000 NE 35th St",
+        "5000 35th Ave NW",
+        "5000 45th Ave NE",
+        "5001 35th Ave NE",
+        "600 4th Ave NW",
+        "600 4th St",
+        "5 N Test St",
+        "1 Test St SW",
+        "158C 22nd Ave",
+        "1 Other St",
     ],
 )
-def test_accepts_other_ways_to_write_the_same_address(lookup, typed):
-    assert lookup(typed, match()).status_code == 200
+def test_never_changes_a_number_street_type_or_direction(addresses, typed):
+    response = search(typed)
+    assert response.status_code == 404
+    assert "not in the city's list" in response.json()["detail"]
 
 
-def test_never_drops_or_changes_a_typed_direction(lookup):
-    northeast = match("1 NE TEST ST, SEATTLE, WA, 98105")
-    assert lookup("1 Northeast Test St", northeast).status_code == 200
-    assert lookup("1 N Test St", northeast).status_code == 404
-    assert lookup("1 Test St SW, Seattle", match()).status_code == 404
+def test_lists_every_address_when_a_part_is_left_out(addresses):
+    assert found("1500 45th St") == ["1500 N 45TH ST", "1500 NE 45TH ST"]
+    assert found("1500 45th") == ["1500 N 45TH ST", "1500 NE 45TH ST"]
+    assert found("1500 45th St 98105") == ["1500 NE 45TH ST"]
 
 
-# Each pair is what the live service did on 2026-12-23: it answered the first
-# with the second.
+def test_word_for_word_match_comes_first(addresses):
+    assert found("600 4th Ave") == ["600 4TH AVE", "600 4TH AVE N"]
+    assert found("600 4th Ave N") == ["600 4TH AVE N"]
+
+
+def test_lettered_buildings_are_offered_when_the_plain_number_is_not_listed(addresses):
+    assert found("158 22nd Ave") == ["158 22ND AVE"]
+    assert found("160 22nd Ave") == ["160A 22ND AVE", "160B 22ND AVE"]
+
+
+def test_a_real_street_is_never_taken_for_a_misspelling(addresses):
+    assert found("158 E Pien St") == ["158 E PINE ST"]
+    assert search("158 E Pike St").status_code == 404
+
+
+def test_exact_spelling_beats_a_similar_one(addresses, conn):
+    with refresh("addresses") as r:
+        r.save(
+            Record(
+                source_id=name,
+                longitude=-122.33,
+                latitude=47.60,
+                attributes={"address": f"9 {name} ST", "number": "9", "zip": "98101"},
+            )
+            for name in ("WARREN", "WARRENS")
+        )
+        r.covers_from = r.covers_to = datetime(2026, 12, 22, tzinfo=UTC)
+    assert found("9 Warren St") == ["9 WARREN ST"]
+
+
 @pytest.mark.parametrize(
-    ("typed", "matched"),
-    [
-        ("5000 NE 35th St, Seattle, WA", "5000 35TH AVE NE"),
-        ("4500 50th Ave NE", "4500 NE 50TH ST"),
-        ("600 4th Ave NW", "600 4TH AVE"),
-        ("2300 Lake Washington Blvd E, Seattle", "2300 LAKE WASHINGTON BLVD S"),
-        ("100 Main St Bellevue, Seattle, WA", "100 S MAIN ST"),
-    ],
+    "typed", ["  ", ",", "Apt 5", "nowhere", "4th Ave and James St", "600"]
 )
-def test_never_swaps_a_street_type_direction_or_place(lookup, typed, matched):
-    response = lookup(typed, match(f"{matched}, SEATTLE, WA, 98100"))
-    assert response.status_code == 404
-
-
-def test_never_swaps_a_street_or_house_number(lookup):
-    other = match("5000 45TH AVE NE, SEATTLE, WA, 98105")
-    assert lookup("5000 35th Ave NE, Seattle", other).status_code == 404
-    assert lookup("5001 45th Ave NE, Seattle", other).status_code == 404
-    assert lookup("5000 45 Ave NE", other).status_code == 200
-
-
-@pytest.mark.parametrize(
-    ("typed", "asked", "matched"),
-    [
-        ("600 4th Ave, Apt 5", "600 4th Ave, Seattle, WA", "600 4TH AVE"),
-        ("600 4th Ave #5-B, Seattle", "600 4th Ave, Seattle", "600 4TH AVE"),
-        (
-            "600 4th Ave, Seattle, WA 98100, United States",
-            "600 4th Ave, Seattle, WA 98100",
-            "600 4TH AVE",
-        ),
-        ("600 4th Ave\ud800", "600 4th Ave, Seattle, WA", "600 4TH AVE"),
-        ("158 B 22nd Ave", "158 B 22nd Ave, Seattle, WA", "158 22ND AVE"),
-        (
-            "4700 42nd Ave SW, West Seattle, WA",
-            "4700 42nd Ave SW, Seattle, WA",
-            "4700 42ND AVE SW",
-        ),
-        (
-            "4700 42nd Ave SW West Seattle",
-            "4700 42nd Ave SW Seattle",
-            "4700 42ND AVE SW",
-        ),
-        (
-            "3500 Phinney Ave North Seattle",
-            "3500 Phinney Ave North Seattle",
-            "3500 PHINNEY AVE N",
-        ),
-        (
-            "4th Ave and James St",
-            "4th Ave and James St, Seattle, WA",
-            "4TH AVE & JAMES ST",
-        ),
-        ("600 Fourth Avenue", "600 Fourth Avenue, Seattle, WA", "600 4TH AVE"),
-        ("1500 45th", "1500 45th, Seattle, WA", "1500 N 45TH ST"),
-        ("500 Broadway St", "500 Broadway St, Seattle, WA", "500 BROADWAY E"),
-        ("1200 S Washington", "1200 S Washington, Seattle, WA", "1200 S WASHINGTON ST"),
-        (
-            "3200 S Mt Baker Boulevard",
-            "3200 S Mt Baker Boulevard, Seattle, WA",
-            "3200 S MOUNT BAKER BLVD",
-        ),
-    ],
-)
-def test_accepts_real_seattle_address_forms(lookup, typed, asked, matched):
-    response = lookup(typed, match(f"{matched}, SEATTLE, WA, 98100"))
-    assert response.status_code == 200
-    assert lookup.asked == [asked]
-
-
-def test_returns_every_distinct_seattle_match(lookup):
-    north = "1500 N 45TH ST, SEATTLE, WA, 98103"
-    northeast = "1500 NE 45TH ST, SEATTLE, WA, 98105"
-    response = lookup(
-        "1500 45th St",
-        match(north),
-        match(northeast),
-        match(north),
-        match("1500 45TH ST, ELSEWHERE, WA, 98000", OTHER_CITY),
-    )
-    found = [m["address"] for m in response.json()["matches"]]
-    assert found == [north, northeast]
-
-
-@pytest.mark.parametrize("geoid", [OTHER_CITY, None])
-def test_rejects_addresses_outside_the_city_limits(lookup, geoid):
-    response = lookup("1 Test St", match(geoid=geoid))
-    assert response.status_code == 404
-    assert "outside the Seattle city limits" in response.json()["detail"]
-
-
-def test_no_match(lookup):
-    response = lookup("nowhere")
-    assert response.status_code == 404
-    assert "No matching" in response.json()["detail"]
-
-
-def test_length_limit_counts_the_added_city(lookup):
-    # ", Seattle, WA" is 13 characters and the geocoder allows 100.
-    assert lookup("1" * 87).status_code == 404
-    assert len(lookup.asked[0]) == 100
-    assert lookup("1" * 88).status_code == 422
-    assert lookup("1" * 91 + ", Seattle").status_code == 404
-    response = lookup("1" * 92 + ", Seattle")
+def test_asks_for_a_house_number_and_street(typed):
+    response = search(typed)
     assert response.status_code == 422
-    assert "too long" in response.json()["detail"]
-    assert len(lookup.asked) == 2
+    assert "house number and street" in response.json()["detail"]
 
 
-def test_very_long_text_is_refused_before_any_pattern_runs(lookup, monkeypatch):
-    def fail(typed):
-        raise AssertionError("patterns ran on long text")
+def test_long_text_is_refused_before_any_pattern_runs(addresses, monkeypatch):
+    class Fail:
+        def sub(self, *_):
+            raise AssertionError("a pattern ran on long text")
 
-    monkeypatch.setattr("api.address._without_extras", fail)
-    assert lookup("." * 24_000).status_code == 422
-    assert lookup("." * 101).status_code == 422
+    monkeypatch.setattr("api.address.COUNTRY", Fail())
+    for length in (101, 24_000):
+        response = search("." * length)
+        assert response.status_code == 422
+        assert "too long" in response.json()["detail"]
     with pytest.raises(AssertionError):
-        lookup("." * 100)
+        search("." * 100)
 
 
-@pytest.mark.parametrize("typed", ["  ", ",", "Apt 5"])
-def test_blank_address_is_not_looked_up(lookup, typed):
-    assert lookup(typed).status_code == 422
-    assert lookup.asked == []
+def test_missing_list_is_not_reported_as_no_match(database_url):
+    response = search("1 Test St")
+    assert response.status_code == 503
+    assert "has not been loaded" in response.json()["detail"]
 
 
-@pytest.mark.parametrize(
-    "error", [TimeoutError(), IncompleteRead(b""), BadStatusLine(""), ValueError()]
-)
-def test_geocoder_failure_is_not_reported_as_no_match(lookup, error):
-    response = lookup("1 Test St", error=error)
+def test_database_failure_is_not_reported_as_no_match(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://127.0.0.1:1/none")
+    response = search("1 Test St")
     assert response.status_code == 503
     assert response.json() == {"detail": "Address lookup is unavailable"}
 
 
-@pytest.mark.parametrize(
-    "reply",
-    [
-        ["unexpected"],
-        {"result": None},
-        {"result": {"addressMatches": None}},
-        {"result": {"addressMatches": [{"matchedAddress": "1 TEST ST"}]}},
-    ],
-)
-def test_unexpected_reply_is_reported_as_unavailable(lookup, reply):
-    assert lookup("1 Test St", reply=reply).status_code == 503
-
-
-def test_address_is_not_accepted_in_the_url(lookup):
-    lookup("1 Test St", match())
+def test_address_is_not_accepted_in_the_url():
     params = {"q": "1 Test St", "address": "1 Test St"}
     assert client.get("/v1/address", params=params).status_code == 405
     assert client.post("/v1/address", params=params).status_code == 422
-    assert len(lookup.asked) == 1

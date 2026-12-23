@@ -5,7 +5,7 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 4:40 PM Pacific, in [PR 10](https://github.com/ZachG88/Aspect_Seattle/pull/10)
+**Last updated:** December 22, 2026, 5:00 PM Pacific, in [PR 10](https://github.com/ZachG88/Aspect_Seattle/pull/10)
 
 **Now:** building permits, the first of four layers. The data downloads into the database, and the API serves it and finds addresses. The site shows no data yet.
 
@@ -31,11 +31,11 @@ This section describes the `dev` branch and changes when a pull request merges. 
 | Fire and medical activity | ✅ Done | Not started | Not started | Not started |
 | Transit | Partly: agency feeds not opened yet | Not started | Not started | Not started |
 
-Address search, which every card needs, is ready in the API ([PR 8](https://github.com/ZachG88/Aspect_Seattle/pull/8), corrected in [PR 10](https://github.com/ZachG88/Aspect_Seattle/pull/10)).
+Address search, which every card needs, is ready in the API ([PR 10](https://github.com/ZachG88/Aspect_Seattle/pull/10)). It uses the city's own address list, stored in our database, so typed addresses never leave our server.
 
 ### Needs Zach
 
-- Approve sending the addresses people type to the U.S. Census Bureau, which finds their location. [PR 10](https://github.com/ZachG88/Aspect_Seattle/pull/10) records what we send, store and log.
+Nothing right now.
 
 ### Up next
 
@@ -45,7 +45,8 @@ Address search, which every card needs, is ready in the API ([PR 8](https://gith
 
 ### Known gaps
 
-- Before launch, keep search locations out of the server logs and limit how often one visitor can search. See [what we keep about searches](docs/data-sources.md#services-used-by-the-site).
+- Before launch, keep search locations out of the server logs and limit how often one visitor can search. See [what we keep about searches](docs/data-sources.md#address-search).
+- The city's address list states no license. Confirm its terms with the city before launch.
 - Nothing refreshes the data nightly yet. That needs a choice of host.
 - Permit data is treated as complete through the day before the city's last update. That rests on one observed update, so check more before showing the latest days as complete.
 - The transit terms do not say whether computing measures counts as changing the data. Ask Sound Transit before launch.
@@ -149,6 +150,7 @@ cp .env.example .env
 docker compose up -d --wait
 uv run --env-file .env python -m db.migrate
 uv run --env-file .env python -m ingest.building_permits   # about a minute
+uv run --env-file .env python -m ingest.addresses          # about two minutes
 uv run --env-file .env pytest
 uv run --env-file .env uvicorn api.main:app --reload   # http://localhost:8000/v1/health
 cd web && npm ci && npm run dev                        # http://localhost:3000
