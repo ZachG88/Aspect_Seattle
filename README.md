@@ -5,9 +5,9 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 23, 2026, 9:58 AM Pacific, in [PR 53](https://github.com/ZachG88/Aspect_Seattle/pull/53)
+**Last updated:** December 23, 2026, 10:08 AM Pacific, in [PR 53](https://github.com/ZachG88/Aspect_Seattle/pull/53)
 
-**Now:** all four layers work from start to finish: street conditions, fire and medical activity, transit, and building permits. All four are on `main` ([PR 31](https://github.com/ZachG88/Aspect_Seattle/pull/31)). On `dev`, the site opens on a map of Seattle that needs no address ([PR 41](https://github.com/ZachG88/Aspect_Seattle/pull/41)). It colors the city's 94 neighborhoods by how each layer compares with past years, or by transit trips. Open one for its figures, or zoom in to see street requests by block. Searching an address there, or running `main`, shows street requests, transit stops and permits on a map, and a card for each layer. Fire and medical calls appear only as area totals: exact on their card, and as ranges for quarter-mile squares on the map. The street, fire and medical, and permit cards compare with past years and the whole city, and chart each past year and the last 60 months. The transit card compares with the middle Seattle address and charts trips by hour, because schedules have no past data. On `dev`, a "What changed" view above the map also shows how each of those three layers changed over 30, 60 and 90 days and a year, and whether that is unusual for Seattle. The `dev` site also has the "Shoreline" look Zach picked, with building permits after the living conditions ([PR 38](https://github.com/ZachG88/Aspect_Seattle/pull/38)). You can also compare up to four places side by side, addresses ([PR 37](https://github.com/ZachG88/Aspect_Seattle/pull/37)) or neighborhoods ([PR 43](https://github.com/ZachG88/Aspect_Seattle/pull/43)). Every page has one header, with a search box that suggests neighborhoods, a way back to the start, and links to the map and the comparison. A first visit says how to begin, for exploring or for an address ([PR 44](https://github.com/ZachG88/Aspect_Seattle/pull/44)). An address's page keeps its map beside the figures on a wide screen, names the neighborhood it is in, and compares the two in one click ([PR 45](https://github.com/ZachG88/Aspect_Seattle/pull/45)). The comparison leads with how much each place changed, and offers places to begin with ([PR 46](https://github.com/ZachG88/Aspect_Seattle/pull/46)). Phase 2 has begun with parks, for addresses and neighborhoods ([PR 47](https://github.com/ZachG88/Aspect_Seattle/pull/47)). An address's page, the main map and the comparison show them ([PR 49](https://github.com/ZachG88/Aspect_Seattle/pull/49)). Median home prices are in the API ([PR 48](https://github.com/ZachG88/Aspect_Seattle/pull/48)), but the page does not show them yet. The site is not online yet.
+**Now:** all four layers work from start to finish: street conditions, fire and medical activity, transit, and building permits. All four are on `main` ([PR 31](https://github.com/ZachG88/Aspect_Seattle/pull/31)). On `dev`, the site opens on a map of Seattle that needs no address ([PR 41](https://github.com/ZachG88/Aspect_Seattle/pull/41)). It colors the city's 94 neighborhoods by how each layer compares with past years, or by transit trips. Open one for its figures, or zoom in to see street requests by block. Searching an address there, or running `main`, shows street requests, transit stops and permits on a map, and a card for each layer. Fire and medical calls appear only as area totals: exact on their card, and as ranges for quarter-mile squares on the map. The street, fire and medical, and permit cards compare with past years and the whole city, and chart each past year and the last 60 months. The transit card compares with the middle Seattle address and charts trips by hour, because schedules have no past data. On `dev`, a "What changed" view above the map also shows how each of those three layers changed over 30, 60 and 90 days and a year, and whether that is unusual for Seattle. The `dev` site also has the "Shoreline" look Zach picked, with building permits after the living conditions ([PR 38](https://github.com/ZachG88/Aspect_Seattle/pull/38)). You can also compare up to four places side by side, addresses ([PR 37](https://github.com/ZachG88/Aspect_Seattle/pull/37)) or neighborhoods ([PR 43](https://github.com/ZachG88/Aspect_Seattle/pull/43)). Every page has one header, with a search box that suggests neighborhoods, a way back to the start, and links to the map and the comparison. A first visit says how to begin, for exploring or for an address ([PR 44](https://github.com/ZachG88/Aspect_Seattle/pull/44)). An address's page keeps its map beside the figures on a wide screen, names the neighborhood it is in, and compares the two in one click ([PR 45](https://github.com/ZachG88/Aspect_Seattle/pull/45)). The comparison leads with how much each place changed, and offers places to begin with ([PR 46](https://github.com/ZachG88/Aspect_Seattle/pull/46)). Phase 2 has begun with parks, for addresses and neighborhoods ([PR 47](https://github.com/ZachG88/Aspect_Seattle/pull/47)). An address's page, the main map and the comparison show them ([PR 49](https://github.com/ZachG88/Aspect_Seattle/pull/49)). Median home prices are in the API ([PR 48](https://github.com/ZachG88/Aspect_Seattle/pull/48)), but the page does not show them yet. An address's page also shows places to visit nearby: museums and sights, viewpoints, libraries and farmers markets ([PR 51](https://github.com/ZachG88/Aspect_Seattle/pull/51)). The site is not online yet.
 
 This section describes the `dev` branch and changes when a pull request merges. For anything newer, see the [open pull requests](https://github.com/ZachG88/Aspect_Seattle/pulls) and [recent merges](https://github.com/ZachG88/Aspect_Seattle/pulls?q=is%3Apr+is%3Amerged+sort%3Aupdated-desc).
 
@@ -32,11 +32,13 @@ This section describes the `dev` branch and changes when a pull request merges. 
 | Transit | ✅ Done ([what we found](docs/data-sources.md#replacement-feeds)) | ✅ Done ([PR 18](https://github.com/ZachG88/Aspect_Seattle/pull/18)) | ✅ Done ([PR 26](https://github.com/ZachG88/Aspect_Seattle/pull/26)) | ✅ Done ([PR 29](https://github.com/ZachG88/Aspect_Seattle/pull/29), charts in [PR 30](https://github.com/ZachG88/Aspect_Seattle/pull/30)) |
 | Parks (phase 2) | ✅ Done ([what we found](docs/data-sources.md#parks)) | ✅ Done ([PR 47](https://github.com/ZachG88/Aspect_Seattle/pull/47)) | ✅ Done ([PR 47](https://github.com/ZachG88/Aspect_Seattle/pull/47)) | ✅ Done ([PR 49](https://github.com/ZachG88/Aspect_Seattle/pull/49)) |
 | Home prices (phase 2) | ✅ Done ([what we found](docs/data-sources.md#home-sales)) | ✅ Done ([PR 48](https://github.com/ZachG88/Aspect_Seattle/pull/48)) | ✅ Done ([PR 48](https://github.com/ZachG88/Aspect_Seattle/pull/48)) | Next |
+| Places to visit (phase 2) | ✅ Done ([what we found](docs/data-sources.md#places-to-visit)) | ✅ Done ([PR 51](https://github.com/ZachG88/Aspect_Seattle/pull/51)) | ✅ Done for addresses, not yet for neighborhoods ([PR 51](https://github.com/ZachG88/Aspect_Seattle/pull/51)) | ✅ Done for addresses, not yet in the comparison ([PR 51](https://github.com/ZachG88/Aspect_Seattle/pull/51)) |
 
 Address search, which every card needs, is ready in the API ([PR 10](https://github.com/ZachG88/Aspect_Seattle/pull/10)). It uses the city's own address list, stored in our database, so typed addresses never leave our server.
 
 ### Needs Zach
 
+- Try places to visit, using the steps in [PR 51](https://github.com/ZachG88/Aspect_Seattle/pull/51), and say what is missing from our [list of museums and sights](ingest/attractions.csv). Claude chose the kinds and measures.
 - Try street conditions, using the steps in [PR 24](https://github.com/ZachG88/Aspect_Seattle/pull/24).
 - Try the "What changed" view, using the steps in [PR 33](https://github.com/ZachG88/Aspect_Seattle/pull/33).
 - Try comparing addresses and neighborhoods, using the steps in [PR 46](https://github.com/ZachG88/Aspect_Seattle/pull/46). Claude chose the newest design overnight.
@@ -51,10 +53,13 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 ### Up next
 
 1. Home prices on the address page, the main map and the comparison.
-2. Build step 5, the plain-English summary.
+2. Places to visit for neighborhoods and in the comparison.
+3. Build step 5, the plain-English summary.
 
 ### Known gaps
 
+- Our list of museums and sights is checked by hand, so it goes out of date unless someone checks it again. Theaters and stadiums are not in it.
+- The city's lists of viewpoints, libraries and farmers markets state no license. Confirm their terms with the city before launch.
 - **Home prices cannot go live yet.** King County's site asks for written permission before its content is published. Zach asked on December 23, 2026. Do not put the site online with home prices until the county agrees. See [the terms](docs/data-sources.md#home-sales).
 - Home prices stop about four weeks before the county's latest file, because sales take that long to reach it.
 - Many neighborhoods hide some fire and medical figures, because small totals could point to a single call. Over 90 days, 2 of 94 hide their total and 41 hide the fire group. See [the rules](docs/data-sources.md#neighborhoods).
@@ -167,7 +172,7 @@ Planned for December 23, 2026. The aim is a site people can explore and compare 
 - **Start from a map of Seattle:** done in [PR 41](https://github.com/ZachG88/Aspect_Seattle/pull/41).
 - **Compare places:** done for up to four addresses in [PR 37](https://github.com/ZachG88/Aspect_Seattle/pull/37), and for neighborhoods in [PR 43](https://github.com/ZachG88/Aspect_Seattle/pull/43).
 - **Housing:** median prices and homes available. Median prices are in the API ([PR 48](https://github.com/ZachG88/Aspect_Seattle/pull/48)). Homes available still need a source we are allowed to show.
-- **Parks and attractions:** public parks and things to visit nearby. Parks are done in [PR 47](https://github.com/ZachG88/Aspect_Seattle/pull/47) and [PR 49](https://github.com/ZachG88/Aspect_Seattle/pull/49).
+- **Parks and attractions:** public parks and things to visit nearby. Parks are done in [PR 47](https://github.com/ZachG88/Aspect_Seattle/pull/47) and [PR 49](https://github.com/ZachG88/Aspect_Seattle/pull/49). Places to visit are done for addresses in [PR 51](https://github.com/ZachG88/Aspect_Seattle/pull/51).
 
 ### Also planned
 
@@ -196,6 +201,7 @@ uv run --env-file .env python -m ingest.service_requests   # about two minutes
 uv run --env-file .env python -m ingest.fire_calls         # about two minutes
 uv run --env-file .env python -m ingest.transit            # about a minute
 uv run --env-file .env python -m ingest.parks              # a few seconds
+uv run --env-file .env python -m ingest.attractions        # a few seconds
 uv run --env-file .env python -m ingest.home_sales         # about three minutes, for a 150 MB file
 uv run --env-file .env pytest
 uv run --env-file .env uvicorn api.main:app --reload   # http://localhost:8000/v1/health

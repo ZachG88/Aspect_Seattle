@@ -1,0 +1,144 @@
+import {
+  type Attraction,
+  ATTRACTIONS,
+  type Attractions,
+  formatDate,
+  formatTime,
+} from "./api";
+
+const SHOWN = 8;
+
+const miles = (distance: number) =>
+  distance < 0.05 ? "under 0.1 miles" : `${distance.toFixed(1)} miles`;
+
+const list = (words: string[]) => new Intl.ListFormat("en-US").format(words);
+
+export default function AttractionsCard({ data }: { data: Attractions }) {
+  const { nearby, citywide, kinds, places, not_loaded: missing } = data;
+  const failed = kinds.filter(({ source }) => source.last_attempt_failed);
+  const compared = kinds.some((kind) => kind.citywide_nearest_miles !== null);
+  return (
+    <section className="card" aria-labelledby="attractions-title">
+      <h2 id="attractions-title">Places to visit</h2>
+      <p className="headline">
+        <strong>{nearby}</strong> {nearby === 1 ? "place" : "places"} to visit
+        within {data.radius_miles} miles
+      </p>
+      {citywide && (
+        <p>
+          The middle Seattle address has {citywide.nearby}. That comes from a
+          sample of {citywide.addresses.toLocaleString("en-US")}: at least half
+          have this many or fewer.
+        </p>
+      )}
+
+      <table>
+        <caption>How far is the closest?</caption>
+        <thead>
+          <tr>
+            <th scope="col">Kind</th>
+            <th scope="col">Nearby</th>
+            <th scope="col">Closest</th>
+            {compared && <th scope="col">Middle address</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {kinds.map((kind) => (
+            <tr key={kind.key}>
+              <th scope="row">{ATTRACTIONS[kind.key].many}</th>
+              <td>{kind.nearby}</td>
+              <td>
+                {miles(kind.nearest.miles)}
+                <span className="meta">{kind.nearest.name}</span>
+                {kind.nearest.open && (
+                  <span className="meta">Open: {kind.nearest.open}</span>
+                )}
+              </td>
+              {compared && (
+                <td>
+                  {kind.citywide_nearest_miles === null
+                    ? "No data"
+                    : miles(kind.citywide_nearest_miles)}
+                </td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {missing.length > 0 && (
+        <p className="warning">
+          Not loaded yet, so not counted:{" "}
+          {list(missing.map((kind) => ATTRACTIONS[kind].many.toLowerCase()))}.
+        </p>
+      )}
+
+      {places.length > 0 && (
+        <>
+          <h3>Nearby, closest first</h3>
+          <PlaceList places={places.slice(0, SHOWN)} />
+          {places.length > SHOWN && (
+            <details>
+              <summary>Show {places.length - SHOWN} more</summary>
+              <PlaceList places={places.slice(SHOWN)} />
+            </details>
+          )}
+        </>
+      )}
+
+      <footer>
+        <p>
+          These are places as they are now, so there are no past years to compare
+          with. We picked and checked the museums and sights by hand, so some are
+          missing. Theaters, stadiums, public art and historic buildings are not
+          included. Viewpoints are city parks known for their views. Check a
+          place&rsquo;s own site before you go, because hours change. Distance is
+          a straight line, so the walk may be longer.
+        </p>
+        <p>
+          Counts and distances include places closed for the season or for a
+          while. Each place is one point, even a large park or a trail, so its
+          nearest edge may be closer than shown.
+        </p>
+        <ul className="plain-list">
+          {kinds.map(({ key, source }) => (
+            <li key={key}>
+              {ATTRACTIONS[key].many}: <a href={source.url}>{source.name}</a>,{" "}
+              {source.publisher}.{" "}
+              {source.source_updated_at &&
+                (key === "museums_and_sights"
+                  ? `Checked by hand ${formatDate(source.source_updated_at)}. `
+                  : `Updated by the city ${formatTime(source.source_updated_at)}. `)}
+              {key !== "museums_and_sights" &&
+                `Downloaded ${formatTime(source.last_updated)}.`}
+            </li>
+          ))}
+        </ul>
+        <p>Times are Seattle time.</p>
+        {failed.length > 0 && (
+          <p className="warning">
+            The latest update failed for{" "}
+            {list(failed.map(({ key }) => ATTRACTIONS[key].many.toLowerCase()))},
+            so these are the last figures we could confirm.
+          </p>
+        )}
+      </footer>
+    </section>
+  );
+}
+
+function PlaceList({ places }: { places: Attraction[] }) {
+  return (
+    <ul className="stops">
+      {places.map((place) => (
+        <li key={`${place.kind} ${place.name}`}>
+          {place.website ? <a href={place.website}>{place.name}</a> : place.name}
+          <span className="meta">
+            {ATTRACTIONS[place.kind].one}, {miles(place.miles)}
+            {place.address && `, ${place.address}`}
+          </span>
+          {place.open && <span className="meta">Open: {place.open}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
