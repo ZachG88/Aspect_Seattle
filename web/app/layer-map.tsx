@@ -1,0 +1,365 @@
+"use client";
+
+import "maplibre-gl/dist/maplibre-gl.css";
+import * as maplibregl from "maplibre-gl";
+import { useEffect, useRef, useState } from "react";
+import {
+  formatDay,
+  KINDS,
+  type Kind,
+  type Permit,
+  type Square,
+  type Stop,
+  type Topic,
+  TOPICS,
+} from "./api";
+
+const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
+// The bundler moves the library, so it cannot find its own worker file.
+maplibregl.setWorkerUrl(
+  new URL("maplibre-gl/dist/maplibre-gl-worker.mjs", import.meta.url).href,
+);
+
+const LOAD_TIMEOUT_MS = 10_000;
+const METERS_PER_MILE = 1609.344;
+const METERS_PER_DEGREE = 111_195;
+
+type Props = {
+  latitude: number;
+  longitude: number;
+  radiusMiles: number;
+  /** Null when the layer could not be loaded. */
+  permits: Permit[] | null;
+  squares: Square[] | null;
+  stops: Stop[] | null;
+  /** Kept by the page, so a choice outlasts the map when the period changes. */
+  shown: Shown;
+  onShownChange: (shown: Shown) => void;
+};
+
+const LAYERS = {
+  permits: "Building permits",
+  squares: "Street requests",
+  stops: "Transit stops",
+};
+type Layer = keyof typeof LAYERS;
+
+export type Shown = Record<Layer, boolean>;
+
+const SQUARE_COLOR = "#00695c";
+
+/** The search area as a polygon, close enough to the API's circle to draw. */
+function circle({ latitude, longitude, radiusMiles }: Pick<Props, "latitude" | "longitude" | "radiusMiles">) {
+  const dLat = (radiusMiles * METERS_PER_MILE) / METERS_PER_DEGREE;
+  const dLon = dLat / Math.cos((latitude * Math.PI) / 180);
+  return Array.from({ length: 65 }, (_, i): [number, number] => {
+    const angle = (i / 64) * 2 * Math.PI;
+    return [
+      longitude + dLon * Math.cos(angle),
+      latitude + dLat * Math.sin(angle),
+    ];
+  });
+}
+
+/** Built from text nodes, so nothing in the source data can run as HTML. */
+function squareContent(square: Square) {
+  const root = document.createElement("div");
+  const title = document.createElement("strong");
+  title.textContent = `${square.requests.toLocaleString("en-US")} street ${square.requests === 1 ? "request" : "requests"} in this square`;
+  const list = document.createElement("ul");
+  const topics = Object.entries(square.by_topic) as [Topic, number][];
+  for (const [topic, requests] of topics.sort((a, b) => b[1] - a[1])) {
+    const item = document.createElement("li");
+    item.textContent = `${TOPICS[topic]}: ${requests}`;
+    list.append(item);
+  }
+  root.append(title, list);
+  return root;
+}
+
+function permitContent(permits: Permit[]) {
+  const root = document.createElement("div");
+  for (const permit of permits) {
+    const title = document.createElement("strong");
+    title.textContent = permit.address ?? "No address given";
+    const text = document.createElement("p");
+    text.textContent = `${KINDS[permit.kind].label}, issued ${formatDay(permit.issued_on)}.`;
+    root.append(title, text);
+  }
+  return root;
+}
+
+function stopContent(stops: Stop[]) {
+  const root = document.createElement("div");
+  for (const stop of stops) {
+    const title = document.createElement("strong");
+    title.textContent = stop.name;
+    const text = document.createElement("p");
+    text.textContent = `Transit stop. Routes: ${stop.routes.join(", ")}.`;
+    root.append(title, text);
+  }
+  return root;
+}
+
+export default function LayerMap(props: Props) {
+  const { latitude, longitude, radiusMiles, permits, squares, stops, shown } = props;
+  const container = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState<maplibregl.Map | null>(null);
+  const [failed, setFailed] = useState(false);
+  const popup = useRef<maplibregl.Popup | null>(null);
+  const most = Math.max(0, ...(squares ?? []).map((square) => square.requests));
+
+  useEffect(() => {
+    if (!container.current) return;
+    setFailed(false);
+    const ring = circle({ latitude, longitude, radiusMiles });
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
+        container: container.current,
+        style: STYLE_URL,
+        bounds: ring.reduce(
+          (bounds, point) => bounds.extend(point),
+          new maplibregl.LngLatBounds(),
+        ),
+        fitBoundsOptions: { padding: 16 },
+        cooperativeGestures: true,
+      });
+    } catch {
+      // For example, a browser without WebGL.
+      setFailed(true);
+      return;
+    }
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+    new maplibregl.Marker({ color: "#1f2933" })
+      .setLngLat([longitude, latitude])
+      .addTo(map);
+
+    // Once the map has loaded, a missing background tile is only a gap in it.
+    let loaded = false;
+    const fail = () => {
+      if (!loaded) setFailed(true);
+    };
+    const timer = setTimeout(fail, LOAD_TIMEOUT_MS);
+    map.on("error", fail);
+    map.on("load", () => {
+      loaded = true;
+      setFailed(false);
+      map.addSource("squares", {
+        type: "geojson",
+        data: {
+          type: "FeatureCollection",
+          features: (squares ?? []).map((square, index) => ({
+            type: "Feature",
+            properties: { index, share: square.requests / most },
+            geometry: {
+              type: "Polygon",
+              coordinates: [
+                [
+                  [square.west, square.south],
+                  [square.east, square.south],
+                  [square.east, square.north],
+                  [square.west, square.north],
+                  [square.west, square.south],
+                ],
+              ],
+            },
+          })),
+        },
+      });
+      map.addLayer({
+        id: "squares",
+        type: "fill",
+        source: "squares",
+        paint: {
+          "fill-color": SQUARE_COLOR,
+          "fill-opacity": [
+            "interpolate",
+            ["linear"],
+            ["get", "share"],
+            0,
+            0.12,
+            1,
+            0.75,
+          ],
+        },
+      });
+      map.addSource("area", {
+        type: "geojson",
+        data: {
+          type: "Feature",
+          properties: {},
+          geometry: { type: "Polygon", coordinates: [ring] },
+        },
+      });
+      map.addLayer({
+        id: "area",
+        type: "line",
+        source: "area",
+        paint: { "line-color": "#1f2933", "line-dasharray": [3, 2] },
+      });
+      // Under the permits, and hollow, so that the two are easy to tell apart.
+      map.addSource("stops", {
+        type: "geojson",
+        data: {
+          type: "FeatureCollection",
+          features: (stops ?? []).map((stop, index) => ({
+            type: "Feature",
+            properties: { index },
+            geometry: {
+              type: "Point",
+              coordinates: [stop.longitude, stop.latitude],
+            },
+          })),
+        },
+      });
+      map.addLayer({
+        id: "stops",
+        type: "circle",
+        source: "stops",
+        paint: {
+          "circle-radius": 5,
+          "circle-color": "#ffffff",
+          "circle-stroke-color": "#1f2933",
+          "circle-stroke-width": 2,
+        },
+      });
+      map.on("click", "stops", (event) => {
+        // A permit drawn over the stop answers the click instead.
+        if (map.queryRenderedFeatures(event.point, { layers: ["permits"] }).length)
+          return;
+        const found = (event.features ?? []).map(
+          (feature) => stops![feature.properties.index],
+        );
+        popup.current = new maplibregl.Popup({ maxWidth: "280px" })
+          .setLngLat(event.lngLat)
+          .setDOMContent(stopContent(found))
+          .addTo(map);
+      });
+      map.addSource("permits", {
+        type: "geojson",
+        data: {
+          type: "FeatureCollection",
+          features: (permits ?? []).map((permit, index) => ({
+            type: "Feature",
+            properties: { index, kind: permit.kind },
+            geometry: {
+              type: "Point",
+              coordinates: [permit.longitude, permit.latitude],
+            },
+          })),
+        },
+      });
+      const kinds = Object.keys(KINDS) as Kind[];
+      map.addLayer({
+        id: "permits",
+        type: "circle",
+        source: "permits",
+        paint: {
+          "circle-radius": 7,
+          "circle-stroke-color": "#ffffff",
+          "circle-stroke-width": 1.5,
+          "circle-color": [
+            "match",
+            ["get", "kind"],
+            ...kinds.flatMap((kind) => [kind, KINDS[kind].color]),
+            KINDS.other.color,
+          ] as unknown as maplibregl.ExpressionSpecification,
+        },
+      });
+      map.on("click", "permits", (event) => {
+        // Several permits often share one point.
+        const found = (event.features ?? []).map(
+          (feature) => permits![feature.properties.index],
+        );
+        popup.current = new maplibregl.Popup({ maxWidth: "280px" })
+          .setLngLat(event.lngLat)
+          .setDOMContent(permitContent(found))
+          .addTo(map);
+      });
+      map.on("click", "squares", (event) => {
+        // A permit or stop drawn on top of the square opens instead.
+        const above = { layers: ["permits", "stops"] };
+        if (map.queryRenderedFeatures(event.point, above).length)
+          return;
+        const index = event.features![0].properties.index;
+        popup.current = new maplibregl.Popup({ maxWidth: "280px" })
+          .setLngLat(event.lngLat)
+          .setDOMContent(squareContent(squares![index]))
+          .addTo(map);
+      });
+      for (const layer of Object.keys(LAYERS)) {
+        map.on("mouseenter", layer, () => {
+          map.getCanvas().style.cursor = "pointer";
+        });
+        map.on("mouseleave", layer, () => {
+          map.getCanvas().style.cursor = "";
+        });
+      }
+      setReady(map);
+    });
+    return () => {
+      clearTimeout(timer);
+      setReady(null);
+      map.remove();
+    };
+  }, [latitude, longitude, radiusMiles, permits, squares, stops, most]);
+
+  useEffect(() => {
+    // It may describe a layer that is now hidden.
+    popup.current?.remove();
+    for (const layer of Object.keys(LAYERS) as Layer[])
+      ready?.setLayoutProperty(
+        layer,
+        "visibility",
+        shown[layer] ? "visible" : "none",
+      );
+  }, [ready, shown]);
+
+  return (
+    <>
+      <fieldset>
+        <legend>On the map</legend>
+        {(Object.keys(LAYERS) as Layer[])
+          .filter((layer) => props[layer])
+          .map((layer) => (
+            <label key={layer}>
+              <input
+                type="checkbox"
+                checked={shown[layer]}
+                onChange={() =>
+                  props.onShownChange({ ...shown, [layer]: !shown[layer] })
+                }
+              />
+              {LAYERS[layer]}
+            </label>
+          ))}
+      </fieldset>
+      <div className="map-frame">
+        <div
+          ref={container}
+          className="map"
+          role="region"
+          aria-label="Map of permits, street requests and transit stops. The cards below list the same permits and stops and give the request totals."
+        />
+        {failed && (
+          <p className="map-failed" role="status">
+            The map could not be loaded. The figures are below.
+          </p>
+        )}
+      </div>
+      {most > 0 && shown.squares && !failed && (
+        <p className="hint">
+          <span
+            className="swatch"
+            style={{ background: SQUARE_COLOR }}
+            aria-hidden="true"
+          />
+          Each square is about one block. Darker squares have more street
+          requests, up to {most.toLocaleString("en-US")}. Select one for its
+          total. Only requests inside the dashed circle count.
+        </p>
+      )}
+    </>
+  );
+}

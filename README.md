@@ -5,9 +5,9 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 5:20 PM Pacific, in [PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12)
+**Last updated:** December 22, 2026, 7:35 PM Pacific, in [PR 30](https://github.com/ZachG88/Aspect_Seattle/pull/30)
 
-**Now:** building permits, the first of four layers, work from start to finish. Run the site locally, search a Seattle address, and it shows nearby permits on a map with a card comparing them to past years and the whole city. It is not online yet.
+**Now:** all four layers work from start to finish: building permits, which are on `main` ([PR 13](https://github.com/ZachG88/Aspect_Seattle/pull/13)), and street conditions, fire and medical activity and transit, which are on `dev`. Run the site locally and search a Seattle address. It shows permits, street requests and transit stops on a map, and a card for each layer. Fire and medical calls appear only as totals on their card, not on the map. The first three cards compare with past years and the whole city, and chart each past year and the last 60 months. The transit card compares with the middle Seattle address and charts trips by hour, because schedules have no past data. It is not online yet.
 
 This section describes the `dev` branch and changes when a pull request merges. For anything newer, see the [open pull requests](https://github.com/ZachG88/Aspect_Seattle/pulls) and [recent merges](https://github.com/ZachG88/Aspect_Seattle/pulls?q=is%3Apr+is%3Amerged+sort%3Aupdated-desc).
 
@@ -17,8 +17,8 @@ This section describes the `dev` branch and changes when a pull request merges. 
 |---|---|
 | 1. Repo setup, schema and tests | ✅ Done ([PR 1](https://github.com/ZachG88/Aspect_Seattle/pull/1)) |
 | 2. Building permits, start to finish | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12) added the card and map) |
-| 3. Remaining three layers | Not started |
-| 4. "What changed" view and citywide comparisons | Not started, except permit comparisons on the card |
+| 3. Remaining three layers | ✅ Done: street conditions ([PR 24](https://github.com/ZachG88/Aspect_Seattle/pull/24)), fire and medical activity ([PR 28](https://github.com/ZachG88/Aspect_Seattle/pull/28)) and transit ([PR 29](https://github.com/ZachG88/Aspect_Seattle/pull/29)). The API, page and map have shared code for all layers ([PR 20](https://github.com/ZachG88/Aspect_Seattle/pull/20)) |
+| 4. "What changed" view and citywide comparisons | Not started, except comparisons on all four cards |
 | 5. Plain-English summary | Not started |
 | 6. Public launch and feedback | Not started |
 
@@ -26,29 +26,34 @@ This section describes the `dev` branch and changes when a pull request merges. 
 
 | Layer | Source checked | Ingestion | API | Card and map |
 |---|---|---|---|---|
-| Building permits | ✅ Done | ✅ Done ([PR 4](https://github.com/ZachG88/Aspect_Seattle/pull/4)) | ✅ Done ([PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6), more tests in [PR 11](https://github.com/ZachG88/Aspect_Seattle/pull/11)) | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12)) |
-| Street conditions | ✅ Done | Not started | Not started | Not started |
-| Fire and medical activity | ✅ Done | Not started | Not started | Not started |
-| Transit | Partly: agency feeds not opened yet | Not started | Not started | Not started |
+| Building permits | ✅ Done | ✅ Done ([PR 4](https://github.com/ZachG88/Aspect_Seattle/pull/4)) | ✅ Done ([PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6), more tests in [PR 11](https://github.com/ZachG88/Aspect_Seattle/pull/11)) | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12), charts in [PR 19](https://github.com/ZachG88/Aspect_Seattle/pull/19)) |
+| Street conditions | ✅ Done | ✅ Done ([PR 16](https://github.com/ZachG88/Aspect_Seattle/pull/16)) | ✅ Done ([PR 23](https://github.com/ZachG88/Aspect_Seattle/pull/23)) | ✅ Done ([PR 24](https://github.com/ZachG88/Aspect_Seattle/pull/24), charts in [PR 27](https://github.com/ZachG88/Aspect_Seattle/pull/27)) |
+| Fire and medical activity | ✅ Done | ✅ Done ([PR 17](https://github.com/ZachG88/Aspect_Seattle/pull/17)) | ✅ Done ([PR 25](https://github.com/ZachG88/Aspect_Seattle/pull/25)) | ✅ Done, card only ([PR 28](https://github.com/ZachG88/Aspect_Seattle/pull/28)) |
+| Transit | ✅ Done ([what we found](docs/data-sources.md#replacement-feeds)) | ✅ Done ([PR 18](https://github.com/ZachG88/Aspect_Seattle/pull/18)) | ✅ Done ([PR 26](https://github.com/ZachG88/Aspect_Seattle/pull/26)) | ✅ Done ([PR 29](https://github.com/ZachG88/Aspect_Seattle/pull/29), charts in [PR 30](https://github.com/ZachG88/Aspect_Seattle/pull/30)) |
 
 Address search, which every card needs, is ready in the API ([PR 10](https://github.com/ZachG88/Aspect_Seattle/pull/10)). It uses the city's own address list, stored in our database, so typed addresses never leave our server.
 
 ### Needs Zach
 
-- Try building permits, using the list in the `dev` to `main` pull request once it opens.
+- Try street conditions, using the steps in [PR 24](https://github.com/ZachG88/Aspect_Seattle/pull/24).
+- Try the transit card and map, using the steps in [PR 29](https://github.com/ZachG88/Aspect_Seattle/pull/29).
+- Before launch, send Sound Transit a question about its data terms. A draft is in the transit thread.
 
 ### Up next
 
-1. Open the `dev` to `main` pull request for building permits.
-2. Start the remaining three layers.
+1. Build step 4, the "What changed" view and citywide comparisons.
 
 ### Known gaps
 
 - Before launch, keep search locations out of the server logs and limit how often one visitor can search. See [what we keep about searches](docs/data-sources.md#address-search).
+- The map's street request squares cannot be reached by keyboard. The card gives the totals, but not each square's.
 - The city's address list states no license. Confirm its terms with the city before launch.
 - Nothing refreshes the data nightly yet. That needs a choice of host.
 - Permit data is treated as complete through the day before the city's last update. That rests on one observed update, so check more before showing the latest days as complete.
+- Fire and medical call groups go by what each type's name says, because the city publishes no list. Ask the Fire Department to confirm them before launch. If the city renames a common type, the load stops until we add the new name.
 - The transit terms do not say whether computing measures counts as changing the data. Ask Sound Transit before launch.
+- Before the transit API is public, it needs to pass on the [data terms](docs/data-sources.md#puget-sound-consolidated-gtfs-schedule), because anyone who gets the data from us must get the same terms.
+- Transit schedules cover only current and coming service, so the transit card cannot compare with past years. The agency feeds also leave out Amtrak.
 
 ## Why
 
@@ -77,7 +82,7 @@ A resident enters an address and gets:
 
 - A map of activity within a chosen distance (default: half a mile)
 - Four cards: change, street conditions, fire and medical activity, transit
-- A "what changed" view covering the last 30 days, 90 days and year
+- A "what changed" view covering the last 30, 60 and 90 days and year, with charts of past years
 - A short plain-English summary built only from the computed numbers
 
 **Not in version 1:** user accounts, email alerts, crime data, forecasts, home prices, advertising, other cities.
@@ -133,8 +138,12 @@ tests/     fixtures and shared tests
 5. Plain-English summary
 6. Public launch and resident feedback
 
-## Later
+## Later (phase 2)
 
+- **Nearby places:** a card counting coffee shops, restaurants and other businesses within half a mile, by type, compared with the rest of the city.
+  - Possible free source: [Overture Maps](https://docs.overturemaps.org/guides/places). Check its Seattle data for duplicates and closed places first.
+  - It shows how many places exist, not how many people visit, so it is not a busyness score.
+  - Possible paid addition: ratings and one-line review summaries, from a provider such as Google or Yelp. Confirm the cost and the terms for storing and summarizing reviews first.
 - Saved places and a neighborhood email digest
 - Public API, bulk downloads, versioned snapshots and a methods page
 - Labeled local business sponsorships
@@ -142,7 +151,7 @@ tests/     fixtures and shared tests
 
 ## Development
 
-Needs Docker, [uv](https://docs.astral.sh/uv/) and Node 22.
+Needs Docker, [uv](https://docs.astral.sh/uv/) and Node 22. If Docker Desktop is open but Terminal on a Mac says `docker: command not found`, run `export PATH="$PATH:/Applications/Docker.app/Contents/Resources/bin"`.
 
 ```
 cp .env.example .env
@@ -150,6 +159,9 @@ docker compose up -d --wait
 uv run --env-file .env python -m db.migrate
 uv run --env-file .env python -m ingest.building_permits   # about a minute
 uv run --env-file .env python -m ingest.addresses          # about two minutes
+uv run --env-file .env python -m ingest.service_requests   # about two minutes
+uv run --env-file .env python -m ingest.fire_calls         # about two minutes
+uv run --env-file .env python -m ingest.transit            # about a minute, after the addresses
 uv run --env-file .env pytest
 uv run --env-file .env uvicorn api.main:app --reload   # http://localhost:8000/v1/health
 cd web && npm ci && npm run dev                        # http://localhost:3000

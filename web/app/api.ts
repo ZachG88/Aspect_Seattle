@@ -1,4 +1,7 @@
-/** Shapes returned by the API. See api/address.py and api/building_permits.py. */
+/**
+ * Shapes returned by the API. See api/address.py, api/building_permits.py,
+ * api/street_conditions.py and api/fire_calls.py.
+ */
 
 export type Address = { address: string; latitude: number; longitude: number };
 
@@ -15,26 +18,155 @@ export type Permit = {
   longitude: number;
 };
 
-type Counts = {
+export type Counts = {
   issued: number;
-  past: { first_day: string; last_day: string; issued: number }[];
+  past: (Period & { issued: number })[];
   past_average: number | null;
 };
 
+export type Source = {
+  name: string;
+  publisher: string;
+  url: string;
+  last_updated: string;
+  source_updated_at: string | null;
+  last_attempt_failed: boolean;
+};
+
+/** Both days are included. */
+export type Period = { first_day: string; last_day: string };
+
+export type Month = { first_day: string; nearby: number; citywide: number };
+
 export type BuildingPermits = {
-  source: {
-    name: string;
-    publisher: string;
-    url: string;
-    last_updated: string;
-    source_updated_at: string | null;
-    last_attempt_failed: boolean;
-  };
-  period: { first_day: string; last_day: string };
+  source: Source;
+  period: Period;
   nearby: Counts & { by_kind: Record<Kind, number> };
   citywide: Counts;
   citywide_without_location: number;
+  /** The last 60 full months, oldest first, whatever the period is. */
+  months: Month[];
   permits: Permit[];
+};
+
+export type Stop = {
+  name: string;
+  latitude: number;
+  longitude: number;
+  modes: string[];
+  routes: string[];
+};
+
+export type TransitMeasures = {
+  weekday: number;
+  weekday_evening: number;
+  /** Trips per weekend day: the average of the Saturday and the Sunday. */
+  weekend: number;
+  frequent_routes: number;
+};
+
+/** Trips by the clock hour in which each first leaves a nearby stop. */
+export type TransitHour = { hour: number; weekday: number; weekend: number };
+
+export type Transit = {
+  source: Source & { attribution: string | null };
+  schedule: Period;
+  schedule_ended: boolean;
+  typical_days: { weekday: string; saturday: string; sunday: string };
+  radius_miles: number;
+  nearby: TransitMeasures;
+  citywide: TransitMeasures & { addresses: number };
+  /** All 24, from 4 AM to 3 AM. They add up to the nearby figures. */
+  hours: TransitHour[];
+  routes: {
+    name: string;
+    agency: string;
+    mode: string;
+    frequent: boolean;
+    weekday: number;
+    weekend: number;
+    saturday: number;
+    sunday: number;
+  }[];
+  stops: Stop[];
+};
+
+export type Topic =
+  | "dumping"
+  | "graffiti"
+  | "abandoned_vehicles"
+  | "potholes"
+  | "sidewalks"
+  | "storm_drains"
+  | "signs_and_signals"
+  | "streetlights"
+  | "overgrown_plants";
+
+export type RequestCounts = {
+  requests: number;
+  past: (Period & { requests: number })[];
+  past_average: number | null;
+};
+
+/** Totals for one block-sized square, in degrees. */
+export type Square = {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+  requests: number;
+  by_topic: Partial<Record<Topic, number>>;
+};
+
+export type StreetConditions = {
+  source: Source;
+  period: Period;
+  nearby: RequestCounts & {
+    by_topic: Record<Topic, { requests: number; past_average: number | null }>;
+  };
+  citywide: RequestCounts;
+  citywide_without_location: number;
+  /** Up to 60 full months, oldest first, whatever the period is. */
+  months: Month[];
+  squares: Square[];
+};
+
+export type CallGroup = "medical" | "fire" | "other";
+
+export type CallCounts = {
+  calls: number;
+  past: (Period & { calls: number })[];
+  past_average: number | null;
+};
+
+export type FireCalls = {
+  source: Source;
+  period: Period;
+  nearby: CallCounts & {
+    by_group: Record<CallGroup, { calls: number; past_average: number | null }>;
+  };
+  citywide: CallCounts;
+  citywide_without_location: number;
+  /** The last 60 full months, oldest first, whatever the period is. */
+  months: Month[];
+};
+
+export const GROUPS: Record<CallGroup, string> = {
+  medical: "Medical",
+  fire: "Fires and fire alarms",
+  other: "Everything else",
+};
+
+export const TOPICS: Record<Topic, string> = {
+  dumping: "Dumping",
+  graffiti: "Graffiti",
+  abandoned_vehicles: "Abandoned vehicles",
+  potholes: "Potholes",
+  sidewalks: "Damaged sidewalks",
+  storm_drains: "Clogged storm drains",
+  signs_and_signals: "Signs and signals",
+  streetlights: "Streetlights",
+  overgrown_plants: "Overgrown plants",
 };
 
 export const KINDS: Record<Kind, { label: string; color: string }> = {
@@ -54,19 +186,41 @@ export function findAddress(address: string, signal: AbortSignal) {
   });
 }
 
-export function getBuildingPermits(
+export type Loaded<T> = { data: T } | { error: string };
+
+export type Reports = {
+  permits: Loaded<BuildingPermits>;
+  streets: Loaded<StreetConditions>;
+  fire: Loaded<FireCalls>;
+  transit: Loaded<Transit>;
+};
+
+/** Every layer near a place. One that fails does not stop the others. */
+export async function getReports(
   place: Address,
   radiusMiles: number,
   days: number,
   signal: AbortSignal,
-) {
+): Promise<Reports> {
   const query = new URLSearchParams({
     latitude: String(place.latitude),
     longitude: String(place.longitude),
     radius_miles: String(radiusMiles),
     days: String(days),
   });
-  return fetchJson<BuildingPermits>(`/v1/building-permits?${query}`, { signal });
+  const load = <T>(path: string): Promise<Loaded<T>> =>
+    fetchJson<T>(`${path}?${query}`, { signal }).then(
+      (data) => ({ data }),
+      (reason: Error) => ({ error: reason.message }),
+    );
+  const [permits, streets, fire, transit] = await Promise.all([
+    load<BuildingPermits>("/v1/building-permits"),
+    load<StreetConditions>("/v1/street-conditions"),
+    load<FireCalls>("/v1/fire-calls"),
+    // It ignores the period and radius: schedules have dates of their own.
+    load<Transit>("/v1/transit"),
+  ]);
+  return { permits, streets, fire, transit };
 }
 
 /** Fetch JSON, or throw an error whose message can be shown to the reader. */
@@ -91,6 +245,12 @@ const dayFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
+const monthFormat = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
 /** Format a moment in Seattle's time zone. */
 export const formatTime = (moment: string) =>
   new Date(moment).toLocaleString("en-US", {
@@ -102,3 +262,7 @@ export const formatTime = (moment: string) =>
 /** Format a plain date such as 2026-12-20 without shifting its time zone. */
 export const formatDay = (day: string) =>
   dayFormat.format(new Date(`${day}T00:00:00Z`));
+
+/** Format the month of a plain date, such as December 2026. */
+export const formatMonth = (day: string) =>
+  monthFormat.format(new Date(`${day}T00:00:00Z`));

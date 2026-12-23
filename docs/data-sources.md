@@ -11,7 +11,8 @@ This records what each version 1 source contains and allows. "Last 12 months" me
 | [Building Permits](#building-permits) | 41, confirmed | Street address and point | Daily | Allowed (public domain) | Not required by the dataset; credit City of Seattle |
 | [Customer Service Requests](#customer-service-requests) | 16, confirmed | Street address and point | Daily | Allowed (public domain) | Same |
 | [Real Time Fire 911 Calls](#real-time-fire-911-calls) | 7, confirmed | Street address or intersection, and point | Every 5 minutes | Allowed (public domain) | Same |
-| [Consolidated GTFS](#puget-sound-consolidated-gtfs-schedule) | 13 files, confirmed | Stop coordinates | **Retires at the end of 2026** | Not excluded, but conditions apply | None required; agency names and marks restricted |
+| [Transit agency feeds](#replacement-feeds) (7) | Confirmed 2026-12-23 | Stop coordinates | Each agency's own schedule | Not excluded, but conditions apply | Pierce Transit asks for a credit line; agency names and marks restricted |
+| [Consolidated GTFS](#puget-sound-consolidated-gtfs-schedule) | 13 files, confirmed | Stop coordinates | **Retires at the end of 2026** | Same | None required; agency names and marks restricted |
 
 ## What this changes in the version 1 plan
 
@@ -70,7 +71,7 @@ ID `5ngg-rpne` · [dataset](https://data.seattle.gov/d/5ngg-rpne) · [metadata](
 
 **Key:** `servicerequestnumber` is unique across all 2,584,666 rows, which start 2013-01-01.
 
-**Location accuracy:** full street addresses, with coordinates for "validated locations only". The guide mentions no blurring. It says names, contact details, photos and free text are left out. Coordinates are missing on 78,516 rows (3.0%), and on 3,780 of 325,671 (1.2%) in the last 12 months.
+**Location accuracy:** full street addresses, with coordinates for "validated locations only". The guide mentions no blurring. It says names, contact details, photos and free text are left out. Coordinates are missing on 78,516 rows (3.0%), and on 3,780 of 325,671 (1.2%) in the last 12 months. The `location` text is mostly an address or crossing, but across all years a few entries hold phone numbers or an email address, and about 3,300 name an apartment or unit.
 
 **Refresh:** daily, "current through the previous calendar day", per the guide. Last refreshed 2026-12-22 at 8:14 AM Pacific.
 
@@ -81,6 +82,31 @@ ID `5ngg-rpne` · [dataset](https://data.seattle.gov/d/5ngg-rpne) · [metadata](
 - Some requests come from city staff, and some departments record phone and email requests elsewhere.
 - Some locations fall outside Seattle.
 - Some addresses may be defaults. 534 general inquiries in the last 12 months share the address 1900 2nd Ave. *Inference:* these are not about that spot, so consider leaving "General Inquiry" types out of the street conditions card.
+- City staff log some requests themselves, through "Mass Entry" and the "PremierOne CSR Mobile Apps" channel, according to the guide. Their graffiti entries rose from 4,195 in 2024 to 12,227 in 2025, which would look like a rise in graffiti.
+- "Abandoned Vehicle" requests nearly stopped from April 2020 until the renamed type began on 2021-10-14.
+- Duplicate statuses are added later, so recent requests have fewer of them. Leaving duplicates out would make recent periods look busier than past ones.
+
+**What we store:** requests made since 2021-11-01 by the public, not staff, for the street conditions topics below. For each: its number, type, date and point. We do not download `location`, because of the personal details above. Zach approved the topics and counting rules on 2026-12-22 (Pacific).
+
+| Topic | Request types |
+|---|---|
+| Dumping | Illegal Dumping / Needles |
+| Graffiti | Graffiti |
+| Abandoned vehicles | Abandoned Vehicle/72hr Parking Ordinance |
+| Potholes | Pothole |
+| Sidewalks | Damaged Sidewalk |
+| Storm drains | Clogged Storm Drain |
+| Signs and signals | Street Sign Maintenance; Traffic Signal Maintenance; before June 2023, Street Sign and Traffic Signal Maintenance |
+| Streetlights | Streetlight Maintenance |
+| Overgrown plants | Overgrown Vegetation |
+
+- **Why 2021-11-01:** it is the first full month in which people could choose all nine topics.
+- **Counting:** every request counts, including repeats about the same problem. The number is requests, not problems.
+- **Left out:** "Unauthorized Encampment" (it concerns where people live, and began in June 2022), "Parking Enforcement" (it stopped in September 2025), types that began too recently to compare (such as "Bicycle Facility Maintenance"), and types not about street conditions (general inquiries, parks, animals, noise, businesses).
+- **Places:** the API gives totals per square, about 111 m on a side, and never a single request's point or address. Only requests inside the search area count. Many squares hold just one request, so a square can still show which block it was on.
+- **If a type is renamed or split:** a refresh fails and keeps the old data when the source uses a type name that is not on our lists of types to count or leave out, or when a current type has no request in the latest 10 days. Since November 2021 the longest gap for any current type is under 6 days. A new type of any kind therefore stops refreshes until someone adds it to a list in `ingest/service_requests.py`.
+- **Overgrown plants since August 2026:** "Vegetation Near Power Lines" began on 2026-08-13 and has 997 requests, which we do not count. *Inference:* some may have been "Overgrown Vegetation" before, so a recent drop in overgrown plants may not be real.
+- **Outside the city:** in the last 12 months, 864 of the 146,572 requests we store (0.6%) have a point but no council district, so citywide totals may include a few from outside Seattle. 12 have no point.
 
 ## Real Time Fire 911 Calls
 
@@ -98,7 +124,19 @@ ID `kzjm-xkqj` · [dataset](https://data.seattle.gov/d/kzjm-xkqj) · [metadata](
 
 - Most calls are medical, not fires. "Aid Response" and "Medic Response" alone are 60% of the last 12 months, so the card should not be labeled as fires.
 - The data has dispatches only: no outcome, severity or response time.
-- **Gap:** no official list of `type` values was found.
+- **Gap:** no official list of `type` values was found, so our groups go by what each name says.
+- The way calls are typed changes. "Nurseline/AMR" and "Triaged Incident", 52,750 calls since January 2020, both stop on 2025-05-31. *Inference:* similar calls now get another type or no fire dispatch, so a fall after that date may not mean fewer emergencies.
+
+- The number of calls recorded drops by about two thirds on a few days, such as 2020-06-21 and 2024-09-19 (92 calls each). *Inference:* some calls are missing on those days.
+
+**What we store:** each call's number, time, point and broad group, from January 1 six years back through the last finished day. We never ask for `address` or `report_location`, and we drop the exact type after grouping. The site shows exact totals within half a mile, never a single call, its address or its point. The API accepts no smaller distance and no period under 30 days.
+
+- **Medical:** types that name aid, medics, patients, a nurse line or an ambulance company ("AMR"), plus poison control, the crisis center and "Triaged Incident" (*inference*).
+- **Fires and fire alarms:** types that name a fire, burning or a fire alarm, including false alarms.
+- **Everything else:** crashes, rescues, violence, gas, power, water, hazardous materials, carbon monoxide alarms, help sent to other cities, and codes the city does not explain, such as "1RED 1 Unit". These win over medical when a name fits both, so "MVI Medic" is a crash. A type we have not seen before also lands here, and the refresh prints its name. If new types pass 1% of the last 30 days, the refresh stops and keeps the old data, because a common type was probably renamed.
+- **Left out:** the two test types.
+
+Small totals are shown exactly, so someone who compares many overlapping searches could work out where a single call was. Zach accepted this on 2026-12-22, because the city already publishes every call.
 
 ## Puget Sound Consolidated GTFS Schedule
 
@@ -125,27 +163,68 @@ ID `kzjm-xkqj` · [dataset](https://data.seattle.gov/d/kzjm-xkqj) · [metadata](
 - **Attribution:** not required. We may name the listed agencies as the source on an "AS IS" basis. We may not use their marks, or put an agency's name in the name of a business or app.
 - **Passing data on:** we must give the same terms to anyone who receives the data from us.
 - **Other duties:** provide an email address, share usage figures on request, use the most current data, "not change the Data as published", and indemnify the agencies.
-- **Gap:** the terms do not say whether computing measures from the data counts as changing it. Ask open_transit_data@soundtransit.org before launch.
+- **Gap:** the terms do not say whether computing measures from the data counts as changing it. They were read again on 2026-12-23 and this is still unclear. Ask open_transit_data@soundtransit.org before launch.
 - **Gap:** Kitsap Transit and the monorail are not named in the terms. Their own terms were not checked.
 
 ### Replacement feeds
 
-Which agencies serve Seattle was worked out from the 2026-12-11 consolidated file, using a rough rectangle around the city. Feed contents are from Sound Transit's [migration guide](https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/consolidated-schedule-decommissioning).
+Checked 2026-12-23. All seven feeds were downloaded from the links on Sound Transit's [downloads page](https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/otd-downloads) and opened. No key is needed. "Seattle stops" are stops with departures inside a rough rectangle around the city (latitude 47.48 to 47.745, longitude -122.45 to -122.22), so a few are just outside it.
 
-| Feed | Why it matters in Seattle |
-|---|---|
-| [King County Metro](https://www.soundtransit.org/GTFS-KCM/google_transit.zip) | Most service: Metro buses, Seattle Streetcar, Water Taxi, and some ST Express |
-| [Sound Transit](https://www.soundtransit.org/GTFS-rail/40_gtfs.zip) | Link light rail and Sounder |
-| [Community Transit](https://www.soundtransit.org/GTFS-CT/current.zip) and [Pierce Transit](https://www.soundtransit.org/GTFS-PT/gtfs.zip) | Only for the ST Express routes they operate |
-| [Washington State Ferries](https://business.wsdot.wa.gov/Transit/csv_files/wsf/google_transit.zip) | Two Seattle terminals |
-| [Seattle Center Monorail](https://raw.githubusercontent.com/Seattle-Monorail-Services/gtfs/main/96_gtfs.zip) | Two stations |
-| [Kitsap Transit](https://pride.kitsaptransit.com/gtfs/google_transit.zip) | One Seattle stop |
+| Feed | What it runs in Seattle | Seattle stops | Schedule dates | Last changed |
+|---|---|---|---|---|
+| [King County Metro](https://www.soundtransit.org/GTFS-KCM/google_transit.zip) | Metro buses, Seattle Streetcar, Water Taxi, ST Express 522, 542, 545, 547 | 2,976 | 2026-12-17 to 2027-03-26 | 2026-12-17 |
+| [Sound Transit](https://www.soundtransit.org/GTFS-rail/40_gtfs.zip) | 1 and 2 Lines, Sounder N and S Lines, replacement shuttles | 48 | 2026-12-22 to 2027-03-26 | 2026-12-22 |
+| [Pierce Transit](https://www.soundtransit.org/GTFS-PT/gtfs.zip) | ST Express 560, 577, 578, 590, 592, 594, 595, 597 | 45 | 2026-12-13 to 2027-03-27 | 2026-11-30 |
+| [Community Transit](https://www.soundtransit.org/GTFS-CT/current.zip) | ST Express 510, 512 | 18 | 2026-11-30 to 2027-03-26 | 2026-12-02 |
+| [Washington State Ferries](https://business.wsdot.wa.gov/Transit/csv_files/wsf/google_transit.zip) | Seattle and Fauntleroy terminals | 2 | 2026-12-22 to 2027-02-14 | 2026-12-22 |
+| [Seattle Center Monorail](https://raw.githubusercontent.com/Seattle-Monorail-Services/gtfs/main/96_gtfs.zip) | Westlake Center and Seattle Center | 2 | 2026-12-17 to 2027-05-27 | Not given |
+| [Kitsap Transit](https://pride.kitsaptransit.com/gtfs/google_transit.zip) | Fast ferries from Pier 50 | 1 | 2026-12-06 to 2027-03-13 | 2026-11-25 |
 
-Everett Transit and Intercity Transit had no stops in Seattle.
+Dates come from `feed_info`, except Washington State Ferries, which has no `feed_info` file and whose dates come from `calendar`. "Last changed" is the date the download reported, in Pacific time. Everett Transit and Intercity Transit had no stops in Seattle. **Gap:** Amtrak Cascades stops in Seattle and is in the consolidated file (8 trips), but in none of these seven feeds, so the transit layer will leave it out and should say so.
 
-**What merging needs:** the guide warns that agencies reuse the same stop and trip IDs, so prefix every ID by feed. The same station also appears once per feed, so nearby stops must be matched to avoid double counting.
+**Files and columns we need.** Every feed has `agency`, `stops`, `routes`, `trips`, `stop_times` and `calendar` with these columns:
 
-**Gap:** the agency feeds were not opened. The King County Metro and Sound Transit links redirect to `metro.kingcounty.gov` and `feeds.soundtransit.org`, which were blocked from the environment used for this check.
+- `stops`: `stop_id`, `stop_name`, `stop_lat`, `stop_lon`
+- `routes`: `route_id`, `agency_id`, `route_short_name`, `route_long_name`, `route_type`
+- `trips`: `trip_id`, `route_id`, `service_id`, `direction_id`
+- `stop_times`: `trip_id`, `stop_id`, `departure_time`, `stop_sequence`; `pickup_type` in every feed but the monorail's
+- `calendar`: `service_id`, `monday` to `sunday`, `start_date`, `end_date`
+- `calendar_dates`: `service_id`, `date`, `exception_type`; missing from Washington State Ferries
+
+**What we found**
+
+- **No route is in two feeds.** Each ST Express route is only in the feed of the agency that operates it, so adding feeds together does not count a trip twice.
+- **One ferry sailing can be two trips.** Washington State Ferries lists a Fauntleroy sailing that serves both Vashon and Southworth once for each destination. On 2027-01-12, Fauntleroy has 59 trips but 37 departure times; in all 22 pairs, the part of `block_id` after the last `_` matches. *Inference:* that part is the vessel. Count trips of this feed as one sailing when the terminal, departure time and vessel all match. Time alone is not enough: at 06:10 one boat leaves Seattle for Bainbridge Island and another for Bremerton. No other feed has trips that share a stop, time and block.
+- **`direction_id` is blank on every Washington State Ferries trip.** Each direction has its own `route_id`, so use that instead.
+- **IDs do repeat.** 3 Community Transit and 5 Pierce Transit stop IDs in the Seattle area match unrelated King County Metro ones. Prefix every ID by feed.
+- **Stops do repeat.** 60 pairs of stops from different feeds are within 15 m of each other, mostly King County Metro with Pierce Transit (31) or Community Transit (12). Count trips (or ferry sailings, as above), not stops, or one place looks like two.
+- **Departure times run past 24:00** for trips after midnight that belong to the day before. No departure time is blank.
+- **The last stop of a trip is an arrival**, not a departure anyone can board, though it has a departure time.
+- **`calendar` alone is not enough.** The King County Metro feed has 732 dated exceptions. Holidays run less: 6,615 of its trips serve the Seattle area on December 25, against 9,118 on most January weekdays.
+- **One day is not every day.** Sound Transit adds shuttles only on January 19 to 21, 2027, and runs slightly fewer trips on January 26 to 28. The monorail's trips vary from weekday to weekday. Choose an ordinary day for a "typical weekday" and show its date.
+- **`route_type` for the monorail** is 12 in its own feed but 2 (rail) in the consolidated file.
+- Some text files begin with a byte order mark, which must be skipped when reading column names.
+
+**What we store:** for stops within half a mile of any address in the city, the departures someone can board on one typical weekday, Saturday and Sunday, with each trip's route, direction, agency and type of vehicle. A refresh reads all seven feeds and replaces everything, or keeps the old schedules if any feed fails or loses more than half its departures.
+
+**How the measures are counted** (the code is in `db/transit.py`)
+
+- **Nearby** means within half a mile, in a straight line.
+- **Typical day:** of the next 42 days that every feed covers, the one closest to each feed's usual (median) number of trips. The earliest wins a tie. A shorter window could settle on a school holiday, when Metro's school routes (981 to 989) do not run.
+- **Trips:** trips that someone can board at a nearby stop. Each counts once, however many nearby stops it makes, and a doubled ferry sailing counts once. A trip belongs to the day it is scheduled under, even after midnight. **Evening** trips have a nearby departure at 7 PM or later on a weekday.
+- **Weekend trips:** the average of the typical Saturday and the typical Sunday, so it is trips per weekend day and compares fairly with a weekday. For the citywide comparison, each address's average comes first, then the middle one. The two days are close at almost every address: in the 2026-12-23 load, the day with fewer trips was more than 20% below the other at 4 of the 2,000 sampled. Single routes can differ more (the G Line has 166 trips on Saturday and 88 on Sunday), so the API also gives both days for each route.
+- **Frequent routes:** routes with at least 52 weekday departures from 6 AM up to 7 PM, in one direction at one nearby stop. That averages one every 15 minutes; it does not promise even gaps.
+- **Trips by hour:** each trip counts once, in the clock hour it first leaves a nearby stop. Trips after midnight move to the early hours, so 25:10 counts at 1 AM. The hours add up to the weekday and weekend figures. The hours from 7 PM may not add up to the evening figure, which also counts trips that first left nearby before 7 PM. There is no citywide figure by hour.
+- **Citywide comparison:** the middle value among 2,000 addresses from the city's list. They are picked by a hash of the address ID, so they stay the same between refreshes.
+
+**Downloading:** Kitsap Transit's server refuses Python's default name for itself (error 406), so the loader calls itself `transit-schedule-loader`.
+
+**What schedules cannot show**
+
+- Lateness, cancellations or crowding. These are planned times.
+- The past. Each feed holds only current and coming service, so a comparison with earlier years is not possible from this source.
+
+**Terms.** The [terms above](#puget-sound-consolidated-gtfs-schedule) cover data offered through Sound Transit's portal, which links to all seven feeds. Pierce Transit's feed adds its own `license.txt`: copying and use in applications are allowed if the source is credited, it suggests the words "Transit data provided by Pierce Transit via GTFS.", and we may not imply its endorsement. The other six feeds contain no license file. **Gap:** Kitsap Transit, the monorail and Washington State Ferries may publish separate terms on their own sites; these were not checked.
 
 ## Address search
 
@@ -159,10 +238,10 @@ Checked 2026-12-23. Search runs on our own server, so a typed address is never s
 
 **Map background:** [OpenFreeMap](https://openfreemap.org/tos/), free with no key. It comes "as-is" and may stop without notice. A visitor's browser contacts it directly, so OpenFreeMap can see their IP address and which part of the map they view, but not the address they typed. If it fails, the site still shows the card and the list. The map credits OpenFreeMap, OpenMapTiles and OpenStreetMap.
 
-**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits` takes coordinates in its URL. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
+**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits`, `/v1/street-conditions` and `/v1/fire-calls` take coordinates in their URLs. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
 
 ## How this was checked
 
 - City datasets: read the live metadata and ran count queries through the portal's API. The Open Data Policy PDF was read from a stored copy, not the live file.
-- Transit: downloaded and opened the consolidated file, and read the live Sound Transit pages.
+- Transit: downloaded and opened the consolidated file and, on 2026-12-23, the seven agency feeds. Read the live Sound Transit pages.
 - To repeat a count, use for example: `https://data.seattle.gov/resource/kzjm-xkqj.json?$select=count(*),count(latitude)`

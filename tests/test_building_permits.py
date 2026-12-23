@@ -155,3 +155,12 @@ def test_unreliable_read_keeps_the_old_permits(conn, broken):
         run(broken)
     assert permits(conn) == before
     assert status(conn)[0] == "failed"
+
+
+def test_shows_progress_after_every_page(conn, monkeypatch, capsys):
+    monkeypatch.setattr(building_permits, "PAGE_SIZE", 2)
+    run(Source(FULL, WINTER, NOT_ISSUED))
+    assert capsys.readouterr().out.splitlines() == [
+        "Read 2 of 3 permits.",
+        "Read 3 of 3 permits.",
+    ]

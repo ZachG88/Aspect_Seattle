@@ -2,20 +2,20 @@
 
 import dynamic from "next/dynamic";
 import { type FormEvent, useEffect, useState } from "react";
-import {
-  type Address,
-  type BuildingPermits,
-  findAddress,
-  getBuildingPermits,
-} from "./api";
+import { type Address, findAddress, getReports, type Reports } from "./api";
 import ChangeCard from "./change-card";
+import FireCard from "./fire-card";
+import type { Shown } from "./layer-map";
+import StreetCard from "./street-card";
+import TransitCard from "./transit-card";
 
 // The map library needs a browser, so it is not rendered on the server.
-const PermitMap = dynamic(() => import("./permit-map"), { ssr: false });
+const LayerMap = dynamic(() => import("./layer-map"), { ssr: false });
 
 const RADIUS_MILES = 0.5;
 const PERIODS = [
   { days: 30, label: "30 days" },
+  { days: 60, label: "60 days" },
   { days: 90, label: "90 days" },
   { days: 365, label: "1 year" },
 ];
@@ -27,7 +27,12 @@ export default function Explorer() {
   const [matches, setMatches] = useState<Address[]>([]);
   const [place, setPlace] = useState<Address | null>(null);
   const [days, setDays] = useState(90);
-  const [data, setData] = useState<BuildingPermits | null>(null);
+  const [reports, setReports] = useState<Reports | null>(null);
+  const [shown, setShown] = useState<Shown>({
+    permits: true,
+    squares: true,
+    stops: true,
+  });
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -36,7 +41,7 @@ export default function Explorer() {
     setMatches([]);
     setPlace(null);
     // Cleared here too, or the old figures show beside the new address for a moment.
-    setData(null);
+    setReports(null);
     setError(null);
     findAddress(search.address, controller.signal).then(
       (found) => {
@@ -53,14 +58,11 @@ export default function Explorer() {
   useEffect(() => {
     if (!place) return;
     const controller = new AbortController();
-    setData(null);
+    setReports(null);
     setError(null);
-    getBuildingPermits(place, RADIUS_MILES, days, controller.signal).then(
-      setData,
-      (reason: Error) => {
-        if (!controller.signal.aborted) setError(reason.message);
-      },
-    );
+    getReports(place, RADIUS_MILES, days, controller.signal).then((found) => {
+      if (!controller.signal.aborted) setReports(found);
+    });
     return () => controller.abort();
   }, [place, days]);
 
@@ -69,10 +71,23 @@ export default function Explorer() {
     if (text.trim()) setSearch({ address: text.trim() });
   }
 
+  const permits = reports && "data" in reports.permits ? reports.permits.data : null;
+  const streets = reports && "data" in reports.streets ? reports.streets.data : null;
+  const fire = reports && "data" in reports.fire ? reports.fire.data : null;
+  const transit = reports && "data" in reports.transit ? reports.transit.data : null;
+
   let status = "";
   if (error) status = error;
-  else if (place && data)
-    status = `Showing results near ${place.address}.`;
+  else if (place && reports)
+    status = [
+      (permits || streets || fire || transit) && `Showing results near ${place.address}.`,
+      "error" in reports.permits && `Building permits: ${reports.permits.error}`,
+      "error" in reports.streets && `Street conditions: ${reports.streets.error}`,
+      "error" in reports.fire && `Fire and medical activity: ${reports.fire.error}`,
+      "error" in reports.transit && `Transit: ${reports.transit.error}`,
+    ]
+      .filter(Boolean)
+      .join(" ");
   else if (matches.length > 1 && !place)
     status = "More than one address matches. Choose yours.";
   else if (search) status = "Loading…";
@@ -131,17 +146,22 @@ export default function Explorer() {
         </ul>
       )}
 
-      {place && data && (
-        <>
-          <PermitMap
-            latitude={place.latitude}
-            longitude={place.longitude}
-            radiusMiles={RADIUS_MILES}
-            permits={data.permits}
-          />
-          <ChangeCard data={data} radiusMiles={RADIUS_MILES} />
-        </>
+      {place && (permits || streets || transit) && (
+        <LayerMap
+          latitude={place.latitude}
+          longitude={place.longitude}
+          radiusMiles={RADIUS_MILES}
+          permits={permits?.permits ?? null}
+          squares={streets?.squares ?? null}
+          stops={transit?.stops ?? null}
+          shown={shown}
+          onShownChange={setShown}
+        />
       )}
+      {permits && <ChangeCard data={permits} radiusMiles={RADIUS_MILES} />}
+      {streets && <StreetCard data={streets} radiusMiles={RADIUS_MILES} />}
+      {fire && <FireCard data={fire} radiusMiles={RADIUS_MILES} />}
+      {transit && <TransitCard data={transit} />}
     </>
   );
 }

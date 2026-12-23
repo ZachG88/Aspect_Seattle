@@ -4,16 +4,14 @@ Every refresh reads the whole dataset, because a permit's status and dates
 can change long after it first appears.
 """
 
-import json
-from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlencode
-from urllib.request import urlopen
 from zoneinfo import ZoneInfo
 
 from db import connect
 from ingest.refresh import Record, refresh
+from ingest.source import Fetch, fetch_json
 
 KEY = "building_permits"
 METADATA_URL = "https://data.seattle.gov/api/views/76t5-zqzr.json"
@@ -47,13 +45,6 @@ COLUMNS = [
     *TEXT_COLUMNS,
     *DATE_COLUMNS,
 ]
-
-Fetch = Callable[[str], Any]
-
-
-def fetch_json(url: str) -> Any:
-    with urlopen(url, timeout=120) as response:
-        return json.load(response)
 
 
 def to_record(row: dict[str, Any]) -> Record:
@@ -112,6 +103,7 @@ def run(fetch: Fetch = fetch_json) -> int:
                 )
             )
             r.save(to_record(row) for row in page)
+            print(f"Read {r.records_saved} of {expected} permits.", flush=True)
 
         # Pages read either side of a source update may skip or repeat rows.
         if fetch(METADATA_URL)["rowsUpdatedAt"] != updated:
