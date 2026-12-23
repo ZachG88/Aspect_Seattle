@@ -5,9 +5,9 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 7:35 PM Pacific, in [PR 30](https://github.com/ZachG88/Aspect_Seattle/pull/30)
+**Last updated:** December 22, 2026, 7:50 PM Pacific, in [PR NNN](https://github.com/ZachG88/Aspect_Seattle/pull/NNN)
 
-**Now:** all four layers work from start to finish: building permits, which are on `main` ([PR 13](https://github.com/ZachG88/Aspect_Seattle/pull/13)), and street conditions, fire and medical activity and transit, which are on `dev`. Run the site locally and search a Seattle address. It shows permits, street requests and transit stops on a map, and a card for each layer. Fire and medical calls appear only as totals on their card, not on the map. The first three cards compare with past years and the whole city, and chart each past year and the last 60 months. The transit card compares with the middle Seattle address and charts trips by hour, because schedules have no past data. It is not online yet.
+**Now:** all four layers work from start to finish: building permits, which are on `main` ([PR 13](https://github.com/ZachG88/Aspect_Seattle/pull/13)), and street conditions, fire and medical activity and transit, which are on `dev`. Run the site locally and search a Seattle address. It shows permits, street requests and transit stops on a map, and a card for each layer. Fire and medical calls appear only as totals on their card, not on the map. The first three cards compare with past years and the whole city, and chart each past year and the last 60 months. The transit card compares with the middle Seattle address and charts trips by hour, because schedules have no past data. Above the map, a "What changed" view shows how each of the first three layers changed over 30, 60 and 90 days and a year, and whether that is unusual for Seattle. It is not online yet.
 
 This section describes the `dev` branch and changes when a pull request merges. For anything newer, see the [open pull requests](https://github.com/ZachG88/Aspect_Seattle/pulls) and [recent merges](https://github.com/ZachG88/Aspect_Seattle/pulls?q=is%3Apr+is%3Amerged+sort%3Aupdated-desc).
 
@@ -18,7 +18,7 @@ This section describes the `dev` branch and changes when a pull request merges. 
 | 1. Repo setup, schema and tests | ✅ Done ([PR 1](https://github.com/ZachG88/Aspect_Seattle/pull/1)) |
 | 2. Building permits, start to finish | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12) added the card and map) |
 | 3. Remaining three layers | ✅ Done: street conditions ([PR 24](https://github.com/ZachG88/Aspect_Seattle/pull/24)), fire and medical activity ([PR 28](https://github.com/ZachG88/Aspect_Seattle/pull/28)) and transit ([PR 29](https://github.com/ZachG88/Aspect_Seattle/pull/29)). The API, page and map have shared code for all layers ([PR 20](https://github.com/ZachG88/Aspect_Seattle/pull/20)) |
-| 4. "What changed" view and citywide comparisons | Not started, except comparisons on all four cards |
+| 4. "What changed" view and citywide comparisons | ✅ Done ([PR NNN](https://github.com/ZachG88/Aspect_Seattle/pull/NNN)). Here is [what counts as unusual](docs/data-sources.md#what-counts-as-unusual) |
 | 5. Plain-English summary | Not started |
 | 6. Public launch and feedback | Not started |
 
@@ -36,12 +36,13 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 ### Needs Zach
 
 - Try street conditions, using the steps in [PR 24](https://github.com/ZachG88/Aspect_Seattle/pull/24).
+- Try the "What changed" view, using the steps in [PR NNN](https://github.com/ZachG88/Aspect_Seattle/pull/NNN).
 - Try the transit card and map, using the steps in [PR 29](https://github.com/ZachG88/Aspect_Seattle/pull/29).
 - Before launch, send Sound Transit a question about its data terms. A draft is in the transit thread.
 
 ### Up next
 
-1. Build step 4, the "What changed" view and citywide comparisons.
+1. Build step 5, the plain-English summary.
 
 ### Known gaps
 
@@ -53,6 +54,7 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 - Fire and medical call groups go by what each type's name says, because the city publishes no list. Ask the Fire Department to confirm them before launch. If the city renames a common type, the load stops until we add the new name.
 - The transit terms do not say whether computing measures counts as changing the data. Ask Sound Transit before launch.
 - Before the transit API is public, it needs to pass on the [data terms](docs/data-sources.md#puget-sound-consolidated-gtfs-schedule), because anyone who gets the data from us must get the same terms.
+- Two common types of medical call stop appearing after May 31, 2025. The "What changed" view can call a drop in calls unusual when part of it is that change. It says so below the figures.
 - Transit schedules cover only current and coming service, so the transit card cannot compare with past years. The agency feeds also leave out Amtrak.
 
 ## Why
@@ -157,11 +159,11 @@ Needs Docker, [uv](https://docs.astral.sh/uv/) and Node 22. If Docker Desktop is
 cp .env.example .env
 docker compose up -d --wait
 uv run --env-file .env python -m db.migrate
+uv run --env-file .env python -m ingest.addresses          # about two minutes, before the others
 uv run --env-file .env python -m ingest.building_permits   # about a minute
-uv run --env-file .env python -m ingest.addresses          # about two minutes
 uv run --env-file .env python -m ingest.service_requests   # about two minutes
 uv run --env-file .env python -m ingest.fire_calls         # about two minutes
-uv run --env-file .env python -m ingest.transit            # about a minute, after the addresses
+uv run --env-file .env python -m ingest.transit            # about a minute
 uv run --env-file .env pytest
 uv run --env-file .env uvicorn api.main:app --reload   # http://localhost:8000/v1/health
 cd web && npm ci && npm run dev                        # http://localhost:3000

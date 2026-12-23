@@ -432,3 +432,145 @@ figcaption {
     background: Highlight;
   }
 }
+
+.what-changed > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.what-changed > ul > li {
+  padding: 1rem 0;
+  border-top: 1px solid #d9e0e6;
+}
+
+.what-changed > ul p {
+  margin: 0.25rem 0;
+}
+
+.what-changed .heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.what-changed .heading h3 {
+  margin: 0;
+}
+
+.what-changed caption {
+  text-align: left;
+}
+
+.what-changed :is(thead th, tbody th, td) {
+  padding-right: 0.4rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.what-changed td::first-letter {
+  text-transform: uppercase;
+}
+
+.verdict {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  color: #52606d;
+  background: #eef2f5;
+  border-radius: 0.75rem;
+  font-size: 0.8rem;
+}
+
+td .verdict {
+  display: block;
+  width: fit-content;
+}
+
+.verdict.unusual {
+  color: #fff;
+  background: #005a8f;
+  font-weight: 600;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+
+.what-changed :is(.here, .band, .middle) {
+  display: inline-block;
+  height: 14px;
+  vertical-align: -2px;
+}
+
+.what-changed .here {
+  width: 14px;
+  background: #1f2933;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.what-changed .here.unusual {
+  background: #005a8f;
+}
+
+.what-changed .band {
+  width: 22px;
+  height: 10px;
+  background: #c3ccd4;
+  border-radius: 4px;
+  vertical-align: 0;
+}
+
+.what-changed .middle {
+  width: 2px;
+  background: #52606d;
+}
+
+.strip .line {
+  position: relative;
+  height: 14px;
+  margin-top: 0.5rem;
+  background: linear-gradient(#d9e0e6, #d9e0e6) center / 100% 2px no-repeat;
+}
+
+.strip .line > span {
+  position: absolute;
+  top: 0;
+}
+
+.strip .line > .band {
+  top: 2px;
+}
+
+.strip .line > .here {
+  margin-left: -7px;
+}
+
+.strip .line > .middle {
+  margin-left: -1px;
+}
+
+.strip .scale {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  color: #52606d;
+  font-size: 0.8rem;
+}
+
+.strip .scale :last-child {
+  text-align: right;
+}
+
+@media (forced-colors: active) {
+  .what-changed :is(.here, .band, .middle) {
+    border: 1px solid CanvasText;
+  }
+
+  .what-changed .here {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}

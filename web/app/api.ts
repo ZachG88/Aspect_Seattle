@@ -1,6 +1,6 @@
 /**
  * Shapes returned by the API. See api/address.py, api/building_permits.py,
- * api/street_conditions.py and api/fire_calls.py.
+ * api/street_conditions.py, api/fire_calls.py and api/changes.py.
  */
 
 export type Address = { address: string; latitude: number; longitude: number };
@@ -151,6 +151,30 @@ export type FireCalls = {
   months: Month[];
 };
 
+export type LayerKey = "building_permits" | "service_requests" | "fire_calls";
+
+/** One layer over one period. Changes are shares: -0.5 means half as many. */
+export type Change = {
+  days: number;
+  period: Period;
+  count: number;
+  past: number[];
+  past_average: number | null;
+  change: number | null;
+  citywide: { low: number; middle: number; high: number; addresses: number } | null;
+  verdict: "unusual_rise" | "unusual_drop" | "typical" | "too_few" | null;
+  biggest_difference: {
+    name: Kind | Topic | CallGroup;
+    count: number;
+    past_average: number;
+  } | null;
+};
+
+export type Changes = {
+  layers: { key: LayerKey; source: Source; periods: Change[] }[];
+  not_loaded: LayerKey[];
+};
+
 export const GROUPS: Record<CallGroup, string> = {
   medical: "Medical",
   fire: "Fires and fire alarms",
@@ -221,6 +245,18 @@ export async function getReports(
     load<Transit>("/v1/transit"),
   ]);
   return { permits, streets, fire, transit };
+}
+
+/** What changed near a place, over every period at once. */
+export function getChanges(place: Address, signal: AbortSignal) {
+  const query = new URLSearchParams({
+    latitude: String(place.latitude),
+    longitude: String(place.longitude),
+  });
+  return fetchJson<Changes>(`/v1/changes?${query}`, { signal }).then(
+    (data): Loaded<Changes> => ({ data }),
+    (reason: Error): Loaded<Changes> => ({ error: reason.message }),
+  );
 }
 
 /** Fetch JSON, or throw an error whose message can be shown to the reader. */
