@@ -50,6 +50,7 @@ export default function Explorer() {
   const [compared, setCompared] = useState<Address[]>([]);
   const [comparing, setComparing] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const compareButton = useRef<HTMLButtonElement>(null);
 
@@ -108,12 +109,13 @@ export default function Explorer() {
     else setSearch({ address: text.trim(), add: comparing });
   }
 
+  /** One already there is replaced, which loads its figures again if they failed. */
   function add(found: Address) {
-    setCompared((list) =>
-      list.length >= MAX_PLACES || list.some((p) => p.address === found.address)
-        ? list
-        : [...list, found],
-    );
+    setCompared((list) => {
+      if (list.some((p) => p.address === found.address))
+        return list.map((p) => (p.address === found.address ? found : p));
+      return list.length < MAX_PLACES ? [...list, found] : list;
+    });
   }
 
   /** From the search box while comparing. It is then ready for the next one. */
@@ -130,7 +132,8 @@ export default function Explorer() {
     setAdded(null);
     setError(null);
     // The button pressed is about to go, so keep the keyboard nearby.
-    title.current?.focus();
+    const staysOpen = comparing || place || compared.length > 1;
+    (staysOpen ? title : input).current?.focus();
   }
 
   function showComparison(show: boolean) {
@@ -188,6 +191,7 @@ export default function Explorer() {
         <div className="row">
           <input
             id="address"
+            ref={input}
             value={text}
             onChange={(event) => setText(event.target.value)}
             autoComplete="street-address"

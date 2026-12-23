@@ -229,11 +229,8 @@ function layerCell({ changes }: Figures, key: LayerKey, days: number): Cell {
         <p>
           <Verdict change={change} />
         </p>
-        {change.change === null ? (
-          <p className="meta">{explain(change, noun)}</p>
-        ) : (
-          <Strip change={change} at={change.change} />
-        )}
+        {change.change !== null && <Strip change={change} at={change.change} />}
+        <p className="meta">{explain(change, noun)}</p>
       </>
     ),
   };

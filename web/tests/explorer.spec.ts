@@ -1811,3 +1811,52 @@ test("puts four places in columns when there is room, and stacks them on a phone
   );
   expect(overflow).toBe(0);
 });
+
+test("explains a typical count outside the city's range in a comparison", async ({ page }) => {
+  await open(page, {
+    address: findPlace,
+    changes: (route) =>
+      route.fulfill({
+        json: {
+          ...CHANGES,
+          layers: [layer("fire_calls", "Fire Calls", { change: placeOf(route) ? 0.1 : 0.6 })],
+        },
+      }),
+  });
+  await compare(page, 2);
+  const cells = row(page, "Fire and medical activity").getByRole("listitem");
+  await expect(cells.nth(0)).toContainText("Typical");
+  await expect(cells.nth(0)).toContainText(
+    "A bigger rise than at 9 in 10 Seattle addresses, but at least one past year was as high or higher.",
+  );
+  await expect(cells.nth(1)).toContainText("Within the range for 8 in 10 Seattle addresses.");
+});
+
+test("loads an address's figures again when it is added again", async ({ page }) => {
+  let broken = true;
+  await open(page, {
+    address: findPlace,
+    transit: (route) =>
+      broken && placeOf(route) === 1
+        ? route.fulfill({ status: 503, json: { detail: "Database unavailable" } })
+        : route.fulfill({ json: TRANSIT }),
+  });
+  await compare(page, 2);
+  const cells = row(page, "Transit").getByRole("listitem");
+  await expect(cells.nth(1)).toContainText("Database unavailable");
+  broken = false;
+  await search(page, PLACES[1].address);
+  await expect(cells.nth(1)).toContainText("1,630");
+  await expect(cells).toHaveCount(2);
+});
+
+test("moves the keyboard to the search box when the last address goes", async ({ page }) => {
+  await open(page, { address: findPlace });
+  await search(page, PLACES[0].address);
+  await page.getByRole("button", { name: "Add to comparison" }).click();
+  await search(page, "Nowhere");
+  await expect(page.getByRole("status")).toHaveText("Address not found");
+  await page.getByRole("button", { name: "Remove 1 PINE ST" }).click();
+  await expect(comparison(page)).toHaveCount(0);
+  await expect(page.getByLabel("Seattle address")).toBeFocused();
+});
