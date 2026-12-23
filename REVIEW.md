@@ -10,11 +10,14 @@ For every pull request into `dev`. The reviewer must not have written the code. 
 
 **Metrics**
 - [ ] Each metric counts what its label says, using columns confirmed in `docs/data-sources.md` and allowing for that dataset's caveats.
-- [ ] Every number shows its source, time window and last update, and has a comparison.
+- [ ] Every number shows its source, time window and last update.
+- [ ] Every number has a comparison, or the PR says it is still to come in step 4 of the README's build order.
+- [ ] The site and summary show no number that is missing from the API.
+- [ ] The site says what the data misses, and there is no overall neighborhood score.
 - [ ] No data, columns or results are invented. Gaps are stated.
 
 **Tests**
-- [ ] Every metric is tested against a small, hand-checked fixture.
+- [ ] New behavior is tested, and every metric is tested against a small, hand-checked fixture.
 - [ ] Tests do not use live websites.
 - [ ] No test was weakened or deleted to make it pass.
 
@@ -32,14 +35,15 @@ For every pull request into `dev`. The reviewer must not have written the code. 
 
 Post findings on the PR, each with the file and line, what goes wrong and how serious it is:
 
-- **Serious:** a bug, wrong metric, missing metric test, security or privacy problem, or work outside the PR's scope. Must be fixed before merging.
+- **Serious:** a bug, wrong metric, missing test for new behavior, weakened or deleted test, test that uses a live website, invented data, security or privacy problem, breach of the data terms or a README principle, or work outside the PR's task or version 1. Must be fixed before merging.
 - **Minor:** anything else. Does not block merging.
 
 If there are none, say so. Name anything you could not check.
 
-## Merging
+## Branches and merging
 
+- Branch from `dev` and open pull requests into `dev`, never `main`.
 - Merge into `dev` only when CI passes and no serious findings remain.
 - After two failed fix rounds, stop and ask Zach.
 - Always ask Zach before merging changes to database migrations, CI, dependencies, secrets, metric definitions, or data terms and privacy.
-- Only Zach merges `dev` into `main`.
+- At each milestone, open a `dev`-to-`main` PR with a plain summary, known risks and a short list of things for Zach to try. Only Zach merges it.
