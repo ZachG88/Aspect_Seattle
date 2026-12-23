@@ -5,7 +5,7 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 7:20 PM Pacific, in [PR NN](https://github.com/ZachG88/Aspect_Seattle/pull/NN)
+**Last updated:** December 22, 2026, 7:20 PM Pacific, in [PR 28](https://github.com/ZachG88/Aspect_Seattle/pull/28)
 
 **Now:** three of the four layers work from start to finish: building permits, which are on `main` ([PR 13](https://github.com/ZachG88/Aspect_Seattle/pull/13)), and street conditions and fire and medical activity, which are on `dev`. Run the site locally and search a Seattle address. It shows permits and street requests on a map, and a card for each layer that compares it to past years and the whole city. Fire and medical calls appear only as totals on their card, not on the map. The permits and fire and medical cards also chart each past year and the last 60 months. It is not online yet. Transit has data but does not appear on the site yet.
 
@@ -17,7 +17,7 @@ This section describes the `dev` branch and changes when a pull request merges. 
 |---|---|
 | 1. Repo setup, schema and tests | ✅ Done ([PR 1](https://github.com/ZachG88/Aspect_Seattle/pull/1)) |
 | 2. Building permits, start to finish | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12) added the card and map) |
-| 3. Remaining three layers | In progress: street conditions ([PR 24](https://github.com/ZachG88/Aspect_Seattle/pull/24)) and fire and medical activity ([PR NN](https://github.com/ZachG88/Aspect_Seattle/pull/NN)) work from start to finish, and transit data loads ([PR 18](https://github.com/ZachG88/Aspect_Seattle/pull/18)). The API, page and map have shared code for all layers ([PR 20](https://github.com/ZachG88/Aspect_Seattle/pull/20)) |
+| 3. Remaining three layers | In progress: street conditions ([PR 24](https://github.com/ZachG88/Aspect_Seattle/pull/24)) and fire and medical activity ([PR 28](https://github.com/ZachG88/Aspect_Seattle/pull/28)) work from start to finish, and transit data loads ([PR 18](https://github.com/ZachG88/Aspect_Seattle/pull/18)). The API, page and map have shared code for all layers ([PR 20](https://github.com/ZachG88/Aspect_Seattle/pull/20)) |
 | 4. "What changed" view and citywide comparisons | Not started, except comparisons on the permit and street cards |
 | 5. Plain-English summary | Not started |
 | 6. Public launch and feedback | Not started |
@@ -28,7 +28,7 @@ This section describes the `dev` branch and changes when a pull request merges. 
 |---|---|---|---|---|
 | Building permits | ✅ Done | ✅ Done ([PR 4](https://github.com/ZachG88/Aspect_Seattle/pull/4)) | ✅ Done ([PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6), more tests in [PR 11](https://github.com/ZachG88/Aspect_Seattle/pull/11)) | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12), charts in [PR 19](https://github.com/ZachG88/Aspect_Seattle/pull/19)) |
 | Street conditions | ✅ Done | ✅ Done ([PR 16](https://github.com/ZachG88/Aspect_Seattle/pull/16)) | ✅ Done ([PR 23](https://github.com/ZachG88/Aspect_Seattle/pull/23)) | ✅ Done ([PR 24](https://github.com/ZachG88/Aspect_Seattle/pull/24)) |
-| Fire and medical activity | ✅ Done | ✅ Done ([PR 17](https://github.com/ZachG88/Aspect_Seattle/pull/17)) | ✅ Done ([PR 25](https://github.com/ZachG88/Aspect_Seattle/pull/25)) | ✅ Done, card only ([PR NN](https://github.com/ZachG88/Aspect_Seattle/pull/NN)) |
+| Fire and medical activity | ✅ Done | ✅ Done ([PR 17](https://github.com/ZachG88/Aspect_Seattle/pull/17)) | ✅ Done ([PR 25](https://github.com/ZachG88/Aspect_Seattle/pull/25)) | ✅ Done, card only ([PR 28](https://github.com/ZachG88/Aspect_Seattle/pull/28)) |
 | Transit | ✅ Done ([what we found](docs/data-sources.md#replacement-feeds)) | ✅ Done ([PR 18](https://github.com/ZachG88/Aspect_Seattle/pull/18)) | Not started | Not started |
 
 Address search, which every card needs, is ready in the API ([PR 10](https://github.com/ZachG88/Aspect_Seattle/pull/10)). It uses the city's own address list, stored in our database, so typed addresses never leave our server.
