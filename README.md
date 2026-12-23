@@ -5,7 +5,7 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 6:50 PM Pacific, in [PR 18](https://github.com/ZachG88/Aspect_Seattle/pull/18)
+**Last updated:** December 22, 2026, 6:50 PM Pacific, in [PR 19](https://github.com/ZachG88/Aspect_Seattle/pull/19)
 
 **Now:** building permits, the first of four layers, work from start to finish and are on `main` ([PR 13](https://github.com/ZachG88/Aspect_Seattle/pull/13)). Run the site locally, search a Seattle address, and it shows nearby permits on a map with a card comparing them to past years and the whole city. Charts show each past year and the last 60 months. It is not online yet.
 
@@ -26,7 +26,7 @@ This section describes the `dev` branch and changes when a pull request merges. 
 
 | Layer | Source checked | Ingestion | API | Card and map |
 |---|---|---|---|---|
-| Building permits | ✅ Done | ✅ Done ([PR 4](https://github.com/ZachG88/Aspect_Seattle/pull/4)) | ✅ Done ([PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6), more tests in [PR 11](https://github.com/ZachG88/Aspect_Seattle/pull/11)) | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12), charts in [PR 18](https://github.com/ZachG88/Aspect_Seattle/pull/18)) |
+| Building permits | ✅ Done | ✅ Done ([PR 4](https://github.com/ZachG88/Aspect_Seattle/pull/4)) | ✅ Done ([PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6), more tests in [PR 11](https://github.com/ZachG88/Aspect_Seattle/pull/11)) | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12), charts in [PR 19](https://github.com/ZachG88/Aspect_Seattle/pull/19)) |
 | Street conditions | ✅ Done | Not started | Not started | Not started |
 | Fire and medical activity | ✅ Done | Not started | Not started | Not started |
 | Transit | ✅ Done ([what we found](docs/data-sources.md#replacement-feeds)) | Not started | Not started | Not started |
