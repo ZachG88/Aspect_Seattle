@@ -143,6 +143,25 @@ def test_gives_places_only_as_totals_per_square(dataset):
         assert f'"{number}"' not in get().text
 
 
+def test_counts_every_full_month_the_source_covers(dataset):
+    load()
+    months = get().json()["months"]
+    # November 2021 is before the last 60 months, and December 2026 is unfinished.
+    assert len(months) == 60
+    assert (months[0]["first_day"], months[-1]["first_day"]) == (
+        "2021-12-01",
+        "2026-11-01",
+    )
+    assert {
+        m["first_day"]: (m["nearby"], m["citywide"]) for m in months if m["citywide"]
+    } == {
+        "2022-12-01": (1, 1),
+        "2025-11-01": (1, 1),
+        "2025-12-01": (2, 3),
+        "2026-11-01": (2, 2),  # "first-moment" and "too-early"
+    }
+
+
 def test_every_stored_type_has_a_topic():
     assert set(TOPICS) == {*CURRENT_TYPES, *RETIRED_TYPES}
 

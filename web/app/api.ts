@@ -60,7 +60,7 @@ export type Topic =
   | "streetlights"
   | "overgrown_plants";
 
-type RequestCounts = {
+export type RequestCounts = {
   requests: number;
   past: (Period & { requests: number })[];
   past_average: number | null;
@@ -84,6 +84,8 @@ export type StreetConditions = {
   };
   citywide: RequestCounts;
   citywide_without_location: number;
+  /** Up to 60 full months, oldest first, whatever the period is. */
+  months: Month[];
   squares: Square[];
 };
 

@@ -1,5 +1,17 @@
-import { type StreetConditions, type Topic, TOPICS } from "./api";
+import {
+  type RequestCounts,
+  type StreetConditions,
+  type Topic,
+  TOPICS,
+} from "./api";
 import { Comparison, formatPeriod, SourceNote } from "./card-parts";
+import Trends, { type History } from "./trends";
+
+const toHistory = ({ requests, past, past_average }: RequestCounts): History => ({
+  now: requests,
+  past: past.map((year) => ({ last_day: year.last_day, count: year.requests })),
+  past_average,
+});
 
 export default function StreetCard({
   data,
@@ -35,6 +47,15 @@ export default function StreetCard({
           ["Citywide", { ...citywide, now: citywide.requests }],
         ]}
       />
+
+      <Trends
+        noun="street requests"
+        period={period}
+        nearby={toHistory(nearby)}
+        citywide={toHistory(citywide)}
+        months={data.months}
+      />
+
       <Comparison
         caption="Nearby requests by topic"
         heading="Topic"
@@ -51,7 +72,8 @@ export default function StreetCard({
           times, and some are never reported. The count covers only the topics
           above. It leaves out requests entered by city staff, and reports about
           encampments. Citywide figures may include a few requests from just
-          outside Seattle. Overgrown plants may look lower since August 2026, when
+          outside Seattle. Past years go back only to November 2021, when all
+          nine topics could first be compared. Overgrown plants may look lower since August 2026, when
           the city added a separate type for plants near power lines.{" "}
           {data.citywide_without_location > 0 &&
             `Nearby counts leave out requests with no location: ${data.citywide_without_location} citywide in this period.`}
