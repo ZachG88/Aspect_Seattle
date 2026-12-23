@@ -9,9 +9,9 @@ import {
   type Kind,
   type Permit,
   type Square,
+  type Stop,
   type Topic,
   TOPICS,
-  type Stop,
 } from "./api";
 
 const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
@@ -348,7 +348,7 @@ export default function LayerMap(props: Props) {
           </p>
         )}
       </div>
-      {most > 0 && (
+      {most > 0 && shown.squares && !failed && (
         <p className="hint">
           <span
             className="swatch"

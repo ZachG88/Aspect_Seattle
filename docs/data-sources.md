@@ -129,7 +129,7 @@ ID `kzjm-xkqj` · [dataset](https://data.seattle.gov/d/kzjm-xkqj) · [metadata](
 
 - The number of calls recorded drops by about two thirds on a few days, such as 2020-06-21 and 2024-09-19 (92 calls each). *Inference:* some calls are missing on those days.
 
-**What we store:** each call's number, time, point and broad group, from January 1 six years back through the last finished day. We never ask for `address` or `report_location`, and we drop the exact type after grouping. The site shows exact totals within half a mile, never a single call, its address or its point.
+**What we store:** each call's number, time, point and broad group, from January 1 six years back through the last finished day. We never ask for `address` or `report_location`, and we drop the exact type after grouping. The site shows exact totals within half a mile, never a single call, its address or its point. The API accepts no smaller distance and no period under 30 days.
 
 - **Medical:** types that name aid, medics, patients, a nurse line or an ambulance company ("AMR"), plus poison control, the crisis center and "Triaged Incident" (*inference*).
 - **Fires and fire alarms:** types that name a fire, burning or a fire alarm, including false alarms.
@@ -212,7 +212,7 @@ Dates come from `feed_info`, except Washington State Ferries, which has no `feed
 - **Nearby** means within half a mile, in a straight line.
 - **Typical day:** of the next 42 days that every feed covers, the one closest to each feed's usual (median) number of trips. The earliest wins a tie. A shorter window could settle on a school holiday, when Metro's school routes (981 to 989) do not run.
 - **Trips:** trips that someone can board at a nearby stop. Each counts once, however many nearby stops it makes, and a doubled ferry sailing counts once. A trip belongs to the day it is scheduled under, even after midnight. **Evening** trips have a nearby departure at 7 PM or later on a weekday.
-- **Weekend trips:** the average of the typical Saturday and the typical Sunday, so it is trips per weekend day and compares fairly with a weekday. For the citywide comparison, each address's average comes first, then the middle one. The two days are close at almost every address: in the 2026-12-23 load, they differed by more than 20% at 4 of the 2,000 sampled. Single routes can differ more (the G Line has 166 trips on Saturday and 88 on Sunday), so the API also gives both days for each route.
+- **Weekend trips:** the average of the typical Saturday and the typical Sunday, so it is trips per weekend day and compares fairly with a weekday. For the citywide comparison, each address's average comes first, then the middle one. The two days are close at almost every address: in the 2026-12-23 load, the day with fewer trips was more than 20% below the other at 4 of the 2,000 sampled. Single routes can differ more (the G Line has 166 trips on Saturday and 88 on Sunday), so the API also gives both days for each route.
 - **Frequent routes:** routes with at least 52 weekday departures from 6 AM up to 7 PM, in one direction at one nearby stop. That averages one every 15 minutes; it does not promise even gaps.
 - **Trips by hour:** each trip counts once, in the clock hour it first leaves a nearby stop. Trips after midnight move to the early hours, so 25:10 counts at 1 AM. The hours add up to the weekday and weekend figures. There is no citywide figure by hour.
 - **Citywide comparison:** the middle value among 2,000 addresses from the city's list. They are picked by a hash of the address ID, so they stay the same between refreshes.
@@ -238,7 +238,7 @@ Checked 2026-12-23. Search runs on our own server, so a typed address is never s
 
 **Map background:** [OpenFreeMap](https://openfreemap.org/tos/), free with no key. It comes "as-is" and may stop without notice. A visitor's browser contacts it directly, so OpenFreeMap can see their IP address and which part of the map they view, but not the address they typed. If it fails, the site still shows the card and the list. The map credits OpenFreeMap, OpenMapTiles and OpenStreetMap.
 
-**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits` and `/v1/street-conditions` take coordinates in their URLs. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
+**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits`, `/v1/street-conditions` and `/v1/fire-calls` take coordinates in their URLs. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
 
 ## How this was checked
 

@@ -18,6 +18,7 @@ from api.comparison import (
     load_source,
     snapshot,
 )
+from api.trend import Month, monthly_counts
 
 router = APIRouter()
 
@@ -92,6 +93,7 @@ class StreetConditions(BaseModel):
     nearby: NearbyCounts
     citywide: Counts
     citywide_without_location: int
+    months: list[Month]
     squares: list[Square]
 
 
@@ -107,7 +109,8 @@ def street_conditions(
     `past` holds the same dates in up to five previous years, as far back as the
     source is comparable. `squares` gives places as totals only, never a single
     request's point or address. `citywide_without_location` requests cannot
-    appear in any nearby count.
+    appear in any nearby count. `months` holds up to 60 full months, whatever
+    `days` is.
     """
     with snapshot() as cur:
         return _report(cur, latitude, longitude, radius_miles, days)
@@ -153,6 +156,7 @@ def _report(
             )
         ),
         citywide_without_location=count(cur, KEY, current, "location IS NULL", {}),
+        months=monthly_counts(cur, KEY, here),
         squares=squares,
     )
 
