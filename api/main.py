@@ -3,6 +3,7 @@
 import psycopg
 from fastapi import APIRouter, FastAPI, HTTPException
 
+from api import address, building_permits
 from db import connect
 
 v1 = APIRouter(prefix="/v1")
@@ -18,6 +19,9 @@ def health() -> dict[str, str]:
         raise HTTPException(503, "Database unavailable") from error
     return {"status": "ok"}
 
+
+v1.include_router(address.router)
+v1.include_router(building_permits.router)
 
 app = FastAPI(title="Aspect Seattle", version="0.1.0")
 app.include_router(v1)

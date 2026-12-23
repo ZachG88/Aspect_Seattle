@@ -77,6 +77,25 @@ class Refresh:
             )
         self.records_saved += len(rows)
 
+    def delete_unseen(self) -> None:
+        """Delete records this refresh did not save.
+
+        Only for a refresh that reads the whole source: a record missing from it
+        is one the publisher has withdrawn.
+        """
+        self.conn.execute(
+            "DELETE FROM source_record WHERE dataset_key = %s"
+            " AND last_seen_run_id <> %s",
+            [self.dataset_key, self.run_id],
+        )
+
+    def count(self) -> int:
+        """Count the records stored for this dataset."""
+        return self.conn.execute(
+            "SELECT count(*) FROM source_record WHERE dataset_key = %s",
+            [self.dataset_key],
+        ).fetchone()[0]
+
 
 @contextmanager
 def refresh(dataset_key: str, database_url: str | None = None) -> Iterator[Refresh]:

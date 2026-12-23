@@ -57,6 +57,10 @@ ID `76t5-zqzr` · [dataset](https://data.seattle.gov/d/76t5-zqzr) · [metadata](
 - Some dates are placeholders: 5 issue dates fall before 1990, the earliest being 1900-01-01.
 - `applieddate` is empty on 46,347 rows. Yearly counts are low before 2006, so do not treat earlier years as complete.
 - The metadata says `description` and `estprojectcost` can change, and that long descriptions are cut off.
+- Do not add up `housingunits` across permits. One project can hold several permits that each carry its units: at 1001 S Jackson St, the demolition permit (6982287-DM) lists 71 new homes and the construction permit (6982286-CN) lists 70.
+- An update leaves out permits issued that same day. The 2026-12-21 evening update, a Monday, had none dated 2026-12-21. *Inference:* the data is complete through the day before the update.
+
+**What we store:** every permit, with its number, issue date, point, class, type, status, address, city link, and application and completion dates. We do not download `contractorcompanyname` or `description`: some descriptions contain residents' names and phone numbers. The city link leads to the description.
 
 ## Customer Service Requests
 
@@ -142,6 +146,20 @@ Everett Transit and Intercity Transit had no stops in Seattle.
 **What merging needs:** the guide warns that agencies reuse the same stop and trip IDs, so prefix every ID by feed. The same station also appears once per feed, so nearby stops must be matched to avoid double counting.
 
 **Gap:** the agency feeds were not opened. The King County Metro and Sound Transit links redirect to `metro.kingcounty.gov` and `feeds.soundtransit.org`, which were blocked from the environment used for this check.
+
+## Address search
+
+Checked 2026-12-23. Search runs on our own server, so a typed address is never sent to another service. It uses two City of Seattle datasets, both free and with no key.
+
+- **[Active Addresses (MAF)](https://data.seattle.gov/d/e96i-whw5):** 291,583 addresses in Seattle and nearby cities, each with a point. `MAF_ID` is present and unique on every row, and no row lacks a point. We store the address, ZIP code and point. The description says "Data refreshed daily"; it was last edited 2026-12-22 at 5:51 AM Pacific.
+- **[Seattle City Council Districts including Water](https://data-seattlecitygis.opendata.arcgis.com/datasets/d814188c70264f4a8359d9b28944eb33):** 7 areas that together cover the city. We keep only the 231,203 addresses inside them. The list's own `CITY` column is not enough: 11,625 rows say Seattle but are outside the city. The version without water leaves out piers and houseboats, and the "Seattle City Limits" file has only lines.
+- **Accuracy:** of 600 random addresses with a permit issued since 2024, the list had 599. For permits issued since 2020 whose address is written the same way in both datasets, the median distance between the two points is 1.3 m, and 7 of 30,431 are over 100 m apart.
+- **Terms:** both name "City of Seattle, Enterprise Data" as the source and say the city makes "no representation or warranty" on accuracy. **Gap:** unlike the datasets above, neither states a license. *Inference:* the Open Data Policy covers them. Confirm with the city before launch.
+- **Limits:** a house number that is not in the list is not found, and street crossings are not supported. New addresses appear once the city adds them and we refresh.
+
+**Map background:** [OpenFreeMap](https://openfreemap.org/tos/), free with no key. It comes "as-is" and may stop without notice. A visitor's browser contacts it directly, so OpenFreeMap can see their IP address and which part of the map they view, but not the address they typed. If it fails, the site still shows the card and the list. The map credits OpenFreeMap, OpenMapTiles and OpenStreetMap.
+
+**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits` takes coordinates in its URL. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
 
 ## How this was checked
 

@@ -1,7 +1,54 @@
 # Aspect Seattle
 See what is actually happening around any Seattle address, with a source for every number.
 
-> Status: early build. The repository, database schema and tests are set up. No data layer exists yet.
+## Current status
+
+[![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
+
+**Last updated:** December 22, 2026, 5:20 PM Pacific, in [PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12)
+
+**Now:** building permits, the first of four layers, work from start to finish. Run the site locally, search a Seattle address, and it shows nearby permits on a map with a card comparing them to past years and the whole city. It is not online yet.
+
+This section describes the `dev` branch and changes when a pull request merges. For anything newer, see the [open pull requests](https://github.com/ZachG88/Aspect_Seattle/pulls) and [recent merges](https://github.com/ZachG88/Aspect_Seattle/pulls?q=is%3Apr+is%3Amerged+sort%3Aupdated-desc).
+
+### Build steps
+
+| Step | Status |
+|---|---|
+| 1. Repo setup, schema and tests | ✅ Done ([PR 1](https://github.com/ZachG88/Aspect_Seattle/pull/1)) |
+| 2. Building permits, start to finish | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12) added the card and map) |
+| 3. Remaining three layers | Not started |
+| 4. "What changed" view and citywide comparisons | Not started, except permit comparisons on the card |
+| 5. Plain-English summary | Not started |
+| 6. Public launch and feedback | Not started |
+
+### Layers
+
+| Layer | Source checked | Ingestion | API | Card and map |
+|---|---|---|---|---|
+| Building permits | ✅ Done | ✅ Done ([PR 4](https://github.com/ZachG88/Aspect_Seattle/pull/4)) | ✅ Done ([PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6), more tests in [PR 11](https://github.com/ZachG88/Aspect_Seattle/pull/11)) | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12)) |
+| Street conditions | ✅ Done | Not started | Not started | Not started |
+| Fire and medical activity | ✅ Done | Not started | Not started | Not started |
+| Transit | Partly: agency feeds not opened yet | Not started | Not started | Not started |
+
+Address search, which every card needs, is ready in the API ([PR 10](https://github.com/ZachG88/Aspect_Seattle/pull/10)). It uses the city's own address list, stored in our database, so typed addresses never leave our server.
+
+### Needs Zach
+
+- Try building permits, using the list in the `dev` to `main` pull request once it opens.
+
+### Up next
+
+1. Open the `dev` to `main` pull request for building permits.
+2. Start the remaining three layers.
+
+### Known gaps
+
+- Before launch, keep search locations out of the server logs and limit how often one visitor can search. See [what we keep about searches](docs/data-sources.md#address-search).
+- The city's address list states no license. Confirm its terms with the city before launch.
+- Nothing refreshes the data nightly yet. That needs a choice of host.
+- Permit data is treated as complete through the day before the city's last update. That rests on one observed update, so check more before showing the latest days as complete.
+- The transit terms do not say whether computing measures counts as changing the data. Ask Sound Transit before launch.
 
 ## Why
 
@@ -101,9 +148,12 @@ Needs Docker, [uv](https://docs.astral.sh/uv/) and Node 22.
 cp .env.example .env
 docker compose up -d --wait
 uv run --env-file .env python -m db.migrate
+uv run --env-file .env python -m ingest.building_permits   # about a minute
+uv run --env-file .env python -m ingest.addresses          # about two minutes
 uv run --env-file .env pytest
 uv run --env-file .env uvicorn api.main:app --reload   # http://localhost:8000/v1/health
 cd web && npm ci && npm run dev                        # http://localhost:3000
+cd web && npm run build && npm test                    # first time: npx playwright install chromium
 ```
 
 Schema changes go in a new numbered file in `db/migrations/`. Never edit one that has been merged.
