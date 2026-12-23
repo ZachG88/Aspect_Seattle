@@ -37,6 +37,7 @@ export default function ChangeCard({
       <Comparison
         caption="Is that unusual?"
         heading="Area"
+        period={period}
         years={nearby.past.length}
         rows={[
           ["Nearby", { ...nearby, now: nearby.issued }],

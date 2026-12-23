@@ -20,7 +20,7 @@ import {
   type Transit,
 } from "./api";
 import { NotLoaded, placeMiles, PLACES_CAVEAT, PlaceSources } from "./attractions-card";
-import { formatPeriod, SourceNote } from "./card-parts";
+import { about, against, baseline, formatPeriod, SourceNote, yearRule } from "./card-parts";
 import { type CityData, kindCounts } from "./city";
 import { changeShade, dollars, parkShare } from "./city-figures";
 import { HOMES_LEFT_OUT, HOMES_NOTE } from "./homes";
@@ -31,6 +31,7 @@ import {
   LAYERS,
   number,
   percent,
+  REQUESTS_NOTE,
   Strip,
   StripLegend,
   UnusualRule,
@@ -187,7 +188,16 @@ export default function Comparison({
         </p>
       </details>
       <p className="meta">
-        Changes are against the same dates in past years.
+        Changes are against the average for the same dates in the years named
+        with each count.
+        {yearRule([
+          ...changes.flatMap(({ layers }) =>
+            layers.flatMap(({ periods }) =>
+              periods.flatMap((one) => (one.days === days ? [one.period] : [])),
+            ),
+          ),
+          ...areaCounts.map(({ period }) => period),
+        ])}
         {areas > 0 &&
           " Places differ in size, so compare the changes, not the counts."}
       </p>
@@ -196,8 +206,8 @@ export default function Comparison({
         citywide={addresses.length > 0}
       />
 
-      <Row title="Street conditions" places={places} cells={layer("service_requests")}>
-        More requests can mean more neighbors reporting, not worse streets.
+      <Row title="Street requests" places={places} cells={layer("service_requests")}>
+        {REQUESTS_NOTE}
       </Row>
       <Row title="Fire and medical activity" places={places} cells={layer("fire_calls")}>
         Area totals only, never a single call. Most calls are medical. More calls
@@ -374,7 +384,11 @@ function layerCell({ changes }: Figures, key: LayerKey, days: number): Cell {
           instead={change.verdict === "too_few" ? "Too few to judge" : null}
         >
           {number(change.count)} {noun}
-          {usually(change.past_average)}
+          {against(
+            change.past_average,
+            null,
+            baseline(change.period, change.past.length),
+          )}
         </Figure>
         {change.verdict !== "too_few" && (
           <p>
@@ -403,18 +417,19 @@ function areaCell(
   const figures = layer?.neighborhoods[name];
   if (!layer || !figures) return { dates: null, body: <p>Not loaded yet.</p> };
   const { count, change, past_average, per_square_mile: rate } = figures;
+  const years = baseline(layer.period, layer.past_periods.length);
   return {
     dates: formatPeriod(layer.period),
     body: (
       <>
         <Figure change={change} instead={changeShade(figures).text}>
           {count === null
-            ? past_average !== null && `Usually about ${number(past_average)}`
-            : `${number(count)} ${LAYERS[key].noun}${usually(past_average)}`}
+            ? past_average !== null && `The ${years} is about ${about(past_average)}`
+            : `${number(count)} ${LAYERS[key].noun}${against(past_average, null, years)}`}
         </Figure>
         {rate !== null && <p>{number(rate)} per square mile</p>}
         {change !== null && (
-          // No map color, because its strip marks the usual count with the line
+          // No map color, because its strip marks the average with the line
           // that means the middle Seattle address here.
           <Strip change={{ citywide: null, verdict: null }} at={change} />
         )}
@@ -422,9 +437,6 @@ function areaCell(
     ),
   };
 }
-
-const usually = (average: number | null) =>
-  average === null ? "" : `, usually about ${number(average)}`;
 
 /**
  * The change comes first, because it can be compared between places of any

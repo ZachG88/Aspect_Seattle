@@ -7,6 +7,7 @@ import {
   type Month,
   type Period,
 } from "./api";
+import { about, baseline } from "./card-parts";
 
 /** One area's count now and on the same dates in each past year. */
 export type History = {
@@ -94,8 +95,8 @@ function Years({
       </ul>
       {counts.past_average !== null && (
         <p className="meta key">
-          <span className="average" /> Past average:{" "}
-          {number(counts.past_average)}
+          <span className="average" /> {baseline(period, counts.past.length)}:{" "}
+          {about(counts.past_average)}
         </p>
       )}
     </figure>
