@@ -5,11 +5,7 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-<<<<<<< HEAD
 **Last updated:** December 22, 2026, 6:55 PM Pacific, in [PR 22](https://github.com/ZachG88/Aspect_Seattle/pull/22)
-=======
-**Last updated:** December 22, 2026, 6:49 PM Pacific, in [PR 20](https://github.com/ZachG88/Aspect_Seattle/pull/20)
->>>>>>> origin/dev
 
 **Now:** building permits, the first of four layers, work from start to finish and are on `main` ([PR 13](https://github.com/ZachG88/Aspect_Seattle/pull/13)). Run the site locally, search a Seattle address, and it shows nearby permits on a map with a card comparing them to past years and the whole city. It is not online yet. Street conditions and fire and medical activity can be loaded but do not appear on the site yet.
 
