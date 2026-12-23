@@ -5,7 +5,7 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 4:35 PM Pacific, in [PR 7](https://github.com/ZachG88/Aspect_Seattle/pull/7)
+**Last updated:** December 22, 2026, 4:32 PM Pacific, in [PR 7](https://github.com/ZachG88/Aspect_Seattle/pull/7)
 
 **Now:** building permits, the first of four layers. The data downloads into the database and the API serves it. The site shows no data yet.
 
@@ -18,7 +18,7 @@ This section describes the `dev` branch and changes when a pull request merges. 
 | 1. Repo setup, schema and tests | ✅ Done ([PR 1](https://github.com/ZachG88/Aspect_Seattle/pull/1)) |
 | 2. Building permits, start to finish | 🔨 In progress |
 | 3. Remaining three layers | Not started |
-| 4. "What changed" view and citywide comparisons | Not started |
+| 4. "What changed" view and citywide comparisons | Not started, except permit comparisons in the API |
 | 5. Plain-English summary | Not started |
 | 6. Public launch and feedback | Not started |
 
@@ -26,7 +26,7 @@ This section describes the `dev` branch and changes when a pull request merges. 
 
 | Layer | Source checked | Ingestion | API | Card and map |
 |---|---|---|---|---|
-| Building permits | ✅ Done | ✅ Done ([PR 4](https://github.com/ZachG88/Aspect_Seattle/pull/4)) | ✅ Done ([PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6)) | 🔨 Built, no pull request yet |
+| Building permits | ✅ Done | ✅ Done ([PR 4](https://github.com/ZachG88/Aspect_Seattle/pull/4)) | 👀 Merged, review not finished ([PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6)) | 🔨 Built, no pull request yet |
 | Street conditions | ✅ Done | Not started | Not started | Not started |
 | Fire and medical activity | ✅ Done | Not started | Not started | Not started |
 | Transit | Partly: agency feeds not opened yet | Not started | Not started | Not started |
@@ -35,6 +35,7 @@ Address search, which every card needs, is in review ([PR 8](https://github.com/
 
 ### Needs Zach
 
+- Confirm the permit metric definitions in [PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6), such as "nearby" meaning within half a mile. This can wait until its review is clear.
 - Approve sending the addresses people type to the U.S. Census Bureau, which finds their location, in [PR 8](https://github.com/ZachG88/Aspect_Seattle/pull/8). This can wait until its review is clear.
 
 ### Up next
