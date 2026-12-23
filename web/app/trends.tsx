@@ -234,7 +234,7 @@ function Line({
 }
 
 /** The next 1, 2 or 5 followed by zeros, so the top of the scale is easy to read. */
-function roundUp(value: number) {
+export function roundUp(value: number) {
   const unit = 10 ** Math.floor(Math.log10(Math.max(value, 1)));
   return [1, 2, 5, 10].map((step) => step * unit).find((step) => step >= value)!;
 }
