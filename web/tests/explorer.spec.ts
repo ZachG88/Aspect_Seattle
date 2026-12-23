@@ -138,7 +138,36 @@ const STREETS = {
   },
   citywide: { requests: 33998, past: [], past_average: 31886.3 },
   citywide_without_location: 4,
+  months: [
+    { first_day: "2026-10-01", nearby: 700, citywide: 12000 },
+    { first_day: "2026-11-01", nearby: 650, citywide: 11000 },
+  ],
   squares: [] as object[],
+};
+
+const FIRE = {
+  source: { ...REPORT.source, name: "Seattle Real Time Fire 911 Calls" },
+  period: { first_day: "2026-09-23", last_day: "2026-12-21" },
+  radius_miles: 0.5,
+  nearby: {
+    calls: 3214,
+    past: [
+      { first_day: "2025-09-23", last_day: "2025-12-21", calls: 3252 },
+      { first_day: "2024-09-23", last_day: "2024-12-21", calls: 3568 },
+    ],
+    past_average: 3410,
+    by_group: {
+      medical: { calls: 2439, past_average: 2690.5 },
+      fire: { calls: 472, past_average: 521.6 },
+      other: { calls: 303, past_average: 197.9 },
+    },
+  },
+  citywide: { calls: 28800, past: [], past_average: 29484.8 },
+  citywide_without_location: 39,
+  months: [
+    { first_day: "2026-10-01", nearby: 1070, citywide: 9600 },
+    { first_day: "2026-11-01", nearby: 1040, citywide: 9400 },
+  ],
 };
 
 type Options = {
@@ -148,6 +177,8 @@ type Options = {
   permits?: (route: Route) => Promise<void> | undefined;
   streets?: object;
   streetsRoute?: (route: Route) => Promise<void>;
+  fire?: object;
+  fireRoute?: (route: Route) => Promise<void>;
   map?: (route: Route) => Promise<void>;
 };
 
@@ -180,6 +211,11 @@ async function open(page: Page, options: Options = {}) {
     "**/v1/street-conditions?*",
     options.streetsRoute ??
       ((route) => route.fulfill({ json: { ...STREETS, ...options.streets } })),
+  );
+  await page.route(
+    "**/v1/fire-calls?*",
+    options.fireRoute ??
+      ((route) => route.fulfill({ json: { ...FIRE, ...options.fire } })),
   );
   await page.goto("/");
   return asked;
@@ -223,6 +259,8 @@ const clickNorth = (page: Page) => clickAt(page, 0.3);
 const card = (page: Page) => page.getByRole("region", { name: "Change" });
 const streetCard = (page: Page) =>
   page.getByRole("region", { name: "Street conditions", exact: true });
+const fireCard = (page: Page) =>
+  page.getByRole("region", { name: "Fire and medical activity" });
 
 test("shows each number with its comparison, dates and source", async ({
   page,
@@ -536,6 +574,7 @@ test("shows street requests with their comparisons, limits and source", async ({
     "More requests can mean more neighbors reporting, not worse streets.",
     "one problem can be reported many times",
     "leaves out requests entered by city staff, and reports about encampments",
+    "Past years go back only to November 2021",
     "Overgrown plants may look lower since August 2026",
     "no location: 4 citywide",
     "Updated by the city Dec 21, 2026, 6:00 PM.",
@@ -564,13 +603,98 @@ test("keeps the permits when street requests fail", async ({ page }) => {
   await expect(page.getByRole("checkbox", { name: "Street requests" })).toHaveCount(0);
 });
 
+test("shows fire and medical totals with their comparison and limits", async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/v1/fire-calls")) asked.push(request.url());
+  });
+  await open(page);
+  await search(page);
+  const fire = fireCard(page);
+  await expect(fire).toContainText("3,214 fire and medical calls within 0.5 miles");
+  await expect(fire).toContainText("Sep 23, 2026 to Dec 21, 2026");
+  await expect(fire.getByRole("row")).toHaveText([
+    "AreaThis periodSame time of year, average of past 2 years",
+    "Nearby3,2143,410",
+    "Citywide28,80029,484.8",
+    "GroupThis periodSame time of year, average of past 2 years",
+    "Medical2,4392,690.5",
+    "Fires and fire alarms472521.6",
+    "Everything else303197.9",
+  ]);
+  for (const text of [
+    "not confirmed fires or injuries, and they include false alarms",
+    "stop appearing after May 31, 2025",
+    "Single calls are never listed or put on the map.",
+    "no location: 39 citywide",
+    "Updated by the city Dec 21, 2026, 6:00 PM.",
+  ])
+    await expect(fire).toContainText(text);
+  await expect(
+    fire.getByRole("link", { name: "Seattle Real Time Fire 911 Calls" }),
+  ).toHaveAttribute("href", FIRE.source.url);
+  await expect(fire.getByRole("group", { name: "Nearby calls, by year" })).toContainText(
+    "20263,214",
+  );
+  await expect(fire.getByRole("group", { name: "Nearby calls, by month" })).toBeVisible();
+  expect(asked).toHaveLength(1);
+  expect(new URL(asked[0]).search).toBe(
+    "?latitude=47.6&longitude=-122.33&radius_miles=0.5&days=90",
+  );
+});
+
+test("shows the fire card alone, without a map, when the others fail", async ({
+  page,
+}) => {
+  const down = (route: Route) =>
+    route.fulfill({ status: 503, json: { detail: "Database unavailable" } });
+  await open(page, {
+    permits: down,
+    streetsRoute: down,
+    transit: down,
+    fire: {
+      nearby: { ...FIRE.nearby, calls: 1 },
+      citywide_without_location: 0,
+      source: { ...FIRE.source, last_attempt_failed: true },
+    },
+  });
+  await search(page);
+  await expect(page.getByRole("status").first()).toContainText(
+    "Showing results near 1 PINE ST.",
+  );
+  await expect(fireCard(page)).toContainText("1 fire and medical call within");
+  await expect(fireCard(page)).toContainText("latest update failed");
+  await expect(fireCard(page)).not.toContainText("no location");
+  await expect(mapOf(page)).toHaveCount(0);
+});
+
+test("keeps the other cards when fire and medical calls fail", async ({ page }) => {
+  await open(page, {
+    fireRoute: (route) =>
+      route.fulfill({
+        status: 503,
+        json: { detail: "Fire and medical calls have not been loaded yet" },
+      }),
+  });
+  await search(page);
+  await expect(page.getByRole("status").first()).toHaveText(
+    "Showing results near 1 PINE ST. Fire and medical activity: Fire and medical calls have not been loaded yet",
+  );
+  await expect(card(page)).toContainText("12 building permits");
+  await expect(streetCard(page)).toBeVisible();
+  await expect(fireCard(page)).toHaveCount(0);
+  await expect(mapOf(page)).toBeVisible();
+});
+
 test("shows no figures or map when every layer fails", async ({ page }) => {
   const down = (route: Route) =>
     route.fulfill({ status: 503, json: { detail: "Database unavailable" } });
-  await open(page, { permits: down, streetsRoute: down, transit: down });
+  await open(page, { permits: down, streetsRoute: down, fireRoute: down, transit: down });
   await search(page);
   await expect(page.getByRole("status")).toHaveText(
-    "Building permits: Database unavailable Street conditions: Database unavailable Transit: Database unavailable",
+    "Building permits: Database unavailable Street conditions: Database unavailable Fire and medical activity: Database unavailable Transit: Database unavailable",
   );
   await expect(card(page)).toHaveCount(0);
   await expect(mapOf(page)).toHaveCount(0);
@@ -933,4 +1057,50 @@ test("offers 60 days", async ({ page }) => {
   await page.getByLabel("60 days").check();
   await search(page);
   await expect.poll(() => asked.map((a) => a.days)).toEqual(["60"]);
+});
+
+test("charts street requests by year and by month", async ({ page }) => {
+  await open(page);
+  await search(page);
+  const years = streetCard(page).getByRole("group", {
+    name: "Nearby street requests, by year",
+  });
+  await expect(years.getByRole("listitem")).toHaveText([
+    "20262,080",
+    "20251,500",
+    "20241,601",
+  ]);
+  await expect(years).toContainText("Past average: 1,550.5");
+  await expect(streetCard(page)).toContainText(
+    "November 2026: 650 nearby, 11,000 citywide",
+  );
+  await expect(streetCard(page)).toContainText(
+    "Full months from October 2026 to November 2026",
+  );
+});
+
+test("explains the squares only while they are on the map", async ({ page }) => {
+  const streets = {
+    squares: [
+      { south: 47.6, north: 47.601, west: -122.331, east: -122.3295, requests: 7, by_topic: { potholes: 7 } },
+    ],
+  };
+  await open(page, { streets });
+  await search(page);
+  const note = page.getByText("Each square is about one block");
+  await expect(note).toBeVisible();
+  await page.getByRole("checkbox", { name: "Street requests" }).uncheck();
+  await expect(note).toHaveCount(0);
+});
+
+test("does not explain the squares when the map fails", async ({ page }) => {
+  const streets = {
+    squares: [
+      { south: 47.6, north: 47.601, west: -122.331, east: -122.3295, requests: 7, by_topic: { potholes: 7 } },
+    ],
+  };
+  await open(page, { streets, map: (route) => route.abort() });
+  await search(page);
+  await expect(page.getByText("The map could not be loaded")).toBeVisible();
+  await expect(page.getByText("Each square is about one block")).toHaveCount(0);
 });

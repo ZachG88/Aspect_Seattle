@@ -112,7 +112,9 @@ def test_returns_totals_and_nothing_about_a_single_call(dataset):
         "nearby",
         "citywide",
         "citywide_without_location",
+        "months",
     }
+    assert all(set(m) == {"first_day", "nearby", "citywide"} for m in body["months"])
     assert set(body["nearby"]) == {"calls", "past", "past_average", "by_group"}
     # Without the source, whose refresh time could match by chance.
     text = json.dumps(body | {"source": None})
@@ -150,6 +152,19 @@ def test_years_before_the_data_starts_are_left_out(dataset):
 def test_six_years_of_calls_allow_a_year_and_five_before_it(dataset):
     load(covers_from="2020-01-01")
     assert len(get(days=365).json()["nearby"]["past"]) == 5
+
+
+def test_counts_the_last_60_full_months(dataset):
+    load()
+    months = {m["first_day"]: m for m in get().json()["months"]}
+    assert len(months) == 60
+    # December 2026 is not over, so November is last: SECRET-1 and "too-early".
+    assert max(months) == "2026-11-01"
+    assert min(months) == "2021-12-01"
+    assert (months["2026-11-01"]["nearby"], months["2026-11-01"]["citywide"]) == (2, 2)
+    # In December 2025: 2025-b, 2025-late and 2025-far, which is not nearby.
+    assert (months["2025-12-01"]["nearby"], months["2025-12-01"]["citywide"]) == (2, 3)
+    assert (months["2025-06-01"]["nearby"], months["2025-06-01"]["citywide"]) == (0, 0)
 
 
 def test_other_datasets_are_not_counted(dataset):

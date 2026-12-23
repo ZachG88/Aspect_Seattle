@@ -1,6 +1,6 @@
 /**
- * Shapes returned by the API. See api/address.py, api/building_permits.py and
- * api/street_conditions.py.
+ * Shapes returned by the API. See api/address.py, api/building_permits.py,
+ * api/street_conditions.py and api/fire_calls.py.
  */
 
 export type Address = { address: string; latitude: number; longitude: number };
@@ -97,7 +97,7 @@ export type Topic =
   | "streetlights"
   | "overgrown_plants";
 
-type RequestCounts = {
+export type RequestCounts = {
   requests: number;
   past: (Period & { requests: number })[];
   past_average: number | null;
@@ -121,7 +121,35 @@ export type StreetConditions = {
   };
   citywide: RequestCounts;
   citywide_without_location: number;
+  /** Up to 60 full months, oldest first, whatever the period is. */
+  months: Month[];
   squares: Square[];
+};
+
+export type CallGroup = "medical" | "fire" | "other";
+
+export type CallCounts = {
+  calls: number;
+  past: (Period & { calls: number })[];
+  past_average: number | null;
+};
+
+export type FireCalls = {
+  source: Source;
+  period: Period;
+  nearby: CallCounts & {
+    by_group: Record<CallGroup, { calls: number; past_average: number | null }>;
+  };
+  citywide: CallCounts;
+  citywide_without_location: number;
+  /** The last 60 full months, oldest first, whatever the period is. */
+  months: Month[];
+};
+
+export const GROUPS: Record<CallGroup, string> = {
+  medical: "Medical",
+  fire: "Fires and fire alarms",
+  other: "Everything else",
 };
 
 export const TOPICS: Record<Topic, string> = {
@@ -158,6 +186,7 @@ export type Loaded<T> = { data: T } | { error: string };
 export type Reports = {
   permits: Loaded<BuildingPermits>;
   streets: Loaded<StreetConditions>;
+  fire: Loaded<FireCalls>;
   transit: Loaded<Transit>;
 };
 
@@ -179,13 +208,14 @@ export async function getReports(
       (data) => ({ data }),
       (reason: Error) => ({ error: reason.message }),
     );
-  const [permits, streets, transit] = await Promise.all([
+  const [permits, streets, fire, transit] = await Promise.all([
     load<BuildingPermits>("/v1/building-permits"),
     load<StreetConditions>("/v1/street-conditions"),
+    load<FireCalls>("/v1/fire-calls"),
     // It ignores the period and radius: schedules have dates of their own.
     load<Transit>("/v1/transit"),
   ]);
-  return { permits, streets, transit };
+  return { permits, streets, fire, transit };
 }
 
 /** Fetch JSON, or throw an error whose message can be shown to the reader. */
