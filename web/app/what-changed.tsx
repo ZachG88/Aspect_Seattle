@@ -80,35 +80,38 @@ export default function WhatChanged({
         Transit is not here, because schedules have no past to compare with.
       </p>
 
-      <table>
-        <caption>Every period, compared with past years</caption>
-        <thead>
-          <tr>
-            <th scope="col">Period</th>
-            {data.layers.map(({ key }) => (
-              <th key={key} scope="col">
-                {LAYERS[key].title}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {periods.map((period) => (
-            <tr key={period.days}>
-              <th scope="row">{period.label}</th>
-              {data.layers.map(({ key, periods: changes }) => {
-                const change = changes.find((c) => c.days === period.days)!;
-                return (
-                  <td key={key}>
-                    {change.change !== null && percent(change.change)}{" "}
-                    <Verdict change={change} />
-                  </td>
-                );
-              })}
+      <details>
+        <summary>See all four periods at once</summary>
+        <table>
+          <caption>Every period, compared with past years</caption>
+          <thead>
+            <tr>
+              <th scope="col">Period</th>
+              {data.layers.map(({ key }) => (
+                <th key={key} scope="col">
+                  {LAYERS[key].title}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {periods.map((period) => (
+              <tr key={period.days}>
+                <th scope="row">{period.label}</th>
+                {data.layers.map(({ key, periods: changes }) => {
+                  const change = changes.find((c) => c.days === period.days)!;
+                  return (
+                    <td key={key}>
+                      {change.change !== null && percent(change.change)}{" "}
+                      <Verdict change={change} />
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
 
       <UnusualRule />
 

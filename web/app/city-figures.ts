@@ -151,3 +151,23 @@ export function suggestNeighborhoods(all: Neighborhood[], text: string) {
     .slice(0, 6)
     .map(({ one }) => one);
 }
+
+/** The neighborhood whose lines hold this point, if any does. */
+export function neighborhoodAt(
+  all: Neighborhood[],
+  { latitude, longitude }: { latitude: number; longitude: number },
+) {
+  // A point is inside when a line drawn east from it crosses the edges an odd
+  // number of times. Holes have edges too, so they need nothing more.
+  const holds = ({ outline }: Neighborhood) => {
+    let inside = false;
+    for (const ring of outline.coordinates.flat())
+      for (let i = 1; i < ring.length; i++) {
+        const [[x1, y1], [x2, y2]] = [ring[i - 1], ring[i]];
+        if (y1 > latitude === y2 > latitude) continue;
+        if (longitude < x1 + ((latitude - y1) / (y2 - y1)) * (x2 - x1)) inside = !inside;
+      }
+    return inside;
+  };
+  return all.find(holds) ?? null;
+}

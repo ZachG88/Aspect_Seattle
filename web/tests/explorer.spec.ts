@@ -417,6 +417,9 @@ async function open(page: Page, options: Options = {}) {
   return asked;
 }
 
+/** What the search box says. The map's panel may be loading at the same time. */
+const message = (page: Page) => page.locator(".found").getByRole("status");
+
 async function search(page: Page, text = "1 Pine St") {
   await page.getByLabel("Seattle address").fill(text);
   await page.keyboard.press("Enter");
@@ -452,7 +455,7 @@ async function clickAt(page: Page, milesNorth: number) {
 
 const clickNorth = (page: Page) => clickAt(page, 0.3);
 
-const card = (page: Page) => page.getByRole("region", { name: "Change", exact: true });
+const card = (page: Page) => page.getByRole("region", { name: "Building permits", exact: true });
 const whatChanged = (page: Page) =>
   page.getByRole("region", { name: "What changed near 1 PINE ST" });
 const streetCard = (page: Page) =>
@@ -465,7 +468,7 @@ test("shows each number with its comparison, dates and source", async ({
 }) => {
   const asked = await open(page);
   await search(page);
-  await expect(page.getByRole("status").first()).toContainText(PINE.address);
+  await expect(message(page).first()).toContainText(PINE.address);
   expect(asked).toEqual([
     { latitude: "47.6", longitude: "-122.33", radius_miles: "0.5", days: "90" },
   ]);
@@ -530,7 +533,7 @@ test("asks which address when several match", async ({ page }) => {
       route.fulfill({ json: { matches: [PINE, { ...N_PINE, latitude: 47.65 }] } }),
   });
   await search(page);
-  await expect(page.getByRole("status")).toContainText("More than one address");
+  await expect(message(page)).toContainText("More than one address");
   expect(asked).toEqual([]);
   const choice = page.getByRole("button", { name: N_PINE.address });
   await choice.focus();
@@ -541,7 +544,7 @@ test("asks which address when several match", async ({ page }) => {
   expect(asked[0]).toMatchObject({ days: "90", latitude: "47.65" });
   // Choosing it again keeps its figures.
   await choice.click();
-  await expect(page.getByRole("status")).toHaveText(`Showing results near ${N_PINE.address}.`);
+  await expect(message(page)).toHaveText(`Showing results near ${N_PINE.address}.`);
   await expect(card(page)).toBeVisible();
 });
 
@@ -572,10 +575,10 @@ test("clears old figures while new ones load, and says when they fail", async ({
   await expect(card(page)).toBeVisible();
   await page.getByLabel("1 year").check();
   await expect(card(page)).toHaveCount(0);
-  await expect(page.getByRole("status")).toHaveText("Loading…");
+  await expect(message(page)).toHaveText("Loading…");
   await expect.poll(() => answer).toBeDefined();
   answer!();
-  await expect(page.getByRole("status")).toHaveText(
+  await expect(message(page)).toHaveText(
     "Showing results near 1 PINE ST. Building permits: Database unavailable",
   );
   await expect(card(page)).toHaveCount(0);
@@ -591,7 +594,7 @@ test("clears old figures when a new search starts", async ({ page }) => {
   await expect(card(page)).toBeVisible();
   await search(page, "2 Pine St");
   await expect(card(page)).toHaveCount(0);
-  await expect(page.getByRole("status")).toHaveText("Loading…");
+  await expect(message(page)).toHaveText("Loading…");
 });
 
 test("never shows old figures beside a new address, even for a moment", async ({
@@ -633,7 +636,7 @@ test("never shows old figures beside a new address, even for a moment", async ({
 test("gives a plain message when the visitor is offline", async ({ page }) => {
   await open(page, { address: (route) => route.abort() });
   await search(page);
-  await expect(page.getByRole("status")).toContainText("Could not connect");
+  await expect(message(page)).toContainText("Could not connect");
 });
 
 test("shows the API's message and no figures when an address is refused", async ({
@@ -644,7 +647,7 @@ test("shows the API's message and no figures when an address is refused", async 
       route.fulfill({ status: 404, json: { detail: "Outside the city" } }),
   });
   await search(page);
-  await expect(page.getByRole("status")).toHaveText("Outside the city");
+  await expect(message(page)).toHaveText("Outside the city");
   await expect(card(page)).toHaveCount(0);
 });
 
@@ -796,7 +799,7 @@ test("keeps the permits when street requests fail", async ({ page }) => {
       }),
   });
   await search(page);
-  await expect(page.getByRole("status").first()).toHaveText(
+  await expect(message(page).first()).toHaveText(
     "Showing results near 1 PINE ST. Street conditions: Street requests have not been loaded yet",
   );
   await expect(card(page)).toContainText("12 building permits");
@@ -863,7 +866,7 @@ test("shows the fire card alone, without a map, when the others fail", async ({
     },
   });
   await search(page);
-  await expect(page.getByRole("status").first()).toContainText(
+  await expect(message(page).first()).toContainText(
     "Showing results near 1 PINE ST.",
   );
   await expect(fireCard(page)).toContainText("1 fire and medical call within");
@@ -881,7 +884,7 @@ test("keeps the other cards when fire and medical calls fail", async ({ page }) 
       }),
   });
   await search(page);
-  await expect(page.getByRole("status").first()).toHaveText(
+  await expect(message(page).first()).toHaveText(
     "Showing results near 1 PINE ST. Fire and medical activity: Fire and medical calls have not been loaded yet",
   );
   await expect(card(page)).toContainText("12 building permits");
@@ -900,7 +903,7 @@ test("puts living conditions before building permits", async ({ page }) => {
     "Street conditions",
     "Fire and medical activity",
     "Transit",
-    "Change",
+    "Building permits",
   ]);
   await expect(page.locator("label", { has: page.getByRole("checkbox") })).toHaveText([
     "Street requests",
@@ -927,7 +930,7 @@ test("shows no figures or map when every layer fails", async ({ page }) => {
     route.fulfill({ status: 503, json: { detail: "Database unavailable" } });
   await open(page, { permits: down, streetsRoute: down, fireRoute: down, transit: down });
   await search(page);
-  await expect(page.getByRole("status")).toHaveText(
+  await expect(message(page)).toHaveText(
     "Street conditions: Database unavailable Fire and medical activity: Database unavailable Transit: Database unavailable Building permits: Database unavailable",
   );
   await expect(card(page)).toHaveCount(0);
@@ -958,7 +961,7 @@ test("opens a square's totals, and the permit when one is on top", async ({
   await expect(popup).toContainText("Addition or alteration");
 
   // Hiding the permits leaves the square under the same spot.
-  await page.getByLabel("Building permits").uncheck();
+  await page.getByRole("checkbox", { name: "Building permits" }).uncheck();
   await expect(async () => {
     await clickNorth(page);
     await expect(popup).toContainText("7 street requests in this square", {
@@ -985,13 +988,13 @@ test("hides and shows a layer without losing the map", async ({ page }) => {
       box.x + box.width / 2,
       box.y + box.height / 2 - (0.3 * (box.height / 2 - 16)) / 0.5,
     );
-  await page.getByLabel("Building permits").uncheck();
+  await page.getByRole("checkbox", { name: "Building permits" }).uncheck();
   await page.waitForTimeout(500);
   await clickAgain();
   await page.waitForTimeout(500);
   await expect(popup).toHaveCount(0);
 
-  await page.getByLabel("Building permits").check();
+  await page.getByRole("checkbox", { name: "Building permits" }).check();
   await clickNorth(page);
   await expect(popup).toContainText("Addition or alteration");
 });
@@ -1139,7 +1142,7 @@ test("shows permits and says why when transit fails", async ({ page }) => {
     transit: (route) => route.fulfill({ status: 503, json: { detail: NOT_LOADED } }),
   });
   await search(page);
-  await expect(page.getByRole("status")).toHaveText(
+  await expect(message(page)).toHaveText(
     `Showing results near 1 PINE ST. Transit: ${NOT_LOADED}`,
   );
   await expect(transitCard(page)).toHaveCount(0);
@@ -1152,7 +1155,7 @@ test("shows transit and its stops when permits fail", async ({ page }) => {
     permits: (route) => route.fulfill({ status: 503, json: { detail: "Unavailable" } }),
   });
   await search(page);
-  await expect(page.getByRole("status")).toHaveText(
+  await expect(message(page)).toHaveText(
     "Showing results near 1 PINE ST. Building permits: Unavailable",
   );
   await expect(card(page)).toHaveCount(0);
@@ -1193,7 +1196,7 @@ test("never shows one address's transit beside another", async ({ page }) => {
   await expect(transitCard(page)).toBeVisible();
   await page.getByRole("button", { name: N_PINE.address }).click();
   await expect(transitCard(page)).toHaveCount(0);
-  await expect(page.getByRole("status")).toHaveText("Loading…");
+  await expect(message(page)).toHaveText("Loading…");
 });
 
 test("keeps a hidden layer hidden when the period changes, and closes its popup", async ({
@@ -1203,11 +1206,11 @@ test("keeps a hidden layer hidden when the period changes, and closes its popup"
   await search(page);
   await expect(mapOf(page).locator("canvas")).toBeVisible();
   await clickNorth(page);
-  await page.getByLabel("Building permits").uncheck();
+  await page.getByRole("checkbox", { name: "Building permits" }).uncheck();
   await expect(page.locator(".maplibregl-popup")).toHaveCount(0);
   await page.getByLabel("1 year").check();
   await expect(card(page)).toBeVisible();
-  await expect(page.getByLabel("Building permits")).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Building permits" })).not.toBeChecked();
   await expect(page.getByRole("checkbox", { name: "Street requests" })).toBeChecked();
 });
 
@@ -1589,6 +1592,7 @@ test("says what changed in each layer, and whether it is unusual", async ({ page
     await expect(layers.nth(0)).toContainText(text);
   await expect(layers.nth(1)).toContainText("(about the same)");
   await expect(layers.nth(1)).toContainText("Biggest difference: everything else, 30");
+  await whatChanged(page).getByText("See all four periods at once").click();
   await expect(whatChanged(page).getByRole("row")).toHaveText([
     "PeriodStreet requestsFire and medical callsBuilding permits",
     "30 days3% more Typicalabout the same Typical Too few to judge",
@@ -1658,7 +1662,7 @@ test("keeps the cards when what changed fails, and names layers not loaded", asy
           }),
   });
   await search(page);
-  await expect(page.getByRole("status").first()).toHaveText(
+  await expect(message(page).first()).toHaveText(
     "Showing results near 1 PINE ST. What changed: Database unavailable",
   );
   await expect(card(page)).toBeVisible();
@@ -1732,7 +1736,7 @@ async function compare(page: Page, count: number) {
   await expect(comparison(page)).toBeVisible();
   for (const { address } of PLACES.slice(1, count)) {
     await search(page, address);
-    await expect(page.getByRole("status")).toHaveText(`${address} is in the comparison.`);
+    await expect(message(page)).toHaveText(`${address} is in the comparison.`);
   }
 }
 
@@ -1824,18 +1828,18 @@ test("compares at most four addresses, once each, and drops one on request", asy
   await expect(list.getByRole("listitem")).toHaveCount(4);
 
   await search(page, PLACES[4].address);
-  await expect(page.getByRole("status")).toHaveText(
+  await expect(message(page)).toHaveText(
     "You can compare up to 4 places. Remove one first.",
   );
   await expect(list.getByRole("listitem")).toHaveCount(4);
 
   await page.getByRole("button", { name: "Remove 2 OAK ST" }).click();
-  await expect(page.getByRole("status")).toHaveText("");
+  await expect(message(page)).toHaveText("");
   await expect(comparison(page).getByRole("heading", { name: "3 places, last 90 days" })).toBeFocused();
   await expect(row(page, "Transit").getByRole("listitem")).toHaveText([/^A1 PINE/, /^B3 ELM/, /^C4 FIR/]);
 
   await search(page, PLACES[2].address);
-  await expect(page.getByRole("status")).toHaveText("3 ELM ST is in the comparison.");
+  await expect(message(page)).toHaveText("3 ELM ST is in the comparison.");
   await expect(list.getByRole("listitem")).toHaveCount(3);
 
   // The single-address view is still there, and offers no fifth way in.
@@ -1875,9 +1879,9 @@ test("asks which address to add when several match, or says it was not found", a
   });
   await compare(page, 1);
   await search(page, "Nowhere");
-  await expect(page.getByRole("status")).toHaveText("Address not found");
+  await expect(message(page)).toHaveText("Address not found");
   await search(page, "Oak");
-  await expect(page.getByRole("status")).toContainText("More than one address matches");
+  await expect(message(page)).toContainText("More than one address matches");
   await page.getByRole("button", { name: "3 ELM ST" }).click();
   await expect(row(page, "Transit").getByRole("listitem")).toHaveText([/^A1 PINE/, /^B3 ELM/]);
   await expect(page.getByRole("list", { name: "Matching addresses" })).toHaveCount(0);
@@ -2003,7 +2007,7 @@ test("moves the keyboard to the search box when the last address goes", async ({
   await page.getByRole("link", { name: "Add another place" }).click();
   await expect(comparison(page)).toBeVisible();
   await search(page, "Nowhere");
-  await expect(page.getByRole("status")).toHaveText("Address not found");
+  await expect(message(page)).toHaveText("Address not found");
   await page.getByRole("button", { name: "Remove 1 PINE ST" }).click();
   await expect(comparison(page).getByRole("listitem")).toHaveCount(0);
   await expect(page.getByLabel("Add a Seattle address")).toBeFocused();
@@ -2329,7 +2333,7 @@ async function compareAreas(page: Page, ...names: string[]) {
   await expect(comparison(page)).toBeVisible();
   for (const name of names.slice(1)) {
     await search(page, name);
-    await expect(page.getByRole("status")).toHaveText(`${name} is in the comparison.`);
+    await expect(message(page)).toHaveText(`${name} is in the comparison.`);
   }
 }
 
@@ -2406,7 +2410,7 @@ test("compares an address with a neighborhood, and says how they differ", async 
   await search(page, "Madison Park");
   await expect(comparison(page).getByRole("heading", { name: "4 places, last 90 days" })).toBeVisible();
   await search(page, "Ballard");
-  await expect(page.getByRole("status")).toHaveText(
+  await expect(message(page)).toHaveText(
     "You can compare up to 4 places. Remove one first.",
   );
 });
@@ -2415,7 +2419,7 @@ test("asks which neighborhood to compare when an area has several", async ({ pag
   await open(page);
   await compareAreas(page, "Ballard");
   await search(page, "Capitol Hill");
-  await expect(page.getByRole("status")).toContainText("More than one neighborhood matches");
+  await expect(message(page)).toContainText("More than one neighborhood matches");
   await page
     .getByRole("list", { name: "Matching neighborhoods" })
     .getByRole("button", { name: "Broadway" })
@@ -2569,7 +2573,7 @@ test("leaves nothing over the map after coming back from an address", async ({ p
   await search(page, PLACES[0].address);
   await expect(streetCard(page)).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole("status")).toHaveText("");
+  await expect(message(page)).toHaveText("");
   // A click fails when something else is in the way.
   await tab(page, "Transit").click();
   await expect(tab(page, "Transit")).toHaveAttribute("aria-pressed", "true");
@@ -2579,7 +2583,7 @@ test("leaves nothing over the map after coming back from an address", async ({ p
   await expect(tab(page, "Permits")).toHaveAttribute("aria-pressed", "true");
   // Nor does a message that stays until the next search.
   await search(page, "Nowhere");
-  await expect(page.getByRole("banner").getByRole("status")).toHaveText("Address not found");
+  await expect(message(page)).toHaveText("Address not found");
   await tab(page, "Streets").click();
   await expect(tab(page, "Streets")).toHaveAttribute("aria-pressed", "true");
 });
@@ -2590,7 +2594,7 @@ test("keeps the address when the next search finds nothing", async ({ page }) =>
   await search(page, PLACES[0].address);
   await expect(title(PLACES[0].address)).toBeFocused();
   await search(page, "Nowhere");
-  await expect(page.getByRole("status")).toHaveText("Address not found");
+  await expect(message(page)).toHaveText("Address not found");
   await expect(title(PLACES[0].address)).toBeVisible();
   await expect(streetCard(page)).toBeVisible();
   await search(page, PLACES[1].address);
@@ -2619,4 +2623,109 @@ test("drops a search for the comparison when going back to an address", async ({
   ).toBeFocused();
   await page.goForward();
   await expect(comparison(page)).toContainText("Add one more place");
+});
+
+test("says which neighborhood an address is in, and compares the two", async ({ page }) => {
+  await open(page, {
+    address: (route) =>
+      // Broadway runs from -122.35 to -122.3 here. The second is east of them all.
+      route.fulfill({
+        json: {
+          matches: [
+            route.request().postDataJSON().address === "9 Far St"
+              ? { address: "9 FAR ST", latitude: 47.6, longitude: -122.2 }
+              : PINE,
+          ],
+        },
+      }),
+  });
+  await search(page, "9 Far St");
+  await expect(page.getByText("The figures cover half a mile around it.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Compare with/ })).toHaveCount(0);
+
+  await search(page);
+  await expect(page.getByText("In Broadway. The figures cover")).toBeVisible();
+  await page.getByRole("button", { name: "Compare with Broadway" }).click();
+  await expect(row(page, "Street conditions").getByRole("listitem")).toHaveText([
+    /^A1 PINE ST1,240/,
+    /^BBroadway75/,
+  ]);
+  await page.goBack();
+  await page.getByRole("link", { name: "Broadway" }).click();
+  await expect(panel(page).getByRole("heading", { name: "Broadway" })).toBeFocused();
+});
+
+test("keeps the map beside an address's figures, and jumps between them", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page);
+  await search(page);
+  const jump = page.getByRole("navigation", { name: "On this page" });
+  await expect(jump.getByRole("button")).toHaveText([
+    "What changed",
+    "Streets",
+    "Fire and medical",
+    "Transit",
+    "Permits",
+  ]);
+  await jump.getByRole("button", { name: "Permits" }).click();
+  const heading = card(page).getByRole("heading", { name: "Building permits" });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+  // Not under the bar at the top.
+  const bar = (await page.getByRole("banner").boundingBox())!;
+  expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual(bar.height);
+  await expect(mapOf(page)).toBeInViewport({ ratio: 0.9 });
+  await expect(page).toHaveURL(/#address$/);
+});
+
+for (const width of [360, 1280])
+  test(`keeps what it jumps to clear of the bar, ${width} pixels wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const many = Array.from({ length: 6 }, (_, i) => ({ ...PINE, address: `${i + 1} PINE ST` }));
+    await open(page, {
+      address: (route) =>
+        route.request().postDataJSON().address === "Nowhere"
+          ? route.fulfill({ status: 404, json: { detail: "Address not found" } })
+          : route.fulfill({ json: { matches: many } }),
+    });
+    const permits = card(page).getByRole("heading", { name: "Building permits" });
+    const jump = async () => {
+      await page
+        .getByRole("navigation", { name: "On this page" })
+        .getByRole("button", { name: "Permits" })
+        .click();
+      await expect(permits).toBeFocused();
+      await expect(permits).toBeInViewport({ ratio: 1 });
+      const bar = (await page.getByRole("banner").boundingBox())!;
+      expect((await permits.boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+    };
+    await search(page);
+    await page.getByRole("button", { name: "2 PINE ST" }).click();
+    await jump();
+    // A click fails when something else is in the way.
+    if (width > 1000) await page.getByRole("checkbox", { name: "Transit stops" }).click();
+    // With a message in the bar, which then stays in sight.
+    await search(page, "Nowhere");
+    await expect(message(page)).toHaveText("Address not found");
+    await expect(page.getByRole("banner")).toBeInViewport();
+    await jump();
+  });
+
+test("uses the whole page when an address has no figures", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const fail = (route: Route) =>
+    route.fulfill({ status: 503, json: { detail: "Database unavailable" } });
+  await open(page, {
+    permits: fail,
+    streetsRoute: fail,
+    fireRoute: fail,
+    transit: fail,
+    changes: fail,
+  });
+  await search(page);
+  await expect(message(page)).toContainText("Database unavailable");
+  const title = page.getByRole("heading", { name: PINE.address, exact: true });
+  expect((await title.boundingBox())!.x).toBeLessThan(400);
 });

@@ -16,7 +16,7 @@ import {
 } from "./api";
 import ChangeCard from "./change-card";
 import City, { openNeighborhood, useCityData, useHash } from "./city";
-import { findNeighborhoods, slug } from "./city-figures";
+import { findNeighborhoods, neighborhoodAt, slug } from "./city-figures";
 import Comparison, { MAX_PLACES, PlaceList } from "./comparison";
 import FireCard from "./fire-card";
 import { CompareIcon, MapIcon, Mark, PinIcon } from "./icons";
@@ -83,6 +83,17 @@ export default function Explorer() {
   const input = useRef<HTMLInputElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const compareLink = useRef<HTMLAnchorElement>(null);
+  const top = useRef<HTMLElement>(null);
+
+  // Messages make the bar taller, and what sticks or scrolls below it must clear it.
+  useEffect(() => {
+    const bar = top.current!;
+    const observer = new ResizeObserver(() =>
+      document.documentElement.style.setProperty("--bar", `${bar.offsetHeight}px`),
+    );
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
 
   const neighborhood = neighborhoods.find(({ name }) => slug(name) === mapHash) ?? null;
   // Reloading the page forgets the address, so there may be none to show.
@@ -300,11 +311,15 @@ export default function Explorer() {
   // Anything else is said on the page too, or is over in a moment.
   const statusClass = comparing
     ? "found"
-    : error || areas.length > 0 || matches.length > 1 || failed
+    : error || choosing
       ? "found strip"
-      : waiting && view === "map"
-        ? "found over"
-        : "found quiet";
+      : matches.length > 1
+        ? "found strip chosen"
+        : failed
+          ? "found strip"
+          : waiting && view === "map"
+            ? "found over"
+            : "found quiet";
 
   const searchBox = (
     <>
@@ -374,6 +389,15 @@ export default function Explorer() {
     </fieldset>
   );
 
+  /** The neighborhood the address is in. */
+  const around = place && neighborhoodAt(neighborhoods, place);
+
+  function compareWithAround(address: Address, area: Neighborhood) {
+    add(address);
+    add(area);
+    window.location.hash = COMPARE;
+  }
+
   const included = open !== null && compared.some((p) => nameOf(p) === nameOf(open));
   const actions = open && (
     <div className="actions">
@@ -398,8 +422,34 @@ export default function Explorer() {
           add another.
         </p>
       )}
+      {view === "address" && place && around && compared.length === 0 && (
+        <button
+          type="button"
+          className="quiet-button"
+          onClick={() => compareWithAround(place, around)}
+        >
+          Compare with {around.name}
+        </button>
+      )}
     </div>
   );
+
+  const sections = [
+    changes && "data" in changes && ["what-changed-title", "What changed"],
+    streets && ["street-title", "Streets"],
+    fire && ["fire-title", "Fire and medical"],
+    transit && ["transit-title", "Transit"],
+    permits && ["change-title", "Permits"],
+  ].filter((one) => Array.isArray(one));
+
+  /** Not a link, because the address bar says which page this is. */
+  function jump(id: string) {
+    const heading = document.getElementById(id);
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView();
+  }
 
   const welcome = !started && (
     <section className="welcome" aria-labelledby="welcome-title">
@@ -440,7 +490,7 @@ export default function Explorer() {
 
   return (
     <>
-      <header className="top">
+      <header className="top" ref={top}>
         <h1>
           <a href="/" title="Start over" onClick={restart}>
             <Mark />
@@ -515,7 +565,7 @@ export default function Explorer() {
             )}
           </section>
         ) : (
-          <>
+          <div className="address-page">
             <div className="page-head">
               <button
                 type="button"
@@ -531,9 +581,25 @@ export default function Explorer() {
                   <h2 ref={title} tabIndex={-1}>
                     {current.address}
                   </h2>
-                  <p className="meta">Everything here is within half a mile.</p>
+                  <p className="meta">
+                    {around && (
+                      <>
+                        In <a href={`#${slug(around.name)}`}>{around.name}</a>.{" "}
+                      </>
+                    )}
+                    The figures cover half a mile around it.
+                  </p>
                   {actions}
                   {period}
+                  {sections.length > 1 && (
+                    <nav className="jump" aria-label="On this page">
+                      {sections.map(([id, label]) => (
+                        <button key={id} type="button" onClick={() => jump(id)}>
+                          {label}
+                        </button>
+                      ))}
+                    </nav>
+                  )}
                 </>
               )}
             </div>
@@ -550,18 +616,21 @@ export default function Explorer() {
                 periods={PERIODS}
               />
             )}
+            {current && !reports && <div className="address-map" />}
             {current && (permits || streets || fire?.map || transit) && (
-              <LayerMap
-                latitude={current.latitude}
-                longitude={current.longitude}
-                radiusMiles={RADIUS_MILES}
-                permits={permits?.permits ?? null}
-                squares={streets?.squares ?? null}
-                calls={fire?.map ?? null}
-                stops={transit?.stops ?? null}
-                shown={shown}
-                onShownChange={setShown}
-              />
+              <div className="address-map">
+                <LayerMap
+                  latitude={current.latitude}
+                  longitude={current.longitude}
+                  radiusMiles={RADIUS_MILES}
+                  permits={permits?.permits ?? null}
+                  squares={streets?.squares ?? null}
+                  calls={fire?.map ?? null}
+                  stops={transit?.stops ?? null}
+                  shown={shown}
+                  onShownChange={setShown}
+                />
+              </div>
             )}
             {current && streets && <StreetCard data={streets} radiusMiles={RADIUS_MILES} />}
             {current && fire && <FireCard data={fire} radiusMiles={RADIUS_MILES} />}
@@ -571,7 +640,7 @@ export default function Explorer() {
               The map background comes from OpenFreeMap, which can see your IP
               address and the area you view.
             </footer>
-          </>
+          </div>
         )}
       </main>
     </>
