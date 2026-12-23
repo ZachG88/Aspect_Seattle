@@ -11,6 +11,7 @@ from api import (
     changes,
     fire_calls,
     neighborhoods,
+    parks,
     street_conditions,
     transit,
 )
@@ -38,6 +39,7 @@ v1.include_router(transit.router)
 v1.include_router(attractions.router)
 v1.include_router(changes.router)
 v1.include_router(neighborhoods.router)
+v1.include_router(parks.router)
 
 app = FastAPI(title="Aspect Seattle", version="0.1.0")
 app.add_middleware(GZipMiddleware)
