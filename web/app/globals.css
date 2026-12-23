@@ -1013,6 +1013,46 @@ td .verdict {
   line-height: 1.2;
 }
 
+.compare .big::first-letter {
+  text-transform: uppercase;
+}
+
+.compare .none {
+  color: var(--soft);
+  font-size: 1.25rem;
+}
+
+.compare h3 {
+  font-size: 1.2rem;
+}
+
+.slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.slots li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 1.1rem;
+  color: var(--soft);
+  border: 2px dashed var(--line);
+  border-radius: 12px;
+}
+
+.slots .letter {
+  background: var(--soft);
+}
+
+.actions > .meta {
+  align-self: center;
+}
+
 /*
  * Side by side once every column has room. The addresses are then named once,
  * at the top, and each figure keeps its letter. Screen readers still get both.
@@ -1022,6 +1062,13 @@ td .verdict {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0 1.5rem;
+  }
+
+  .compare[data-places="2"] .places {
+    position: sticky;
+    top: var(--bar);
+    z-index: 2;
+    background: var(--paper);
   }
 
   .compare[data-places="2"] .who span + span {
@@ -1039,6 +1086,13 @@ td .verdict {
     display: grid;
     grid-template-columns: repeat(var(--places), minmax(0, 1fr));
     gap: 0 1.5rem;
+  }
+
+  .compare .places {
+    position: sticky;
+    top: var(--bar);
+    z-index: 2;
+    background: var(--paper);
   }
 
   .compare .who span + span {

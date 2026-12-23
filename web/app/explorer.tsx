@@ -44,9 +44,12 @@ const PERIODS = [
 const ADDRESS = "address";
 const COMPARE = "compare";
 
+/** Offered to someone who has not chosen a place yet. */
+const EXAMPLES = ["Ballard", "Broadway", "Columbia City"];
+
 export default function Explorer() {
   const [text, setText] = useState("");
-  // A new object for every search, so searching again always refetches.
+  // Set until it is answered. A new object each time, so the same text refetches.
   const [search, setSearch] = useState<{ address: string; add: boolean } | null>(null);
   const [matches, setMatches] = useState<Address[]>([]);
   const [areas, setAreas] = useState<Neighborhood[]>([]);
@@ -80,6 +83,8 @@ export default function Explorer() {
   /** Kept only in this page: a link to it would put addresses in a URL. */
   const [compared, setCompared] = useState<Place[]>([]);
   const [added, setAdded] = useState<string | null>(null);
+  /** What starting over took out of the comparison, until something is added. */
+  const [cleared, setCleared] = useState<Place[]>([]);
   const input = useRef<HTMLInputElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const compareLink = useRef<HTMLAnchorElement>(null);
@@ -102,7 +107,7 @@ export default function Explorer() {
   const comparing = view === "compare";
   /** What the page is about, which can be added to the comparison. */
   const open: Place | null = base === ADDRESS && place ? place : neighborhood;
-  const waiting = search !== null && !error && matches.length === 0;
+  const waiting = search !== null;
   /** Hidden during a search, and back if it finds nothing. */
   const current = view === "address" && !waiting ? place : null;
 
@@ -113,13 +118,16 @@ export default function Explorer() {
     setError(null);
     findAddress(search.address, controller.signal).then(
       (found) => {
+        setSearch(null);
         setMatches(found.matches);
         if (found.matches.length !== 1) return;
         if (search.add) addFound(found.matches[0]);
         else choose(found.matches[0]);
       },
       (reason: Error) => {
-        if (!controller.signal.aborted) setError(reason.message);
+        if (controller.signal.aborted) return;
+        setSearch(null);
+        setError(reason.message);
       },
     );
     return () => controller.abort();
@@ -192,12 +200,21 @@ export default function Explorer() {
     event.preventDefault();
     clearSearch();
     setPlace(null);
+    if (compared.length || started) setCleared(compared);
     setCompared([]);
     setDays(90);
     openNeighborhood(null);
     setStarted(false);
     setRound((count) => count + 1);
     scrollTo(0, 0);
+  }
+
+  function undo() {
+    setCompared(cleared);
+    setCleared([]);
+    window.location.hash = COMPARE;
+    // From the map, the comparison takes the keyboard when it opens.
+    title.current?.focus();
   }
 
   function submit() {
@@ -225,6 +242,7 @@ export default function Explorer() {
 
   /** One already there is replaced, which loads its figures again if they failed. */
   function add(found: Place) {
+    setCleared([]);
     setCompared((list) => {
       if (list.some((p) => nameOf(p) === nameOf(found)))
         return list.map((p) => (nameOf(p) === nameOf(found) ? found : p));
@@ -282,11 +300,15 @@ export default function Explorer() {
   const transit = reports && "data" in reports.transit ? reports.transit.data : null;
 
   const choosing = areas.length > 0 || (matches.length > 1 && !matches.includes(place!));
+  const canUndo =
+    cleared.length > 0 && (!started || comparing) && !error && !choosing && !waiting;
   let status = "";
   if (error) status = error;
   else if (areas.length) status = "More than one neighborhood matches. Choose yours.";
   else if (choosing) status = "More than one address matches. Choose yours.";
   else if (waiting) status = "Loading…";
+  else if (canUndo)
+    status = `Your comparison of ${cleared.length} ${cleared.length === 1 ? "place" : "places"} was cleared.`;
   else if (comparing)
     status =
       added && compared.some((p) => nameOf(p) === added)
@@ -311,7 +333,7 @@ export default function Explorer() {
   // Anything else is said on the page too, or is over in a moment.
   const statusClass = comparing
     ? "found"
-    : error || choosing
+    : error || choosing || canUndo
       ? "found strip"
       : matches.length > 1
         ? "found strip chosen"
@@ -339,6 +361,11 @@ export default function Explorer() {
       />
       <div className={statusClass}>
         <p role="status">{status}</p>
+        {canUndo && (
+          <button type="button" className="plain" onClick={undo}>
+            Undo
+          </button>
+        )}
         {areas.length > 0 && (
           <ul className="matches" aria-label="Matching neighborhoods">
             {areas.map((area) => (
@@ -388,6 +415,17 @@ export default function Explorer() {
       ))}
     </fieldset>
   );
+
+  // Somewhere to begin: what was just open, where the address is, then two
+  // well-known neighborhoods.
+  const partners = [
+    neighborhood,
+    ...compared.map((p) => ("address" in p ? neighborhoodAt(neighborhoods, p) : null)),
+    ...EXAMPLES.map((name) => neighborhoods.find((one) => one.name === name)),
+  ]
+    .filter((one) => one != null)
+    .filter((one, i, all) => all.indexOf(one) === i && !compared.includes(one))
+    .slice(0, 3);
 
   /** The neighborhood the address is in. */
   const around = place && neighborhoodAt(neighborhoods, place);
@@ -554,6 +592,37 @@ export default function Explorer() {
                   Add {compared.length ? "one more place" : "two places"} with the
                   search box. Each can be an address or a neighborhood.
                 </p>
+                <ul className="slots" aria-hidden="true">
+                  {["A", "B"].slice(compared.length).map((letter) => (
+                    <li key={letter}>
+                      <span className="letter">{letter}</span>
+                      {letter === "A" ? "First place" : "Second place"}
+                    </li>
+                  ))}
+                </ul>
+                {partners.length > 0 && (
+                  <div className="actions">
+                    <span className="meta">
+                      {compared.length ? "Compare with:" : "Start with:"}
+                    </span>
+                    {partners.map((area) => (
+                      <button
+                        key={area.name}
+                        type="button"
+                        className="quiet-button"
+                        // An address still being looked up is added as well.
+                        onClick={() => {
+                          add(area);
+                          setError(null);
+                          setAdded(area.name);
+                          input.current?.focus();
+                        }}
+                      >
+                        {area.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </>
             ) : (
               <Comparison

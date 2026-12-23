@@ -1,7 +1,6 @@
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import {
   type Address,
-  type AreaFigures,
   type Figures,
   formatDay,
   getFigures,
@@ -16,11 +15,11 @@ import { formatPeriod, SourceNote } from "./card-parts";
 import type { CityData } from "./city";
 import { changeShade } from "./city-figures";
 import {
-  againstUsual,
   CALLS_CAVEAT,
   explain,
   LAYERS,
   number,
+  percent,
   Strip,
   StripLegend,
   UnusualRule,
@@ -142,23 +141,28 @@ export default function Comparison({
         />
       ))}
       <PlaceList places={places} onRemove={onRemove} />
+      <details>
+        <summary>What each place covers</summary>
+        <p className="meta">
+          {[
+            addresses.length > 0 && "Within 0.5 miles of each address.",
+            areas > 0 && "Inside the lines of each neighborhood, or just outside them.",
+            areas > 1 &&
+              "The counts per square mile allow for the size of a neighborhood.",
+            addresses.length > 1 &&
+              "Addresses less than a mile apart share some of the same area, so one record can count for both.",
+            addresses.length > 0 &&
+              areas > 0 &&
+              "An address can share records with a neighborhood it is in or near.",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        </p>
+      </details>
       <p className="meta">
-        {[
-          addresses.length > 0 && "Within 0.5 miles of each address.",
-          areas > 0 && "Inside the lines of each neighborhood, or just outside them.",
-          "Compared with the same dates in past years.",
-          areas > 0 &&
-            (areas > 1
-              ? "Places differ in size, so compare the changes, not the counts. The counts per square mile allow for the size of a neighborhood."
-              : "Places differ in size, so compare the changes, not the counts."),
-          addresses.length > 1 &&
-            "Addresses less than a mile apart share some of the same area, so one record can count for both.",
-          addresses.length > 0 &&
-            areas > 0 &&
-            "An address can share records with a neighborhood it is in or near.",
-        ]
-          .filter(Boolean)
-          .join(" ")}
+        Changes are against the same dates in past years.
+        {areas > 0 &&
+          " Places differ in size, so compare the changes, not the counts."}
       </p>
       <StripLegend
         here={areas ? "This place" : undefined}
@@ -287,13 +291,18 @@ function layerCell({ changes }: Figures, key: LayerKey, days: number): Cell {
     dates: formatPeriod(change.period),
     body: (
       <>
-        <p>
-          <strong className="big">{number(change.count)}</strong> {noun}
-          {againstUsual(change)}
-        </p>
-        <p>
-          <Verdict change={change} />
-        </p>
+        <Figure
+          change={change.change}
+          instead={change.verdict === "too_few" ? "Too few to judge" : null}
+        >
+          {number(change.count)} {noun}
+          {usually(change.past_average)}
+        </Figure>
+        {change.verdict !== "too_few" && (
+          <p>
+            <Verdict change={change} />
+          </p>
+        )}
         {change.change !== null && <Strip change={change} at={change.change} />}
         <p className="meta">{explain(change, noun)}</p>
       </>
@@ -320,16 +329,13 @@ function areaCell(
     dates: formatPeriod(layer.period),
     body: (
       <>
-        <p>
-          <strong className="big">{count === null ? "Hidden" : number(count)}</strong>{" "}
+        <Figure change={change} instead={changeShade(figures).text}>
           {count === null
             ? past_average !== null && `Usually about ${number(past_average)}`
-            : `${LAYERS[key].noun}${againstUsual(figures)}`}
-        </p>
+            : `${number(count)} ${LAYERS[key].noun}${usually(past_average)}`}
+        </Figure>
         {rate !== null && <p>{number(rate)} per square mile</p>}
-        {change === null ? (
-          <Unjudged figures={figures} />
-        ) : (
+        {change !== null && (
           // No map color, because its strip marks the usual count with the line
           // that means the middle Seattle address here.
           <Strip change={{ citywide: null, verdict: null }} at={change} />
@@ -339,12 +345,31 @@ function areaCell(
   };
 }
 
-/** Why there is no change to show, unless the count already says so. */
-function Unjudged({ figures }: { figures: AreaFigures }) {
-  if (figures.count === null) return null;
+const usually = (average: number | null) =>
+  average === null ? "" : `, usually about ${number(average)}`;
+
+/**
+ * The change comes first, because it can be compared between places of any
+ * size. The count behind it follows.
+ */
+function Figure({
+  change,
+  instead,
+  children,
+}: {
+  change: number | null;
+  /** Said where there is no change to show. */
+  instead: string | null;
+  children: ReactNode;
+}) {
   return (
     <p>
-      <span className="verdict">{changeShade(figures).text}</span>
+      {change !== null ? (
+        <strong className="big">{percent(change)}</strong>
+      ) : (
+        instead && <strong className="big none">{instead}</strong>
+      )}{" "}
+      {children}
     </p>
   );
 }
