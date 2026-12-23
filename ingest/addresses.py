@@ -7,14 +7,13 @@ postal city, which is "Seattle" for some places outside the limits.
 
 import json
 import re
-from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlencode
-from urllib.request import urlopen
 
 from db import connect
 from ingest.refresh import Record, refresh
+from ingest.source import Fetch, fetch_json
 
 KEY = "addresses"
 SERVICES = "https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services"
@@ -26,17 +25,7 @@ DISTRICTS_URL = (
 )
 DISTRICTS = 7
 PAGE_SIZE = 2000  # The most the source returns at once.
-
-Fetch = Callable[[str], Any]
-
-
-def fetch_json(url: str) -> Any:
-    with urlopen(url, timeout=120) as response:
-        reply = json.load(response)
-    # The source reports errors with a 200 status.
-    if "error" in reply:
-        raise ValueError(f"the source returned an error: {reply['error']}")
-    return reply
+PROGRESS_EVERY = 50_000
 
 
 def to_record(feature: dict[str, Any]) -> Record:
@@ -96,6 +85,8 @@ def run(fetch: Fetch = fetch_json) -> int:
                 )
             )
             r.save(to_record(feature) for feature in page["features"])
+            if r.records_saved % PROGRESS_EVERY == 0 or r.records_saved == expected:
+                print(f"Read {r.records_saved} of {expected} addresses.", flush=True)
 
         # Pages read either side of a source update may skip or repeat rows.
         if _last_edit(fetch) != updated:
@@ -141,4 +132,4 @@ def _query(url: str, **params: Any) -> str:
 
 
 if __name__ == "__main__":
-    print(f"Saved {run()} addresses.")
+    print(f"Saved {run()} addresses inside the city limits.")

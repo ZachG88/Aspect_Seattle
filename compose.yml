@@ -2,6 +2,8 @@
 services:
   db:
     image: postgis/postgis:18-3.7
+    # Published only for Intel. Docker translates it on Apple silicon Macs.
+    platform: linux/amd64
     environment:
       POSTGRES_USER: aspect
       POSTGRES_PASSWORD: aspect
