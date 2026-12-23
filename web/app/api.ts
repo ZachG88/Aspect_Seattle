@@ -1,6 +1,6 @@
 /**
  * Shapes returned by the API. See api/address.py, api/building_permits.py,
- * api/street_conditions.py, api/fire_calls.py, api/changes.py,
+ * api/street_conditions.py, api/fire_calls.py, api/changes.py, api/parks.py,
  * api/neighborhoods.py and api/home_sales.py.
  */
 
@@ -91,6 +91,90 @@ export type Transit = {
   }[];
   stops: Stop[];
 };
+
+export type ParkMeasures = {
+  /** Of at least a quarter acre. */
+  parks: number;
+  small_parks: number;
+  /** Parks of any size with at least one. */
+  play_areas: number;
+  restrooms: number;
+};
+
+export type Park = {
+  name: string;
+  /** In a straight line to its edge. 0 inside it. */
+  miles: number;
+  /** Under a quarter acre. */
+  small: boolean;
+  /** Null when the city does not say what is there. */
+  features: string[] | null;
+  outline: { type: "MultiPolygon"; coordinates: number[][][][] };
+};
+
+export type Parks = {
+  source: Source;
+  radius_miles: number;
+  nearby: ParkMeasures & { nearest: string | null; nearest_miles: number | null };
+  citywide:
+    | (ParkMeasures & { nearest_miles: number | null; addresses: number })
+    | null;
+  /** Every one within the distance, the closest first. */
+  parks: Park[];
+};
+
+export type AreaParks = ParkMeasures & {
+  /** The part of the neighborhood's area that is park, from 0 to 1. */
+  share: number;
+};
+
+export type NeighborhoodParks = {
+  source: Source;
+  city_share: number;
+  /** The middle value of each measure among the neighborhoods. */
+  middle: AreaParks;
+  neighborhoods: Record<string, AreaParks>;
+};
+
+/** What a park can have, in the order shown. */
+export const PARK_FEATURES: Record<string, string> = {
+  play_area: "play area",
+  restrooms: "restrooms",
+  drinking_fountain: "drinking fountain",
+  trails: "trails",
+  view: "view",
+  dog_area: "off-leash dog area",
+  garden: "garden",
+  grills: "grills",
+  swimming_beach: "swimming beach",
+  swimming_pool: "swimming pool",
+  wading_pool: "wading pool",
+  spray_park: "spray park",
+  soccer: "soccer",
+  baseball: "baseball or softball",
+  football: "football",
+  track: "running track",
+  basketball: "basketball",
+  tennis: "tennis",
+  skate_park: "skate park",
+  golf: "golf",
+  fitness_equipment: "fitness equipment",
+  fishing_pier: "fishing pier",
+  small_boat_launch: "hand-carry boat launch",
+  motor_boat_launch: "motorboat launch",
+  community_center: "community center",
+};
+
+/** What is in a park, in words. */
+export function describePark({ features }: Park) {
+  if (features === null) return "The city does not list what is here.";
+  const names = Object.keys(PARK_FEATURES)
+    .filter((key) => features.includes(key))
+    .map((key) => PARK_FEATURES[key]);
+  if (!names.length) return "None of the features we show are listed.";
+  const text = names.join(", ");
+  return `${text[0].toUpperCase()}${text.slice(1)}.`;
+}
 
 export type Topic =
   | "dumping"
@@ -310,6 +394,7 @@ export type Reports = {
   streets: Loaded<StreetConditions>;
   fire: Loaded<FireCalls>;
   transit: Loaded<Transit>;
+  parks: Loaded<Parks>;
   homes: Loaded<HomeSales>;
 };
 
@@ -331,16 +416,18 @@ export async function getReports(
       (data) => ({ data }),
       (reason: Error) => ({ error: reason.message }),
     );
-  const [permits, streets, fire, transit, homes] = await Promise.all([
+  const [permits, streets, fire, transit, parks, homes] = await Promise.all([
     load<BuildingPermits>("/v1/building-permits"),
     load<StreetConditions>("/v1/street-conditions"),
     load<FireCalls>("/v1/fire-calls"),
     // It ignores the period and radius: schedules have dates of their own.
     load<Transit>("/v1/transit"),
-    // It ignores the period too: a median needs a full year of sales.
+    // So does this: the lists of parks have no past.
+    load<Parks>("/v1/parks"),
+    // And this: a median needs a full year of sales.
     load<HomeSales>("/v1/home-sales"),
   ]);
-  return { permits, streets, fire, transit, homes };
+  return { permits, streets, fire, transit, parks, homes };
 }
 
 /** What changed near a place, over every period at once. */
@@ -359,6 +446,7 @@ export function getChanges(place: Address, signal: AbortSignal) {
 export type Figures = {
   changes: Loaded<Changes>;
   transit: Loaded<Transit>;
+  parks: Loaded<Parks>;
   homes: Loaded<HomeSales>;
 };
 
@@ -370,15 +458,13 @@ export async function getFigures(
     latitude: String(place.latitude),
     longitude: String(place.longitude),
   });
-  const [changes, transit, homes] = await Promise.all([
+  const [changes, transit, parks, homes] = await Promise.all([
     getChanges(place, signal),
-    fetchJson<Transit>(`/v1/transit?${query}`, { signal }).then(
-      (data) => ({ data }),
-      (reason: Error) => ({ error: reason.message }),
-    ),
+    load<Transit>(`/v1/transit?${query}`, signal),
+    load<Parks>(`/v1/parks?${query}`, signal),
     load<HomeSales>(`/v1/home-sales?${query}`, signal),
   ]);
-  return { changes, transit, homes };
+  return { changes, transit, parks, homes };
 }
 
 const load = <T>(url: string, signal: AbortSignal) =>
@@ -395,6 +481,9 @@ export const getNeighborhoodCounts = (days: number, signal: AbortSignal) =>
 
 export const getNeighborhoodTransit = (signal: AbortSignal) =>
   load<NeighborhoodTransit>("/v1/neighborhoods/transit", signal);
+
+export const getNeighborhoodParks = (signal: AbortSignal) =>
+  load<NeighborhoodParks>("/v1/neighborhoods/parks", signal);
 
 export const getNeighborhoodHomes = (signal: AbortSignal) =>
   load<NeighborhoodHomeSales>("/v1/neighborhoods/home-sales", signal);

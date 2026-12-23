@@ -5,11 +5,13 @@ import * as maplibregl from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import {
   type CallSquare,
+  describePark,
   type FireCalls,
   formatDay,
   formatMonth,
   KINDS,
   type Kind,
+  type Park,
   type Permit,
   type Square,
   type Stop,
@@ -37,6 +39,7 @@ type Props = {
   squares: Square[] | null;
   calls: FireCalls["map"];
   stops: Stop[] | null;
+  parks: Park[] | null;
   /** Kept by the page, so a choice outlasts the map when the period changes. */
   shown: Shown;
   onShownChange: (shown: Shown) => void;
@@ -46,6 +49,7 @@ const LAYERS = {
   squares: "Street requests",
   calls: "Fire and medical calls",
   stops: "Transit stops",
+  parks: "Parks",
   permits: "Building permits",
 };
 type Layer = keyof typeof LAYERS;
@@ -56,6 +60,7 @@ export type Shown = Record<Layer, boolean>;
 export const INK = "#12303a";
 const SQUARE_COLOR = "#0f4635";
 const CALL_COLOR = "#9a3412";
+const PARK_COLOR = "#5f8f1f";
 /** How dark each range is, by its lowest count. */
 const CALL_RANGES = [
   { atLeast: 20, label: "20 to 49", opacity: 0.1 },
@@ -158,8 +163,18 @@ function stopContent(stops: Stop[]) {
   return root;
 }
 
+function parkContent(park: Park) {
+  const root = document.createElement("div");
+  const title = document.createElement("strong");
+  title.textContent = park.name;
+  const text = document.createElement("p");
+  text.textContent = describePark(park);
+  root.append(title, text);
+  return root;
+}
+
 export default function LayerMap(props: Props) {
-  const { latitude, longitude, radiusMiles, permits, squares, calls, stops, shown } = props;
+  const { latitude, longitude, radiusMiles, permits, squares, calls, stops, parks, shown } = props;
   const container = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState<maplibregl.Map | null>(null);
   const [failed, setFailed] = useState(false);
@@ -202,6 +217,30 @@ export default function LayerMap(props: Props) {
     map.on("load", () => {
       loaded = true;
       setFailed(false);
+      // Under everything else.
+      map.addSource("parks", {
+        type: "geojson",
+        data: {
+          type: "FeatureCollection",
+          features: (parks ?? []).map((park, index) => ({
+            type: "Feature",
+            properties: { index },
+            geometry: park.outline,
+          })),
+        },
+      });
+      map.addLayer({
+        id: "parks",
+        type: "fill",
+        source: "parks",
+        paint: { "fill-color": PARK_COLOR, "fill-opacity": 0.22 },
+      });
+      map.addLayer({
+        id: "parks-edge",
+        type: "line",
+        source: "parks",
+        paint: { "line-color": PARK_COLOR, "line-width": 1.5 },
+      });
       map.addSource("squares", {
         type: "geojson",
         data: {
@@ -386,6 +425,16 @@ export default function LayerMap(props: Props) {
           .setDOMContent(callContent(calls!.squares[index]))
           .addTo(map);
       });
+      map.on("click", "parks", (event) => {
+        // Anything drawn on top of the park opens instead.
+        const above = { layers: ["permits", "stops", "squares", "calls"] };
+        if (map.queryRenderedFeatures(event.point, above).length) return;
+        const index = event.features![0].properties.index;
+        popup.current = new maplibregl.Popup({ maxWidth: "280px" })
+          .setLngLat(event.lngLat)
+          .setDOMContent(parkContent(parks![index]))
+          .addTo(map);
+      });
       for (const layer of Object.keys(LAYERS)) {
         map.on("mouseenter", layer, () => {
           map.getCanvas().style.cursor = "pointer";
@@ -401,7 +450,7 @@ export default function LayerMap(props: Props) {
       setReady(null);
       map.remove();
     };
-  }, [latitude, longitude, radiusMiles, permits, squares, calls, stops, most]);
+  }, [latitude, longitude, radiusMiles, permits, squares, calls, stops, parks, most]);
 
   useEffect(() => {
     // It may describe a layer that is now hidden.
@@ -411,6 +460,7 @@ export default function LayerMap(props: Props) {
     for (const layer of Object.keys(LAYERS) as Layer[]) show(layer, shown[layer]);
     show("calls-blank", shown.calls);
     show("calls-edge", shown.calls);
+    show("parks-edge", shown.parks);
   }, [ready, shown]);
 
   return (
@@ -435,7 +485,7 @@ export default function LayerMap(props: Props) {
           ref={container}
           className="map"
           role="region"
-          aria-label="Map of permits, street requests, fire and medical calls and transit stops. The cards below list the same permits and stops and give the request and call totals."
+          aria-label="Map of permits, street requests, fire and medical calls, transit stops and parks. The cards below list the same permits, stops and parks and give the request and call totals."
         />
         {failed && (
           <p className="map-failed" role="status">
@@ -453,6 +503,21 @@ export default function LayerMap(props: Props) {
           Each square is about one block. Darker squares have more street
           requests, up to {most.toLocaleString("en-US")}. Select one for its
           total. Only requests inside the dashed circle count.
+        </p>
+      )}
+      {(parks?.length ?? 0) > 0 && shown.parks && !failed && (
+        <p className="hint">
+          <span
+            className="swatch"
+            style={{
+              borderColor: PARK_COLOR,
+              background: `color-mix(in srgb, ${PARK_COLOR} 22%, white)`,
+            }}
+            aria-hidden="true"
+          />
+          Parks and green spaces with any part inside the dashed circle. A shore
+          park&rsquo;s outline can include water. Select one to see what it has.
+          If squares cover it, turn them off first.
         </p>
       )}
       {calls && shown.calls && !failed && (

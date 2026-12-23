@@ -1,7 +1,11 @@
 import type { AreaFigures, LayerKey, Neighborhood, Sales } from "./api";
 import { number, percent } from "./what-changed";
 
-export type Measure = LayerKey | "transit" | "homes";
+export type Measure = LayerKey | "transit" | "parks" | "homes";
+
+/** Counted by date, so compared with past years here. */
+export const isDated = (measure: Measure): measure is LayerKey =>
+  measure !== "transit" && measure !== "parks" && measure !== "homes";
 
 /** Change against past years, from fewer to more. Drawn with a dark edge. */
 export const CHANGE_COLORS = [
@@ -20,6 +24,14 @@ export const TRIP_COLORS = [
   { atLeast: 500, color: GREENS[2], label: "500 to 799" },
   { atLeast: 800, color: GREENS[3], label: "800 to 1,499" },
   { atLeast: 1500, color: GREENS[4], label: "1,500+" },
+];
+
+export const PARK_COLORS = [
+  { atLeast: 0, color: GREENS[0], label: "Under 2%" },
+  { atLeast: 0.02, color: GREENS[1], label: "2 to 5%" },
+  { atLeast: 0.05, color: GREENS[2], label: "5 to 10%" },
+  { atLeast: 0.1, color: GREENS[3], label: "10 to 20%" },
+  { atLeast: 0.2, color: GREENS[4], label: "20%+" },
 ];
 
 /** One scale for every kind of home, so the map can compare them. */
@@ -88,6 +100,17 @@ export function tripShade(trips: number | undefined): Shade {
   return {
     color: TRIP_COLORS.findLast(({ atLeast }) => trips >= atLeast)!.color,
     text: `${number(trips)} trips a weekday`,
+  };
+}
+
+/** To a tenth, because many neighborhoods have little. */
+export const parkShare = (share: number) => `${number(Math.round(share * 1000) / 10)}%`;
+
+export function parkShade(share: number | undefined): Shade {
+  if (share === undefined) return { color: null, text: "No data" };
+  return {
+    color: PARK_COLORS.findLast(({ atLeast }) => share >= atLeast)!.color,
+    text: `${parkShare(share)} of its area is park`,
   };
 }
 

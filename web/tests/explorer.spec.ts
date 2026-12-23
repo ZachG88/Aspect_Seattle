@@ -338,6 +338,53 @@ const HOOD_TRANSIT = {
   },
 };
 
+/** A tenth of a mile south of the address, away from what other tests click. */
+const parkAt = (name: string, miles: number, features: string[] | null, small = false) => ({
+  name,
+  miles,
+  small,
+  features,
+  outline: box(-122.331, 47.5975, -122.329, 47.5985),
+});
+
+const PARKS = {
+  source: { ...REPORT.source, name: "Park Boundaries" },
+  radius_miles: 0.5,
+  nearby: {
+    parks: 8,
+    small_parks: 1,
+    play_areas: 3,
+    restrooms: 5,
+    nearest: "Test Park",
+    nearest_miles: 0.11,
+  },
+  citywide: {
+    parks: 4,
+    small_parks: 2,
+    play_areas: 6,
+    restrooms: 7,
+    nearest_miles: 0.13,
+    addresses: 2000,
+  },
+  parks: [
+    parkAt("Test Park", 0.11, ["restrooms", "view", "play_area"]),
+    parkAt("Tiny Triangle", 0.12, [], true),
+    parkAt("Harbor Park", 0.2, null),
+    ...Array.from({ length: 6 }, (_, i) => parkAt(`Park ${i}`, 0.3, [])),
+  ],
+};
+
+const HOOD_PARKS = {
+  source: PARKS.source,
+  city_share: 0.097475,
+  middle: { parks: 4, small_parks: 0, play_areas: 2, restrooms: 1, share: 0.0484 },
+  neighborhoods: {
+    Ballard: { parks: 14, small_parks: 5, play_areas: 3, restrooms: 6, share: 0.0294 },
+    Broadway: { parks: 10, small_parks: 7, play_areas: 2, restrooms: 9, share: 0.1049 },
+    "Madison Park": { parks: 1, small_parks: 2, play_areas: 0, restrooms: 0, share: 0.0021 },
+  },
+};
+
 /** `past` is a year earlier. Two years earlier too few homes sold. */
 const prices = (sales: number, median_price: number | null, past: number | null) => ({
   sales,
@@ -402,6 +449,8 @@ const HOOD_HOMES = {
 };
 
 type Options = {
+  parks?: (route: Route) => Promise<void>;
+  hoodParks?: (route: Route) => Promise<void>;
   homes?: (route: Route) => Promise<void>;
   hoodHomes?: (route: Route) => Promise<void>;
   outlines?: (route: Route) => Promise<void>;
@@ -440,6 +489,14 @@ async function open(page: Page, options: Options = {}) {
   await page.route(
     "**/v1/transit?*",
     options.transit ?? ((route) => route.fulfill({ json: TRANSIT })),
+  );
+  await page.route(
+    "**/v1/parks?*",
+    options.parks ?? ((route) => route.fulfill({ json: PARKS })),
+  );
+  await page.route(
+    "**/v1/neighborhoods/parks",
+    options.hoodParks ?? ((route) => route.fulfill({ json: HOOD_PARKS })),
   );
   await page.route(
     "**/v1/neighborhoods",
@@ -976,6 +1033,7 @@ test("puts living conditions before building permits", async ({ page }) => {
     "Street conditions",
     "Fire and medical activity",
     "Transit",
+    "Parks",
     "Home prices",
     "Building permits",
   ]);
@@ -983,6 +1041,7 @@ test("puts living conditions before building permits", async ({ page }) => {
     "Street requests",
     "Fire and medical calls",
     "Transit stops",
+    "Parks",
     "Building permits",
   ]);
 });
@@ -1002,10 +1061,10 @@ test("loads its font from our own site", async ({ page }) => {
 test("shows no figures or map when every layer fails", async ({ page }) => {
   const down = (route: Route) =>
     route.fulfill({ status: 503, json: { detail: "Database unavailable" } });
-  await open(page, { permits: down, streetsRoute: down, fireRoute: down, transit: down, homes: down });
+  await open(page, { permits: down, streetsRoute: down, fireRoute: down, transit: down, parks: down, homes: down });
   await search(page);
   await expect(message(page)).toHaveText(
-    "Street conditions: Database unavailable Fire and medical activity: Database unavailable Transit: Database unavailable Home prices: Database unavailable Building permits: Database unavailable",
+    "Street conditions: Database unavailable Fire and medical activity: Database unavailable Transit: Database unavailable Parks: Database unavailable Home prices: Database unavailable Building permits: Database unavailable",
   );
   await expect(card(page)).toHaveCount(0);
   await expect(mapOf(page)).toHaveCount(0);
@@ -1871,12 +1930,13 @@ test("compares addresses side by side, using only the API's figures", async ({ p
   );
   await expect(transit).toContainText("Counted on Dec 28, 2026 (weekday)");
   await expect(comparison(page)).toContainText("no place gets an overall score");
-  // One note for each source, though both places use all four.
+  // One note for each source, though both places use all five.
   await expect(comparison(page).locator("footer").getByRole("link")).toHaveText([
     "Customer Service Requests",
     "Fire Calls",
     "Building Permits",
     "Transit agency schedules",
+    "Park Boundaries",
     "Real Property Sales",
   ]);
   await expect(comparison(page)).toContainText("Transit data provided by Agency B.");
@@ -2145,6 +2205,7 @@ test("opens a neighborhood from the list by keyboard, and closes it", async ({ p
     "Street conditions 100 25% more than usual",
     "Fire and medical activity 150 About the same as usual",
     "Transit 630 Trips a weekday near a typical address here",
+    "Parks 14 2.9% of its area is park",
     "Home prices $540,000 Median of 163 homes sold in a year",
     "Building permits Not loaded",
   ]);
@@ -2395,6 +2456,9 @@ test("fits a phone, where the panel can cover the map", async ({ page }) => {
     return [scrollWidth, scrollHeight];
   });
   expect(size).toEqual([360, 700]);
+  // The layers are wider than the screen, so the last one scrolls into view.
+  await tab(page, "Permits").click();
+  await expect(tab(page, "Permits")).toBeInViewport({ ratio: 1 });
   await page.getByRole("button", { name: "Show more" }).click();
   await expect(cityMap(page)).toBeHidden();
   await page.getByRole("button", { name: "Show the map" }).click();
@@ -2450,9 +2514,10 @@ test("compares neighborhoods, using only the figures the map has", async ({ page
     "Customer Service Requests",
     "Fire Calls",
     "Transit agency schedules",
+    "Park Boundaries",
     "Real Property Sales",
   ]);
-  expect(urls.filter((url) => /v1\/(changes|address|transit)/.test(url))).toEqual([]);
+  expect(urls.filter((url) => /v1\/(changes|address|transit|parks)/.test(url))).toEqual([]);
 
   await page.getByRole("button", { name: "Back to Ballard" }).click();
   await expect(panel(page).getByRole("heading", { level: 2, name: "Ballard" })).toBeVisible();
@@ -2748,6 +2813,7 @@ test("keeps the map beside an address's figures, and jumps between them", async 
     "Streets",
     "Fire and medical",
     "Transit",
+    "Parks",
     "Home prices",
     "Permits",
   ]);
@@ -2804,6 +2870,7 @@ test("uses the whole page when an address has no figures", async ({ page }) => {
     streetsRoute: fail,
     fireRoute: fail,
     transit: fail,
+    parks: fail,
     changes: fail,
   });
   await search(page);
@@ -2893,6 +2960,205 @@ test("drops an old error when an offered place is added", async ({ page }) => {
   await expect(message(page)).toHaveText("Address not found");
   await comparison(page).getByRole("button", { name: "Ballard" }).click();
   await expect(message(page)).toHaveText("Ballard is in the comparison.");
+});
+
+const parksCard = (page: Page) => page.getByRole("region", { name: "Parks", exact: true });
+
+test("shows parks beside the middle address, with what each has", async ({ page }) => {
+  await open(page);
+  await search(page);
+  const parks = parksCard(page);
+  await expect(parks.locator(".headline")).toHaveText(
+    "8 parks and green spaces of a quarter acre or more within 0.5 miles",
+  );
+  await expect(parks).toContainText("The nearest is Test Park, 0.11 miles away.");
+  await expect(parks.getByRole("row")).toHaveText([
+    "MeasureNear hereMiddle Seattle address",
+    "Parks of a quarter acre or more84",
+    "Smaller green spaces12",
+    "With a play area, any size36",
+    "With restrooms, any size57",
+    "Distance to the nearest0.11 miles0.13 miles",
+  ]);
+  const listed = parks.getByRole("listitem");
+  await expect(listed.filter({ hasText: "Test Park" })).toHaveText(
+    "Test Park0.11 miles. Play area, restrooms, view.",
+  );
+  await expect(listed.filter({ hasText: "Harbor Park" })).toContainText(
+    "The city does not list what is here.",
+  );
+  await expect(listed.filter({ hasText: "Park 0" })).toContainText(
+    "None of the features we show are listed.",
+  );
+  await expect(listed.filter({ hasText: "Park 5" })).toBeHidden();
+  await parks.getByText("Show 2 more").click();
+  await expect(listed.filter({ hasText: "Park 5" })).toBeVisible();
+  await expect(listed.filter({ hasText: "Tiny Triangle" })).toBeHidden();
+  await parks.getByText("Show 1 smaller green space").click();
+  await expect(listed.filter({ hasText: "Tiny Triangle" })).toBeVisible();
+  await expect(parks.getByRole("link", { name: "Park Boundaries" })).toBeVisible();
+  await expect(parks).toContainText("There is no past to compare with.");
+});
+
+test("says when no park is near, and when the city cannot be compared", async ({ page }) => {
+  await open(page, {
+    parks: (route) =>
+      route.fulfill({
+        json: {
+          ...PARKS,
+          nearby: { ...PARKS.nearby, parks: 0, nearest: "Far Park", nearest_miles: 0.62 },
+          citywide: null,
+          parks: [],
+        },
+      }),
+  });
+  await search(page);
+  const parks = parksCard(page);
+  await expect(parks.locator(".headline")).toContainText("0 parks and green spaces");
+  await expect(parks).toContainText("The nearest is Far Park, 0.62 miles away.");
+  await expect(parks.getByRole("row").nth(1)).toHaveText(
+    "Parks of a quarter acre or more0No data",
+  );
+  await expect(parks.getByRole("listitem")).toHaveCount(0);
+});
+
+test("opens a park on the map, and hides parks on request", async ({ page }) => {
+  await open(page, { streets: { squares: [] }, transit: (route) => route.fulfill({ json: { ...TRANSIT, stops: [] } }) });
+  await search(page);
+  // The parks drawn here run from 0.10 to 0.17 miles south.
+  await clickAt(page, -0.14);
+  await expect(page.locator(".maplibregl-popup")).toContainText(/Park|Triangle/);
+  const popup = page.locator(".maplibregl-popup");
+  await page.getByRole("checkbox", { name: "Parks" }).uncheck();
+  await expect(popup).toHaveCount(0);
+  await expect(page.getByText("Parks and green spaces with any part inside")).toHaveCount(0);
+  // Any switch closes the popup, so click the same spot to see that the park is gone.
+  await page.waitForTimeout(500);
+  const box = (await mapOf(page).boundingBox())!;
+  await page.mouse.click(
+    box.x + box.width / 2,
+    box.y + box.height / 2 + (0.14 * (box.height / 2 - 16)) / 0.5,
+  );
+  await page.waitForTimeout(500);
+  await expect(popup).toHaveCount(0);
+
+  await page.getByRole("checkbox", { name: "Parks" }).check();
+  await clickAt(page, -0.14);
+  await expect(popup).toContainText(/Park|Triangle/);
+});
+
+test("anything drawn on top of a park answers the click", async ({ page }) => {
+  // The park covers the whole map. The square is 0.1 miles south of the address.
+  const park = { ...parkAt("Big Park", 0, []), outline: box(-122.35, 47.58, -122.31, 47.62) };
+  const middle = PINE.latitude - (0.1 * 1609.344) / 111_195;
+  const square = {
+    south: middle - 0.0005,
+    north: middle + 0.0005,
+    west: PINE.longitude - 0.00075,
+    east: PINE.longitude + 0.00075,
+    requests: 7,
+    by_topic: { potholes: 7 },
+  };
+  await open(page, {
+    report: { permits: [NORTH] },
+    streets: { squares: [square] },
+    fire: { map: CALL_MAP },
+    parks: (route) => route.fulfill({ json: { ...PARKS, parks: [park] } }),
+  });
+  await search(page);
+  const popup = page.locator(".maplibregl-popup");
+  const opens = async (milesNorth: number, text: string) => {
+    await clickAt(page, milesNorth);
+    await expect(popup).toHaveCount(1);
+    await expect(popup).toContainText(text);
+    // It would cover the next spot.
+    await popup.getByRole("button", { name: "Close popup" }).click();
+  };
+  await opens(0.3, "Addition or alteration");
+  await opens(-0.3, "Test Ave & Pine St");
+  await opens(-0.1, "7 street requests in this square");
+  await opens(0.15, "Big Park");
+  await page.getByRole("checkbox", { name: "Fire and medical calls" }).check();
+  await opens(-0.2, "Calls not shown for this square");
+});
+
+test("says an address is inside or beside a park, not 0 miles away", async ({ page }) => {
+  await open(page, {
+    parks: (route) =>
+      route.fulfill({
+        json: { ...PARKS, nearby: { ...PARKS.nearby, nearest_miles: 0 } },
+      }),
+  });
+  await search(page);
+  await expect(parksCard(page)).toContainText("This address is inside or beside Test Park.");
+  await expect(parksCard(page).getByRole("row", { name: /Distance to the nearest/ })).toHaveText(
+    "Distance to the nearestInside or beside0.13 miles",
+  );
+  await page.getByRole("button", { name: "Compare with Broadway" }).click();
+  await expect(row(page, "Parks").getByRole("listitem").nth(0)).toContainText(
+    "8 parks. It is inside or beside one.",
+  );
+});
+
+test("keeps the other cards when parks fail", async ({ page }) => {
+  await open(page, {
+    parks: (route) => route.fulfill({ status: 503, json: { detail: "Parks have not been loaded yet" } }),
+  });
+  await search(page);
+  await expect(message(page)).toContainText("Parks: Parks have not been loaded yet");
+  await expect(card(page)).toBeVisible();
+  await expect(parksCard(page)).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: "Parks" })).toHaveCount(0);
+});
+
+test("colors the map by park area, and compares a neighborhood with the middle one", async ({
+  page,
+}) => {
+  await open(page);
+  await page.getByRole("group", { name: "Show on the map" }).getByRole("button", { name: "Parks" }).click();
+  await expect(panel(page)).toContainText("9.7% of the area of these neighborhoods is park.");
+  await expect(page.locator(".legend-box")).toContainText("Share of the area that is park");
+  await expect(page.locator(".legend-box")).not.toContainText("Striped");
+  await panel(page).getByLabel("Sort by").selectOption({ label: "Most park area" });
+  await expect(panel(page).locator(".areas button")).toHaveText([
+    /^Broadway 10.5% of its area is park/,
+    /^Ballard 2.9% of its area is park/,
+    /^Madison Park 0.2% of its area is park/,
+  ]);
+  await panel(page).getByRole("button", { name: /^Broadway/ }).click();
+  await expect(topicCard(page, "Parks").getByRole("row")).toHaveText([
+    "MeasureHereMiddle neighborhood",
+    "Parks of a quarter acre or more104",
+    "Smaller green spaces70",
+    "With a play area, any size22",
+    "With restrooms, any size91",
+    "Share of the area that is park10.5%4.8%",
+  ]);
+});
+
+test("keeps the map's other layers when parks are not loaded", async ({ page }) => {
+  await open(page, {
+    hoodParks: (route) => route.fulfill({ status: 503, json: { detail: "Parks have not been loaded yet" } }),
+  });
+  await expect(panel(page)).toContainText("street requests citywide");
+  await page.getByRole("group", { name: "Show on the map" }).getByRole("button", { name: "Parks" }).click();
+  await expect(panel(page)).toContainText("Parks have not been loaded yet. You can still search");
+});
+
+test("compares parks for an address and a neighborhood", async ({ page }) => {
+  await open(page);
+  await compareAreas(page, "Ballard");
+  await page.getByLabel("Add a Seattle address or neighborhood").fill("1 Pine St");
+  await page.keyboard.press("Enter");
+  const parks = row(page, "Parks");
+  await expect(parks.getByRole("listitem").nth(0)).toHaveText(
+    "ABallard14 parks. 2.9% of its area is park. With a play area: 3. With restrooms: 6.",
+  );
+  await expect(parks.getByRole("listitem").nth(1)).toHaveText(
+    "B1 PINE ST8 parks. The nearest is 0.11 miles away. With a play area: 3. With restrooms: 5.",
+  );
+  await expect(parks).toContainText("The middle Seattle address has 4 parks within 0.5 miles");
+  await expect(parks).toContainText("The middle neighborhood has 4 parks, and 4.8% of its area is park.");
 });
 
 const homeCard = (page: Page) =>
