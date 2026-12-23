@@ -46,6 +46,8 @@ CREATE TABLE transit_departure (
     departs_at    integer NOT NULL CHECK (departs_at >= 0),
     PRIMARY KEY (stop_id, trip_id, stop_sequence)
 );
+-- Without this, a refresh reads every departure for each old trip it deletes.
+CREATE INDEX ON transit_departure (trip_id);
 COMMENT ON TABLE transit_departure IS
     'Departures someone can board. The last stop of a trip is not one.';
 COMMENT ON COLUMN transit_departure.departs_at IS

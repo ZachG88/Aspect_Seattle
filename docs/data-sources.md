@@ -71,7 +71,7 @@ ID `5ngg-rpne` · [dataset](https://data.seattle.gov/d/5ngg-rpne) · [metadata](
 
 **Key:** `servicerequestnumber` is unique across all 2,584,666 rows, which start 2013-01-01.
 
-**Location accuracy:** full street addresses, with coordinates for "validated locations only". The guide mentions no blurring. It says names, contact details, photos and free text are left out. Coordinates are missing on 78,516 rows (3.0%), and on 3,780 of 325,671 (1.2%) in the last 12 months.
+**Location accuracy:** full street addresses, with coordinates for "validated locations only". The guide mentions no blurring. It says names, contact details, photos and free text are left out. Coordinates are missing on 78,516 rows (3.0%), and on 3,780 of 325,671 (1.2%) in the last 12 months. The `location` text is mostly an address or crossing, but across all years a few entries hold phone numbers or an email address, and about 3,300 name an apartment or unit.
 
 **Refresh:** daily, "current through the previous calendar day", per the guide. Last refreshed 2026-12-22 at 8:14 AM Pacific.
 
@@ -82,6 +82,30 @@ ID `5ngg-rpne` · [dataset](https://data.seattle.gov/d/5ngg-rpne) · [metadata](
 - Some requests come from city staff, and some departments record phone and email requests elsewhere.
 - Some locations fall outside Seattle.
 - Some addresses may be defaults. 534 general inquiries in the last 12 months share the address 1900 2nd Ave. *Inference:* these are not about that spot, so consider leaving "General Inquiry" types out of the street conditions card.
+- City staff log some requests themselves, through "Mass Entry" and the "PremierOne CSR Mobile Apps" channel, according to the guide. Their graffiti entries rose from 4,195 in 2024 to 12,227 in 2025, which would look like a rise in graffiti.
+- "Abandoned Vehicle" requests nearly stopped from April 2020 until the renamed type began on 2021-10-14.
+- Duplicate statuses are added later, so recent requests have fewer of them. Leaving duplicates out would make recent periods look busier than past ones.
+
+**What we store:** requests made since 2021-11-01 by the public, not staff, for the street conditions topics below. For each: its number, type, date and point. We do not download `location`, because of the personal details above. Zach approved the topics and counting rules on 2026-12-22 (Pacific).
+
+| Topic | Request types |
+|---|---|
+| Dumping | Illegal Dumping / Needles |
+| Graffiti | Graffiti |
+| Abandoned vehicles | Abandoned Vehicle/72hr Parking Ordinance |
+| Potholes | Pothole |
+| Sidewalks | Damaged Sidewalk |
+| Storm drains | Clogged Storm Drain |
+| Signs and signals | Street Sign Maintenance; Traffic Signal Maintenance; before June 2023, Street Sign and Traffic Signal Maintenance |
+| Streetlights | Streetlight Maintenance |
+| Overgrown plants | Overgrown Vegetation |
+
+- **Why 2021-11-01:** it is the first full month in which people could choose all nine topics.
+- **Counting:** every request counts, including repeats about the same problem. The number is requests, not problems.
+- **Left out:** "Unauthorized Encampment" (it concerns where people live, and began in June 2022), "Parking Enforcement" (it stopped in September 2025), types that began too recently to compare (such as "Bicycle Facility Maintenance"), and types not about street conditions (general inquiries, parks, animals, noise, businesses).
+- **If a type is renamed or split:** a refresh fails and keeps the old data when the source uses a type name that is not on our lists of types to count or leave out, or when a current type has no request in the latest 10 days. Since November 2021 the longest gap for any current type is under 6 days. A new type of any kind therefore stops refreshes until someone adds it to a list in `ingest/service_requests.py`.
+- **Overgrown plants since August 2026:** "Vegetation Near Power Lines" began on 2026-08-13 and has 997 requests, which we do not count. *Inference:* some may have been "Overgrown Vegetation" before, so a recent drop in overgrown plants may not be real.
+- **Outside the city:** in the last 12 months, 864 of the 146,572 requests we store (0.6%) have a point but no council district, so citywide totals may include a few from outside Seattle. 12 have no point.
 
 ## Real Time Fire 911 Calls
 
@@ -168,12 +192,12 @@ Dates come from `feed_info`, except Washington State Ferries, which has no `feed
 - **`route_type` for the monorail** is 12 in its own feed but 2 (rail) in the consolidated file.
 - Some text files begin with a byte order mark, which must be skipped when reading column names.
 
-**What we store:** for stops within half a mile of any address in the city, the departures someone can board on one typical weekday, Saturday and Sunday, with each trip's route, direction, agency and type of vehicle. A refresh reads all seven feeds and replaces everything, or keeps the old schedules if any feed fails.
+**What we store:** for stops within half a mile of any address in the city, the departures someone can board on one typical weekday, Saturday and Sunday, with each trip's route, direction, agency and type of vehicle. A refresh reads all seven feeds and replaces everything, or keeps the old schedules if any feed fails or loses more than half its departures.
 
 **How the measures are counted** (the code is in `db/transit.py`)
 
 - **Nearby** means within half a mile, in a straight line.
-- **Typical day:** of the next 28 days that every feed covers, the one closest to each feed's usual (median) number of trips. The earliest wins a tie.
+- **Typical day:** of the next 42 days that every feed covers, the one closest to each feed's usual (median) number of trips. The earliest wins a tie. A shorter window could settle on a school holiday, when Metro's school routes (981 to 989) do not run.
 - **Trips:** trips that someone can board at a nearby stop. Each counts once, however many nearby stops it makes, and a doubled ferry sailing counts once. A trip belongs to the day it is scheduled under, even after midnight. **Evening** trips have a nearby departure at 7 PM or later on a weekday.
 - **Frequent routes:** routes with at least 52 weekday departures from 6 AM up to 7 PM, in one direction at one nearby stop. That averages one every 15 minutes; it does not promise even gaps.
 - **Citywide comparison:** the middle value among 2,000 addresses from the city's list. They are picked by a hash of the address ID, so they stay the same between refreshes.

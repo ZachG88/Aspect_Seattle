@@ -5,9 +5,9 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 6:37 PM Pacific, in [PR 18](https://github.com/ZachG88/Aspect_Seattle/pull/18)
+**Last updated:** December 22, 2026, 6:48 PM Pacific, in [PR 18](https://github.com/ZachG88/Aspect_Seattle/pull/18)
 
-**Now:** building permits, the first of four layers, work from start to finish and are on `main` ([PR 13](https://github.com/ZachG88/Aspect_Seattle/pull/13)). Run the site locally, search a Seattle address, and it shows nearby permits on a map with a card comparing them to past years and the whole city. It is not online yet.
+**Now:** building permits, the first of four layers, work from start to finish and are on `main` ([PR 13](https://github.com/ZachG88/Aspect_Seattle/pull/13)). Run the site locally, search a Seattle address, and it shows nearby permits on a map with a card comparing them to past years and the whole city. It is not online yet. Street conditions and transit can be loaded but do not appear on the site yet.
 
 This section describes the `dev` branch and changes when a pull request merges. For anything newer, see the [open pull requests](https://github.com/ZachG88/Aspect_Seattle/pulls) and [recent merges](https://github.com/ZachG88/Aspect_Seattle/pulls?q=is%3Apr+is%3Amerged+sort%3Aupdated-desc).
 
@@ -17,7 +17,7 @@ This section describes the `dev` branch and changes when a pull request merges. 
 |---|---|
 | 1. Repo setup, schema and tests | ✅ Done ([PR 1](https://github.com/ZachG88/Aspect_Seattle/pull/1)) |
 | 2. Building permits, start to finish | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12) added the card and map) |
-| 3. Remaining three layers | In progress: transit schedules load ([PR 18](https://github.com/ZachG88/Aspect_Seattle/pull/18)) |
+| 3. Remaining three layers | In progress: data loads for street conditions ([PR 16](https://github.com/ZachG88/Aspect_Seattle/pull/16)) and transit ([PR 18](https://github.com/ZachG88/Aspect_Seattle/pull/18)) |
 | 4. "What changed" view and citywide comparisons | Not started, except permit comparisons on the card |
 | 5. Plain-English summary | Not started |
 | 6. Public launch and feedback | Not started |
@@ -27,7 +27,7 @@ This section describes the `dev` branch and changes when a pull request merges. 
 | Layer | Source checked | Ingestion | API | Card and map |
 |---|---|---|---|---|
 | Building permits | ✅ Done | ✅ Done ([PR 4](https://github.com/ZachG88/Aspect_Seattle/pull/4)) | ✅ Done ([PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6), more tests in [PR 11](https://github.com/ZachG88/Aspect_Seattle/pull/11)) | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12)) |
-| Street conditions | ✅ Done | Not started | Not started | Not started |
+| Street conditions | ✅ Done | ✅ Done ([PR 16](https://github.com/ZachG88/Aspect_Seattle/pull/16)) | Not started | Not started |
 | Fire and medical activity | ✅ Done | Not started | Not started | Not started |
 | Transit | ✅ Done ([what we found](docs/data-sources.md#replacement-feeds)) | ✅ Done ([PR 18](https://github.com/ZachG88/Aspect_Seattle/pull/18)) | Not started | Not started |
 
@@ -39,7 +39,7 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 
 ### Up next
 
-1. Build the remaining three layers. For transit, the API is next.
+1. Build the remaining three layers. Next are the APIs for street conditions and transit.
 
 ### Known gaps
 
@@ -150,6 +150,7 @@ docker compose up -d --wait
 uv run --env-file .env python -m db.migrate
 uv run --env-file .env python -m ingest.building_permits   # about a minute
 uv run --env-file .env python -m ingest.addresses          # about two minutes
+uv run --env-file .env python -m ingest.service_requests   # about two minutes
 uv run --env-file .env python -m ingest.transit            # about a minute, after the addresses
 uv run --env-file .env pytest
 uv run --env-file .env uvicorn api.main:app --reload   # http://localhost:8000/v1/health

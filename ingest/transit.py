@@ -42,8 +42,9 @@ STREETCAR_AGENCY = "23"  # City of Seattle, in the King County Metro file.
 
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday"]
 DAY_TYPES = ["weekday"] * 5 + ["saturday", "sunday"]
-# How far ahead to look for a typical day.
-DAYS_AHEAD = 28
+# How far ahead to look for a typical day: far enough that a two-week school
+# holiday, when some buses do not run, cannot pass as typical.
+DAYS_AHEAD = 42
 SAMPLE_SIZE = 2000
 PROGRESS_EVERY = 500
 
@@ -203,7 +204,7 @@ def run(fetch: FetchBytes = fetch_bytes, today: date | None = None) -> int:
         )
 
     with refresh(KEY) as r:
-        before = _count(r.conn, "transit_departure")
+        before = _count_by_feed(r.conn)
         feeds = []
         for name, url in FEEDS.items():
             feeds.append(Feed(name, fetch(url)))
@@ -226,9 +227,13 @@ def run(fetch: FetchBytes = fetch_bytes, today: date | None = None) -> int:
         for table in ["transit_departure", "transit_trip", "transit_stop"]:
             r.conn.execute(f"DELETE FROM {table}")
         _save(r.conn, feeds, days)
-        r.records_saved = _count(r.conn, "transit_departure")
-        if r.records_saved < before / 2:
-            raise ValueError(f"the schedules shrank to {r.records_saved} departures")
+        # Feed by feed, or the largest would hide the loss of a small one.
+        saved = _count_by_feed(r.conn)
+        for feed in feeds:
+            count = saved.get(feed.name, 0)
+            if count < before.get(feed.name, 0) / 2 or count == 0:
+                raise ValueError(f"{feed.name} shrank to {count} departures")
+        r.records_saved = sum(saved.values())
         _save_sample(r.conn)
         r.covers_from = _midnight(covers_from)
         r.covers_to = _midnight(covers_to + timedelta(days=1))
@@ -364,8 +369,13 @@ def _copy(conn: psycopg.Connection, target: str, rows: Iterable[tuple]) -> None:
             copy.write_row(row)
 
 
-def _count(conn: psycopg.Connection, table: str) -> int:
-    return conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+def _count_by_feed(conn: psycopg.Connection) -> dict[str, int]:
+    return dict(
+        conn.execute(
+            "SELECT feed, count(*) FROM transit_departure AS d"
+            " JOIN transit_trip AS t ON t.id = d.trip_id GROUP BY feed"
+        ).fetchall()
+    )
 
 
 def _point(stop: Row) -> str:

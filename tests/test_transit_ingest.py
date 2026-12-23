@@ -173,6 +173,9 @@ def test_a_trip_counts_once_however_many_nearby_stops_it_makes(conn, load):
     assert measures(conn) == {"home": (2, 1, 1, 2, 0), "north": (3, 2, 1, 2, 0)}
 
 
+ONE = trip("1", "near 09:00:00", "far 10:00:00")
+
+
 def every_15_minutes(prefix, count, **kwargs):
     """Trips from 6 AM on. 52 of them reach 6:45 PM, the last before 7 PM."""
     return [
@@ -304,6 +307,41 @@ def test_the_typical_day_suits_every_feed():
     assert days["weekday"] == date(2027, 1, 6)
 
 
+def test_a_two_week_school_holiday_is_not_typical(conn, load):
+    def weekdays(count):
+        days = [date.fromordinal(MONDAY.toordinal() + n) for n in range(28)]
+        return [f"{day:%Y%m%d}" for day in days if day.weekday() < 5][:count]
+
+    # The school trip does not run for the first ten weekdays.
+    load(
+        Bus=feed(
+            ONE,
+            trip("school", "near 07:00:00", "far 08:00:00", service="school"),
+            services=ALL_DAYS | {"school": "1111100"},
+            exceptions=[("school", day, "2") for day in weekdays(10)],
+        )
+    )
+    assert conn.execute(
+        "SELECT DISTINCT service_date FROM transit_trip WHERE day_type = 'weekday'"
+    ).fetchall() == [(date(2027, 1, 18),)]
+
+
+def test_a_small_feed_that_shrinks_is_not_hidden_by_a_large_one(conn, load):
+    def trips(count):
+        return feed(
+            *(trip(str(n), "near 09:00:00", "far 10:00:00") for n in range(count))
+        )
+
+    load(Large=trips(100), Small=trips(4))
+    # Half of the trips is allowed.
+    load(Large=trips(100), Small=trips(2))
+    load(Large=trips(100), Small=trips(4))
+    before = everything(conn)
+    with pytest.raises(ValueError, match="Small shrank to 1 departures"):
+        load(Large=trips(100), Small=trips(1))
+    assert everything(conn) == before
+
+
 def test_covers_only_the_days_that_every_feed_covers(conn, load):
     one = trip("1", "near 09:00:00", "far 10:00:00")
     info = [{"feed_start_date": "20270103", "feed_end_date": "20270214"}]
@@ -332,9 +370,6 @@ def test_rerun_replaces_the_old_schedule(conn, load):
     load(Bus=feed(trip("2", "near 11:00:00", "far 12:00:00")))
     assert departures(conn) == [("2", "near", 11)]
     assert len(measures(conn)) == 2
-
-
-ONE = trip("1", "near 09:00:00", "far 10:00:00")
 
 
 @pytest.mark.parametrize(
