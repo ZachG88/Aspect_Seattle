@@ -222,6 +222,25 @@ footer {
   margin-right: 0.4rem;
 }
 
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0 0 0.35rem;
+  padding: 0;
+  list-style: none;
+}
+
+.key .swatch {
+  border: 1px solid #9a3412;
+  vertical-align: -0.05rem;
+}
+
+.key .striped {
+  border: 1px dashed #52606d;
+  background: repeating-linear-gradient(45deg, #fff 0 3px, #97a1ab 3px 4px);
+}
+
 .maplibregl-popup ul {
   margin: 0.25rem 0 0;
   padding-left: 1.1rem;

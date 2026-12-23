@@ -5,9 +5,9 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 8:12 PM Pacific, in [PR 36](https://github.com/ZachG88/Aspect_Seattle/pull/36)
+**Last updated:** December 22, 2026, 8:14 PM Pacific, in [PR 36](https://github.com/ZachG88/Aspect_Seattle/pull/36)
 
-**Now:** all four layers work from start to finish: building permits, street conditions, fire and medical activity, and transit. All four are on `main` ([PR 31](https://github.com/ZachG88/Aspect_Seattle/pull/31)). Run the site locally and search a Seattle address. It shows permits, street requests and transit stops on a map, and a card for each layer. Fire and medical calls appear only as totals on their card, not on the map. The first three cards compare with past years and the whole city, and chart each past year and the last 60 months. The transit card compares with the middle Seattle address and charts trips by hour, because schedules have no past data. On `dev`, a "What changed" view above the map also shows how each of the first three layers changed over 30, 60 and 90 days and a year, and whether that is unusual for Seattle. It is not online yet.
+**Now:** all four layers work from start to finish: building permits, street conditions, fire and medical activity, and transit. All four are on `main` ([PR 31](https://github.com/ZachG88/Aspect_Seattle/pull/31)). Run the site locally and search a Seattle address. It shows permits, street requests and transit stops on a map, and a card for each layer. Fire and medical calls appear only as area totals: exact on their card, and as ranges for quarter-mile squares on the map. The first three cards compare with past years and the whole city, and chart each past year and the last 60 months. The transit card compares with the middle Seattle address and charts trips by hour, because schedules have no past data. On `dev`, a "What changed" view above the map also shows how each of the first three layers changed over 30, 60 and 90 days and a year, and whether that is unusual for Seattle. It is not online yet.
 
 This section describes the `dev` branch and changes when a pull request merges. For anything newer, see the [open pull requests](https://github.com/ZachG88/Aspect_Seattle/pulls) and [recent merges](https://github.com/ZachG88/Aspect_Seattle/pulls?q=is%3Apr+is%3Amerged+sort%3Aupdated-desc).
 
@@ -28,8 +28,8 @@ This section describes the `dev` branch and changes when a pull request merges. 
 |---|---|---|---|---|
 | Building permits | ✅ Done | ✅ Done ([PR 4](https://github.com/ZachG88/Aspect_Seattle/pull/4)) | ✅ Done ([PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6), more tests in [PR 11](https://github.com/ZachG88/Aspect_Seattle/pull/11)) | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12), charts in [PR 19](https://github.com/ZachG88/Aspect_Seattle/pull/19)) |
 | Street conditions | ✅ Done | ✅ Done ([PR 16](https://github.com/ZachG88/Aspect_Seattle/pull/16)) | ✅ Done ([PR 23](https://github.com/ZachG88/Aspect_Seattle/pull/23)) | ✅ Done ([PR 24](https://github.com/ZachG88/Aspect_Seattle/pull/24), charts in [PR 27](https://github.com/ZachG88/Aspect_Seattle/pull/27)) |
-| Fire and medical activity | ✅ Done | ✅ Done ([PR 17](https://github.com/ZachG88/Aspect_Seattle/pull/17)) | ✅ Done ([PR 25](https://github.com/ZachG88/Aspect_Seattle/pull/25)) | ✅ Done, card only ([PR 28](https://github.com/ZachG88/Aspect_Seattle/pull/28)) |
-| Transit | ✅ Done ([what we found](docs/data-sources.md#replacement-feeds)) | ✅ Done ([PR 18](https://github.com/ZachG88/Aspect_Seattle/pull/18), faster first load in [PR 36](https://github.com/ZachG88/Aspect_Seattle/pull/36)) | ✅ Done ([PR 26](https://github.com/ZachG88/Aspect_Seattle/pull/26)) | ✅ Done ([PR 29](https://github.com/ZachG88/Aspect_Seattle/pull/29), charts in [PR 30](https://github.com/ZachG88/Aspect_Seattle/pull/30)) |
+| Fire and medical activity | ✅ Done | ✅ Done ([PR 17](https://github.com/ZachG88/Aspect_Seattle/pull/17)) | ✅ Done ([PR 25](https://github.com/ZachG88/Aspect_Seattle/pull/25)) | ✅ Done ([PR 28](https://github.com/ZachG88/Aspect_Seattle/pull/28), map squares in [PR 35](https://github.com/ZachG88/Aspect_Seattle/pull/35)) |
+| Transit | ✅ Done ([what we found](docs/data-sources.md#replacement-feeds)) | ✅ Done ([PR 18](https://github.com/ZachG88/Aspect_Seattle/pull/18)) | ✅ Done ([PR 26](https://github.com/ZachG88/Aspect_Seattle/pull/26)) | ✅ Done ([PR 29](https://github.com/ZachG88/Aspect_Seattle/pull/29), charts in [PR 30](https://github.com/ZachG88/Aspect_Seattle/pull/30)) |
 
 Address search, which every card needs, is ready in the API ([PR 10](https://github.com/ZachG88/Aspect_Seattle/pull/10)). It uses the city's own address list, stored in our database, so typed addresses never leave our server.
 
@@ -47,7 +47,8 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 ### Known gaps
 
 - Before launch, keep search locations out of the server logs and limit how often one visitor can search. See [what we keep about searches](docs/data-sources.md#address-search).
-- The map's street request squares cannot be reached by keyboard. The card gives the totals, but not each square's.
+- The map's squares cannot be reached by keyboard. The street conditions and fire and medical cards give the totals, but not each square's.
+- Over half of the fire and medical squares near a typical address are blank, because their calls could point to one place. See [the rules](docs/data-sources.md#real-time-fire-911-calls).
 - The city's address list states no license. Confirm its terms with the city before launch.
 - Nothing refreshes the data nightly yet. That needs a choice of host.
 - Permit data is treated as complete through the day before the city's last update. That rests on one observed update, so check more before showing the latest days as complete.

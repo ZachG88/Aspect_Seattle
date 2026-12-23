@@ -177,6 +177,22 @@ const FIRE = {
     { first_day: "2026-10-01", nearby: 1070, citywide: 9600 },
     { first_day: "2026-11-01", nearby: 1040, citywide: 9400 },
   ],
+  map: null as object | null,
+};
+
+/** Two made-up squares: one north of the address with a range, one south blank. */
+const CALL_MAP = {
+  period: { first_day: "2025-12-01", last_day: "2026-11-30" },
+  squares: [
+    {
+      south: 47.6,
+      north: 47.608,
+      west: -122.334,
+      east: -122.326,
+      calls: { at_least: 50, at_most: 99 },
+    },
+    { south: 47.592, north: 47.6, west: -122.334, east: -122.326, calls: null },
+  ],
 };
 
 const change = (days: number, more: object = {}) => ({
@@ -1323,6 +1339,78 @@ test("shows every hour in high contrast mode", async ({ page }) => {
   expect(columns).not.toContain(background);
   // The picked hour stands out from the others.
   expect(new Set(columns).size).toBe(2);
+});
+
+test("maps fire and medical calls as ranges, in place of the street squares", async ({
+  page,
+}) => {
+  const streets = {
+    squares: [
+      { south: 47.6, north: 47.601, west: -122.331, east: -122.3295, requests: 7, by_topic: { potholes: 7 } },
+    ],
+  };
+  await open(page, { streets, fire: { map: CALL_MAP }, report: { permits: [] } });
+  await search(page);
+  const box = (name: string) => page.getByRole("checkbox", { name });
+  const key = page.getByRole("list", {
+    name: "Fire and medical calls in each square",
+  });
+  await expect(mapOf(page).locator("canvas")).toBeVisible();
+  await expect(box("Street requests")).toBeChecked();
+  await expect(box("Fire and medical calls")).not.toBeChecked();
+  await expect(key).toHaveCount(0);
+
+  await box("Fire and medical calls").check();
+  await expect(box("Street requests")).not.toBeChecked();
+  await expect(key.getByRole("listitem")).toHaveText([
+    "20 to 49",
+    "50 to 99",
+    "100 to 199",
+    "200 to 499",
+    "500 or more",
+    "Not shown",
+  ]);
+  const note = page.getByText("Each square is about a quarter mile wide");
+  await expect(note).toContainText("from December 2025 to November 2026");
+  await expect(note).toContainText("not more danger");
+
+  const popup = page.locator(".maplibregl-popup");
+  await clickNorth(page);
+  await expect(popup).toHaveText(/50 to 99 fire and medical calls in this square/);
+  await popup.getByRole("button", { name: "Close popup" }).click();
+  await clickAt(page, -0.2);
+  await expect(popup).toHaveText(/Calls not shown for this square/);
+
+  await box("Street requests").check();
+  await expect(box("Fire and medical calls")).not.toBeChecked();
+  await expect(key).toHaveCount(0);
+  await expect(popup).toHaveCount(0);
+});
+
+test("offers the fire and medical map when the other layers fail", async ({ page }) => {
+  const down = (route: Route) =>
+    route.fulfill({ status: 503, json: { detail: "Database unavailable" } });
+  await open(page, {
+    permits: down,
+    streetsRoute: down,
+    transit: down,
+    fire: { map: CALL_MAP },
+  });
+  await search(page);
+  await page.getByRole("checkbox", { name: "Fire and medical calls" }).check();
+  await clickNorth(page);
+  await expect(page.locator(".maplibregl-popup")).toContainText("50 to 99");
+});
+
+test("leaves the fire and medical map out when it has no 12 full months", async ({
+  page,
+}) => {
+  await open(page);
+  await search(page);
+  await expect(mapOf(page)).toBeVisible();
+  await expect(
+    page.getByRole("checkbox", { name: "Fire and medical calls" }),
+  ).toHaveCount(0);
 });
 
 test("says what changed in each layer, and whether it is unusual", async ({ page }) => {

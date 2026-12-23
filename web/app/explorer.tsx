@@ -41,6 +41,7 @@ export default function Explorer() {
   const [shown, setShown] = useState<Shown>({
     permits: true,
     squares: true,
+    calls: false,
     stops: true,
   });
   const [error, setError] = useState<string | null>(null);
@@ -178,13 +179,14 @@ export default function Explorer() {
           periods={PERIODS}
         />
       )}
-      {place && (permits || streets || transit) && (
+      {place && (permits || streets || fire?.map || transit) && (
         <LayerMap
           latitude={place.latitude}
           longitude={place.longitude}
           radiusMiles={RADIUS_MILES}
           permits={permits?.permits ?? null}
           squares={streets?.squares ?? null}
+          calls={fire?.map ?? null}
           stops={transit?.stops ?? null}
           shown={shown}
           onShownChange={setShown}

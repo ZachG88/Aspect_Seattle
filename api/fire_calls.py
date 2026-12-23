@@ -1,7 +1,8 @@
 """Fire and medical calls near a point, compared with the city and the past.
 
 The source lists exact addresses beside medical call types, so this returns only
-totals, never a single call, its address or its point.
+totals, never a single call, its address or its point. The map gets ranges for
+large squares from api/fire_squares.py.
 """
 
 from collections import Counter
@@ -22,6 +23,7 @@ from api.comparison import (
     load_source,
     snapshot,
 )
+from api.fire_squares import CallMap, call_map
 from api.trend import Month, monthly_counts
 
 router = APIRouter()
@@ -58,6 +60,7 @@ class FireCalls(BaseModel):
     citywide: Counts
     citywide_without_location: int
     months: list[Month]
+    map: CallMap | None
 
 
 @router.get("/fire-calls")
@@ -72,7 +75,8 @@ def fire_calls(
     `past` holds the same dates in each of the previous five years. The group
     `fire` includes fire alarms, and docs/data-sources.md lists all three groups.
     `citywide_without_location` calls cannot appear in any nearby count.
-    `months` holds the last 60 full months, whatever `days` is. The
+    `months` holds the last 60 full months and `map` covers the last 12,
+    whatever `days` is. A square with null `calls` is blank on purpose. The
     smallest area and period are larger than for other layers, because a tiny
     circle and a single day could pick out one call.
     """
@@ -81,6 +85,7 @@ def fire_calls(
             cur, KEY, "Fire and medical calls have not been loaded yet", days
         )
         here = area(latitude, longitude, radius_miles)
+        months = monthly_counts(cur, KEY, here)
         now = _by_group(cur, current, here)
         before = [_by_group(cur, period, here) for period in past]
         return FireCalls(
@@ -105,7 +110,8 @@ def fire_calls(
                 )
             ),
             citywide_without_location=count(cur, KEY, current, "location IS NULL", {}),
-            months=monthly_counts(cur, KEY, here),
+            months=months,
+            map=call_map(cur, KEY, here, months),
         )
 
 
