@@ -29,7 +29,7 @@ This section describes the `dev` branch and changes when a pull request merges. 
 | Building permits | ✅ Done | ✅ Done ([PR 4](https://github.com/ZachG88/Aspect_Seattle/pull/4)) | ✅ Done ([PR 6](https://github.com/ZachG88/Aspect_Seattle/pull/6), more tests in [PR 11](https://github.com/ZachG88/Aspect_Seattle/pull/11)) | ✅ Done ([PR 12](https://github.com/ZachG88/Aspect_Seattle/pull/12)) |
 | Street conditions | ✅ Done | Not started | Not started | Not started |
 | Fire and medical activity | ✅ Done | Not started | Not started | Not started |
-| Transit | Partly: agency feeds not opened yet | Not started | Not started | Not started |
+| Transit | ✅ Done ([what we found](docs/data-sources.md#replacement-feeds)) | Not started | Not started | Not started |
 
 Address search, which every card needs, is ready in the API ([PR 10](https://github.com/ZachG88/Aspect_Seattle/pull/10)). It uses the city's own address list, stored in our database, so typed addresses never leave our server.
 
@@ -49,6 +49,7 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 - Nothing refreshes the data nightly yet. That needs a choice of host.
 - Permit data is treated as complete through the day before the city's last update. That rests on one observed update, so check more before showing the latest days as complete.
 - The transit terms do not say whether computing measures counts as changing the data. Ask Sound Transit before launch.
+- Transit schedules cover only current and coming service, so the transit card cannot compare with past years.
 
 ## Why
 
