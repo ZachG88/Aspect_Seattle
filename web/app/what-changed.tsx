@@ -126,20 +126,25 @@ export default function WhatChanged({
             have, up to five.
           </li>
           <li>
-            It changed more, against its past average, than at 9 in 10 of the
-            Seattle addresses we can compare. We measure the same 2,000 addresses
-            each time and leave out those that usually have fewer than 10.
+            It rose more, or dropped more, against its past average than at 9 in
+            10 of the Seattle addresses we can compare. We measure the same
+            2,000 addresses each time and leave out those that usually have fewer
+            than 10.
           </li>
           <li>This address usually has at least 10.</li>
         </ul>
+        <p>
+          If fewer than 1 in 10 of the measured addresses are left, or they have
+          not been measured yet, there is no citywide comparison.
+        </p>
       </details>
 
       <footer>
         <p>
           Unusual does not mean good or bad. More street requests can mean more
-          neighbors reporting, not worse streets. Two common types of medical
-          call stop appearing after May 31, 2025, so fewer calls may be a change
-          in how they are recorded.
+          neighbors reporting, not worse streets.
+          {data.layers.some(({ key }) => key === "fire_calls") &&
+            " Two common types of medical call stop appearing after May 31, 2025, so fewer calls may be a change in how they are recorded."}
         </p>
         {data.layers.map(({ key, source }) => (
           <SourceNote key={key} source={source} />
@@ -222,18 +227,18 @@ function explain({ change, citywide, verdict, past }: Change, noun: string) {
   if (change === null)
     return `Usually fewer than 10 ${noun}, so a small difference would look like a big change.`;
   if (!citywide)
-    return `We cannot compare this with the rest of the city, because too few addresses have enough ${noun}.`;
+    return "We have no citywide range for this period, so we cannot say whether this is unusual.";
   if (verdict === "unusual_rise")
     return `A bigger rise than at 9 in 10 Seattle addresses, and the highest in ${years} years.`;
   if (verdict === "unusual_drop")
     return `A bigger drop than at 9 in 10 Seattle addresses, and the lowest in ${years} years.`;
   if (change >= citywide.high)
     return change > 0
-      ? `A bigger rise than at 9 in 10 Seattle addresses, but not the highest in ${years} years.`
+      ? "A bigger rise than at 9 in 10 Seattle addresses, but at least one past year was as high or higher."
       : "A smaller drop than at 9 in 10 Seattle addresses.";
   if (change <= citywide.low)
     return change < 0
-      ? `A bigger drop than at 9 in 10 Seattle addresses, but not the lowest in ${years} years.`
+      ? "A bigger drop than at 9 in 10 Seattle addresses, but at least one past year was as low or lower."
       : "A smaller rise than at 9 in 10 Seattle addresses.";
   return "Within the range for 8 in 10 Seattle addresses.";
 }

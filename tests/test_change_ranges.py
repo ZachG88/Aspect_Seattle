@@ -30,15 +30,18 @@ def load_addresses(count):
         )
 
 
-def load_calls(now, usual):
-    """now[n] calls near address n this December, and usual[n] in each past one."""
+def load_calls(now, usual, offset=0.0):
+    """now[n] calls near address n this December, and usual[n] in each past one.
+
+    They are `offset` degrees of latitude north of the address.
+    """
     with refresh("fire_calls") as r:
         r.covers_from, r.covers_to = pacific("2020-01-01"), pacific("2026-12-22")
         r.save(
             Record(
                 f"{n}-{year}-{i}",
                 occurred_at=pacific(f"{year}-12-01"),
-                latitude=47.0 + n / 10,
+                latitude=47.0 + n / 10 + offset,
                 longitude=-122.33,
             )
             for n in range(len(now))
@@ -81,6 +84,15 @@ def test_no_range_when_too_few_addresses_can_be_compared(datasets):
     assert ranges(datasets) == []
     load_calls(now=[20] * 3 + [0] * 18, usual=[10] * 3 + [0] * 18)
     assert ranges(datasets)[0] == (30, 1, 1, 1, 3)
+
+
+def test_measures_half_a_mile_around_each_address(datasets):
+    load_addresses(11)
+    # Half a mile is 804.7 m: 0.0070 degrees is 778 m and 0.0075 is 834 m.
+    load_calls(now=[20] * 11, usual=[10] * 11, offset=0.0070)
+    assert ranges(datasets)[0] == (30, 1, 1, 1, 11)
+    load_calls(now=[20] * 11, usual=[10] * 11, offset=0.0075)
+    assert ranges(datasets) == []
 
 
 def test_a_refresh_replaces_the_ranges(datasets):

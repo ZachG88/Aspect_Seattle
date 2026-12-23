@@ -245,3 +245,11 @@ def test_shows_progress_after_every_page(conn, monkeypatch, capsys):
         "Read 2 of 3 calls.",
         "Read 3 of 3 calls.",
     ]
+
+
+def test_a_refresh_replaces_the_citywide_ranges(conn):
+    run(Source(MEDIC, ALARM, NO_POINT))
+    # Old ranges must not outlive the counts they were measured with.
+    conn.execute("INSERT INTO change_range VALUES ('fire_calls', 30, 0, 0, 0, 1)")
+    run(Source(MEDIC, ALARM, NO_POINT))
+    assert conn.execute("SELECT count(*) FROM change_range").fetchone() == (0,)

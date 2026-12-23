@@ -1343,7 +1343,7 @@ test("says what changed in each layer, and whether it is unusual", async ({ page
   await expect(layers.nth(0)).toContainText("Usually fewer than 10 permits");
   await expect(layers.nth(0)).not.toContainText("%");
   await page.getByLabel("60 days").check();
-  await expect(layers.nth(0)).toContainText("too few addresses have enough permits");
+  await expect(layers.nth(0)).toContainText("We have no citywide range for this period");
   await page.getByLabel("1 year").check();
   await expect(layers.nth(0)).toContainText("and the highest in 3 years.");
   expect(asked).toHaveLength(1);
@@ -1351,8 +1351,8 @@ test("says what changed in each layer, and whether it is unusual", async ({ page
 
 test("explains a typical count that is outside the city's range", async ({ page }) => {
   const texts: [number, string][] = [
-    [0.6, "A bigger rise than at 9 in 10 Seattle addresses, but not the highest in 3 years."],
-    [-0.5, "A bigger drop than at 9 in 10 Seattle addresses, but not the lowest in 3 years."],
+    [0.6, "A bigger rise than at 9 in 10 Seattle addresses, but at least one past year was as high or higher."],
+    [-0.5, "A bigger drop than at 9 in 10 Seattle addresses, but at least one past year was as low or lower."],
   ];
   let share = 0;
   await open(page, {
@@ -1395,6 +1395,7 @@ test("keeps the cards when what changed fails, and names layers not loaded", asy
   await expect(whatChanged(page)).toContainText(
     "Not loaded yet: street requests, fire and medical calls.",
   );
+  await expect(whatChanged(page)).not.toContainText("medical call stop");
 });
 
 test("draws the change and the city's range to scale, also in high contrast mode", async ({
