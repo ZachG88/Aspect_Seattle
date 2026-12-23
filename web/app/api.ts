@@ -1,7 +1,8 @@
 /**
  * Shapes returned by the API. See api/address.py, api/building_permits.py,
- * api/street_conditions.py, api/fire_calls.py, api/changes.py, api/parks.py,
- * api/attractions.py, api/neighborhoods.py and api/home_sales.py.
+ * api/street_conditions.py, api/fire_calls.py, api/fire_stations.py,
+ * api/transit.py, api/changes.py, api/parks.py, api/attractions.py,
+ * api/neighborhoods.py and api/home_sales.py.
  */
 
 export type Address = { address: string; latitude: number; longitude: number };
@@ -91,6 +92,27 @@ export type Transit = {
   }[];
   stops: Stop[];
 };
+
+/** Where a route runs, including outside the city. */
+export type RouteLine = {
+  name: string;
+  agency: string;
+  mode: string;
+  /** Whether it is frequent at any stop near a Seattle address. */
+  frequent: boolean;
+  line: { type: "MultiLineString"; coordinates: number[][][] };
+};
+
+export type RouteLines = { routes: RouteLine[] };
+
+export type FireStation = {
+  number: number;
+  address: string | null;
+  latitude: number;
+  longitude: number;
+};
+
+export type FireStations = { source: Source; stations: FireStation[] };
 
 export type ParkMeasures = {
   /** Of at least a quarter acre. */
@@ -541,6 +563,12 @@ export const getNeighborhoodCounts = (days: number, signal: AbortSignal) =>
 
 export const getNeighborhoodTransit = (signal: AbortSignal) =>
   load<NeighborhoodTransit>("/v1/neighborhoods/transit", signal);
+
+export const getRouteLines = (signal: AbortSignal) =>
+  load<RouteLines>("/v1/route-lines", signal);
+
+export const getFireStations = (signal: AbortSignal) =>
+  load<FireStations>("/v1/fire-stations", signal);
 
 export const getNeighborhoodParks = (signal: AbortSignal) =>
   load<NeighborhoodParks>("/v1/neighborhoods/parks", signal);

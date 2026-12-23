@@ -9,18 +9,33 @@ import {
   type CallSquare,
   describePark,
   type FireCalls,
+  type FireStations,
   formatDay,
   formatMonth,
   KINDS,
   type Kind,
   type Park,
   type Permit,
+  type RouteLine,
   type Square,
   type Stop,
   type Topic,
   type View,
   TOPICS,
 } from "./api";
+import {
+  addRoutes,
+  addStations,
+  pickRoutes,
+  ROUTE_LAYERS,
+  routesAt,
+  routesContent,
+  setRoutes,
+  setStations,
+  show,
+  STATION_LAYERS,
+  stationContent,
+} from "./map-extras";
 
 export const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
 // The bundler moves the library, so it cannot find its own worker file.
@@ -41,6 +56,9 @@ type Props = {
   squares: Square[] | null;
   calls: FireCalls["map"];
   stops: Stop[] | null;
+  /** These two can arrive after the map is drawn. */
+  routes: RouteLine[] | null;
+  stations: FireStations | null;
   parks: Park[] | null;
   places: Attraction[] | null;
   /** Kept by the page, so a choice outlasts the map when the period changes. */
@@ -51,6 +69,8 @@ type Props = {
 const LAYERS = {
   squares: "Street requests",
   calls: "Fire and medical calls",
+  stations: "Fire stations",
+  routes: "Transit routes",
   stops: "Transit stops",
   parks: "Parks",
   places: "Places to visit",
@@ -207,8 +227,11 @@ function parkContent(park: Park) {
 }
 
 export default function LayerMap(props: Props) {
-  const { latitude, longitude, radiusMiles, permits, squares, calls, stops, parks, places, shown } =
+  const { latitude, longitude, radiusMiles, permits, squares, calls, stops, routes, stations, parks, places, shown } =
     props;
+  // The map's own listeners are added once, and read the latest props here.
+  const latest = useRef(props);
+  latest.current = props;
   const container = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState<maplibregl.Map | null>(null);
   const [failed, setFailed] = useState(false);
@@ -240,6 +263,19 @@ export default function LayerMap(props: Props) {
     new maplibregl.Marker({ color: INK })
       .setLngLat([longitude, latitude])
       .addTo(map);
+
+    /** Something drawn on top of a square or park opens instead of it. */
+    const covered = (point: maplibregl.Point) =>
+      map.queryRenderedFeatures(point, { layers: ["permits", "stops", "stations", "places"] })
+        .length > 0 || routesAt(map, point, latest.current.routes ?? []).length > 0;
+    /** Darken these routes for as long as the popup about them is open. */
+    const pick = (names: string[]) => {
+      const about = popup.current;
+      pickRoutes(map, names);
+      about?.on("close", () => {
+        if (popup.current === about) pickRoutes(map, []);
+      });
+    };
 
     // Once the map has loaded, a missing background tile is only a gap in it.
     let loaded = false;
@@ -359,6 +395,7 @@ export default function LayerMap(props: Props) {
         source: "area",
         paint: { "line-color": INK, "line-dasharray": [3, 2] },
       });
+      addRoutes(map, { wholeCity: false });
       // Under the permits, and hollow, so that the two are easy to tell apart.
       map.addSource("stops", {
         type: "geojson",
@@ -396,6 +433,30 @@ export default function LayerMap(props: Props) {
           .setLngLat(event.lngLat)
           .setDOMContent(stopContent(found))
           .addTo(map);
+        pick(found.flatMap(({ routes }) => routes));
+      });
+      addStations(map);
+      map.on("click", "stations", (event) => {
+        // A permit, stop or place beside it can cover it.
+        const above = { layers: ["permits", "stops", "places"] };
+        if (map.queryRenderedFeatures(event.point, above).length) return;
+        const index = event.features![0].properties.index;
+        popup.current = new maplibregl.Popup({ maxWidth: "280px" })
+          .setLngLat(event.lngLat)
+          .setDOMContent(stationContent(latest.current.stations!.stations[index], latest.current.stations!.source))
+          .addTo(map);
+      });
+      // Not for one layer, because a thin line is hard to hit exactly.
+      map.on("click", (event) => {
+        const above = { layers: ["permits", "stops", "stations", "places"] };
+        if (map.queryRenderedFeatures(event.point, above).length) return;
+        const found = routesAt(map, event.point, latest.current.routes ?? []);
+        if (!found.length) return;
+        popup.current = new maplibregl.Popup({ maxWidth: "280px" })
+          .setLngLat(event.lngLat)
+          .setDOMContent(routesContent(found))
+          .addTo(map);
+        pick(found.map(({ name }) => name));
       });
       map.addSource("permits", {
         type: "geojson",
@@ -474,10 +535,7 @@ export default function LayerMap(props: Props) {
           .addTo(map);
       });
       map.on("click", "squares", (event) => {
-        // Anything drawn on top of the square opens instead.
-        const above = { layers: ["permits", "stops", "places"] };
-        if (map.queryRenderedFeatures(event.point, above).length)
-          return;
+        if (covered(event.point)) return;
         const index = event.features![0].properties.index;
         popup.current = new maplibregl.Popup({ maxWidth: "280px" })
           .setLngLat(event.lngLat)
@@ -485,9 +543,7 @@ export default function LayerMap(props: Props) {
           .addTo(map);
       });
       map.on("click", "calls", (event) => {
-        // Anything drawn on top of the square opens instead.
-        const above = { layers: ["permits", "stops", "places"] };
-        if (map.queryRenderedFeatures(event.point, above).length) return;
+        if (covered(event.point)) return;
         const index = event.features![0].properties.index;
         popup.current = new maplibregl.Popup({ maxWidth: "280px" })
           .setLngLat(event.lngLat)
@@ -496,10 +552,9 @@ export default function LayerMap(props: Props) {
       });
       map.on("click", "parks", (event) => {
         // Anything drawn on top of the park opens instead.
-        const above = {
-          layers: ["permits", "stops", "places", "squares", "calls"],
-        };
-        if (map.queryRenderedFeatures(event.point, above).length) return;
+        const squares = { layers: ["squares", "calls"] };
+        if (covered(event.point)) return;
+        if (map.queryRenderedFeatures(event.point, squares).length) return;
         const index = event.features![0].properties.index;
         popup.current = new maplibregl.Popup({ maxWidth: "280px" })
           .setLngLat(event.lngLat)
@@ -524,14 +579,25 @@ export default function LayerMap(props: Props) {
   }, [latitude, longitude, radiusMiles, permits, squares, calls, stops, parks, places, most]);
 
   useEffect(() => {
+    if (ready) setRoutes(ready, routes ?? []);
+  }, [ready, routes]);
+
+  useEffect(() => {
+    if (ready) setStations(ready, stations?.stations ?? []);
+  }, [ready, stations]);
+
+  useEffect(() => {
     // It may describe a layer that is now hidden.
     popup.current?.remove();
-    const show = (id: string, visible: boolean) =>
-      ready?.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
-    for (const layer of Object.keys(LAYERS) as Layer[]) show(layer, shown[layer]);
-    show("calls-blank", shown.calls);
-    show("calls-edge", shown.calls);
-    show("parks-edge", shown.parks);
+    if (!ready) return;
+    const more: Partial<Record<Layer, string[]>> = {
+      calls: ["calls", "calls-blank", "calls-edge"],
+      routes: ROUTE_LAYERS,
+      stations: STATION_LAYERS,
+      parks: ["parks", "parks-edge"],
+    };
+    for (const layer of Object.keys(LAYERS) as Layer[])
+      show(ready, more[layer] ?? [layer], shown[layer]);
   }, [ready, shown]);
 
   return (
@@ -556,7 +622,7 @@ export default function LayerMap(props: Props) {
           ref={container}
           className="map"
           role="region"
-          aria-label="Map of permits, street requests, fire and medical calls, transit stops, parks and places to visit. The cards below list the same permits, stops, parks and places and give the request and call totals."
+          aria-label="Map of permits, street requests, fire and medical calls, fire stations, transit routes and stops, parks and places to visit. The cards below list the same permits, routes, stops, parks and places and give the request and call totals."
         />
         {failed && (
           <p className="map-failed" role="status">
@@ -574,6 +640,12 @@ export default function LayerMap(props: Props) {
           Each square is about one block. Darker squares have more street
           requests, up to {most.toLocaleString("en-US")}. Select one for its
           total. Only requests inside the dashed circle count.
+        </p>
+      )}
+      {routes && shown.routes && !failed && (
+        <p className="hint">
+          Lines are the routes you can board within the dashed circle. Thicker ones
+          are rail or frequent nearby. Select a line or a stop to follow its routes.
         </p>
       )}
       {(parks?.length ?? 0) > 0 && shown.parks && !failed && (

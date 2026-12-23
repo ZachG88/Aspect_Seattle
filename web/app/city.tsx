@@ -14,13 +14,16 @@ import {
   type AreaFigures,
   type AttractionKind,
   ATTRACTIONS,
+  type FireStations,
   formatDay,
+  getFireStations,
   getNeighborhoodAttractions,
   getNeighborhoodCounts,
   getNeighborhoodParks,
   getNeighborhoodHomes,
   getNeighborhoods,
   getNeighborhoodTransit,
+  getRouteLines,
   getStreetSquares,
   type LayerCounts,
   HOMES,
@@ -32,6 +35,7 @@ import {
   type NeighborhoodHomeSales,
   type Neighborhoods,
   type NeighborhoodTransit,
+  type RouteLines,
   type Sales,
   type Source,
   type StreetSquares,
@@ -90,7 +94,7 @@ const MEASURES: Record<
     title: "Transit",
     tab: "Transit",
     noun: "weekday trips",
-    note: "Planned trips within half a mile of a typical address, whatever period you choose. Schedules have no past to compare with.",
+    note: "Planned trips within half a mile of a typical address, whatever period you choose. Schedules have no past to compare with. A frequent bus comes every 15 minutes or better on weekdays, at one or more Seattle stops.",
   },
   parks: {
     title: "Parks",
@@ -142,6 +146,9 @@ export type CityData = {
   countedDays: number | null;
   transit: Loaded<NeighborhoodTransit> | null;
   parks: Loaded<NeighborhoodParks> | null;
+  /** Extras for the maps. Everything else works without them. */
+  lines: Loaded<RouteLines> | null;
+  stations: Loaded<FireStations> | null;
   attractions: Loaded<NeighborhoodAttractions> | null;
   homes: Loaded<NeighborhoodHomeSales> | null;
 };
@@ -150,6 +157,8 @@ export type CityData = {
 export function useCityData(days: number): CityData {
   const [outlines, setOutlines] = useState<CityData["outlines"]>(null);
   const [transit, setTransit] = useState<CityData["transit"]>(null);
+  const [lines, setLines] = useState<CityData["lines"]>(null);
+  const [stations, setStations] = useState<CityData["stations"]>(null);
   const [parks, setParks] = useState<CityData["parks"]>(null);
   const [attractions, setAttractions] = useState<CityData["attractions"]>(null);
   const [homes, setHomes] = useState<CityData["homes"]>(null);
@@ -162,6 +171,8 @@ export function useCityData(days: number): CityData {
     const { signal } = controller;
     getNeighborhoods(signal).then((found) => signal.aborted || setOutlines(found));
     getNeighborhoodTransit(signal).then((found) => signal.aborted || setTransit(found));
+    getRouteLines(signal).then((found) => signal.aborted || setLines(found));
+    getFireStations(signal).then((found) => signal.aborted || setStations(found));
     getNeighborhoodParks(signal).then((found) => signal.aborted || setParks(found));
     getNeighborhoodAttractions(signal).then(
       (found) => signal.aborted || setAttractions(found),
@@ -178,7 +189,7 @@ export function useCityData(days: number): CityData {
     );
     return () => controller.abort();
   }, [days]);
-  return { outlines, ...counts, transit, parks, attractions, homes };
+  return { outlines, ...counts, transit, lines, stations, parks, attractions, homes };
 }
 
 const onHashChange = (listener: () => void) => {
@@ -232,7 +243,7 @@ export default function City({
   const title = useRef<HTMLHeadingElement>(null);
   const panel = useRef<HTMLElement>(null);
 
-  const { outlines, counts, transit, parks, attractions } = data;
+  const { outlines, counts, transit, lines, stations, parks, attractions } = data;
   const homes = data.homes && "data" in data.homes ? data.homes.data : null;
   const neighborhoods =
     outlines && "data" in outlines ? outlines.data.neighborhoods : null;
@@ -328,6 +339,7 @@ export default function City({
   const sources: Source[] = [
     ...layers.map(({ source }) => source),
     ...(trips ? [trips.source] : []),
+    ...(stations && "data" in stations ? [stations.data.source] : []),
     ...(green ? [green.source] : []),
   ];
 
@@ -341,6 +353,16 @@ export default function City({
             selected={name}
             hot={hot}
             squares={squares}
+            routes={
+              measure === "transit" && lines && "data" in lines
+                ? lines.data.routes
+                : null
+            }
+            stations={
+              measure === "fire_calls" && stations && "data" in stations
+                ? stations.data.stations
+                : null
+            }
             onSelect={openNeighborhood}
             onView={setView}
           />
@@ -371,6 +393,16 @@ export default function City({
               blocks &&
               "error" in blocks.found &&
               `Blocks: ${blocks.found.error}`}
+            {measure === "transit" &&
+              lines &&
+              ("error" in lines
+                ? `Route lines: ${lines.error}`
+                : lines.data.routes.length > 0 && <RouteKey />)}
+            {measure === "fire_calls" &&
+              stations &&
+              ("error" in stations
+                ? `Fire stations: ${stations.error}`
+                : "Small houses mark fire stations.")}
           </Legend>
         )}
       </div>
@@ -481,6 +513,17 @@ export default function City({
         </footer>
       </aside>
     </div>
+  );
+}
+
+/** What the lines mean. Zooming in shows the rest of the routes. */
+function RouteKey() {
+  return (
+    <>
+      <span className="route-key rail" aria-hidden="true" />
+      Rail <span className="route-key frequent" aria-hidden="true" />
+      Frequent bus. Zoom in for the rest.
+    </>
   );
 }
 
