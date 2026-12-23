@@ -138,6 +138,15 @@ ID `kzjm-xkqj` · [dataset](https://data.seattle.gov/d/kzjm-xkqj) · [metadata](
 
 Small totals are shown exactly, so someone who compares many overlapping searches could work out where a single call was. Zach accepted this on 2026-12-22, because the city already publishes every call.
 
+**On the map:** shaded squares, each with one range for all types of call. Zach approved these rules on 2026-12-22.
+
+- The squares are fixed for the whole city, 1/250 of a degree north and 1/168.75 east, which is about 444 meters or a quarter mile. Everyone sees the same squares, and each counts all of its calls, so moving the search point reveals nothing more.
+- They always cover the last 12 full months, whatever period is chosen. Otherwise, someone could subtract one period from another.
+- A square shows a range (20 to 49, 50 to 99, 100 to 199, 200 to 499, or 500 or more), never its exact count and never how many calls were medical.
+- A square is blank if it has fewer than 20 calls, 10 places or 50 addresses, if one place has over a third of all its calls or of its medical calls, or if the calls within 100 meters of one point are over half. A place is every call within 40 meters of a point, because one building can have several points. Blank squares do not say why.
+
+These limits come from the calls of December 2025 to November 2026. In over 90% of block-sized squares, most calls came from one spot, so squares like the street conditions ones would point to single buildings. At a quarter mile, 372 of the 1,213 squares with calls pass, holding 45% of the calls with a location. **Limit:** the ranges cannot be subtracted from the card's exact totals, but those totals still have the weakness described above.
+
 ## Puget Sound Consolidated GTFS Schedule
 
 [Download page](https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/otd-downloads) · [file](https://gtfs.sound.obaweb.org/prod/gtfs_puget_sound_consolidated.zip) · [terms](https://www.soundtransit.org/help-contacts/business-information/open-transit-data-otd/transit-data-terms-use)

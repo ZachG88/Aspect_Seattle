@@ -139,6 +139,15 @@ export type CallCounts = {
   past_average: number | null;
 };
 
+/** A fixed square. Null calls mean it is blank on purpose, never that it is zero. */
+export type CallSquare = {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+  calls: { at_least: number; at_most: number | null } | null;
+};
+
 export type FireCalls = {
   source: Source;
   period: Period;
@@ -149,6 +158,8 @@ export type FireCalls = {
   citywide_without_location: number;
   /** The last 60 full months, oldest first, whatever the period is. */
   months: Month[];
+  /** The last 12 full months, whatever the period is. Null if fewer are loaded. */
+  map: { period: Period; squares: CallSquare[] } | null;
 };
 
 export const GROUPS: Record<CallGroup, string> = {

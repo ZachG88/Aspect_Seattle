@@ -4,7 +4,10 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import * as maplibregl from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import {
+  type CallSquare,
+  type FireCalls,
   formatDay,
+  formatMonth,
   KINDS,
   type Kind,
   type Permit,
@@ -31,6 +34,7 @@ type Props = {
   /** Null when the layer could not be loaded. */
   permits: Permit[] | null;
   squares: Square[] | null;
+  calls: FireCalls["map"];
   stops: Stop[] | null;
   /** Kept by the page, so a choice outlasts the map when the period changes. */
   shown: Shown;
@@ -40,6 +44,7 @@ type Props = {
 const LAYERS = {
   permits: "Building permits",
   squares: "Street requests",
+  calls: "Fire and medical calls",
   stops: "Transit stops",
 };
 type Layer = keyof typeof LAYERS;
@@ -47,6 +52,44 @@ type Layer = keyof typeof LAYERS;
 export type Shown = Record<Layer, boolean>;
 
 const SQUARE_COLOR = "#00695c";
+const CALL_COLOR = "#9a3412";
+/** How dark each range is, by its lowest count. */
+const CALL_RANGES = [
+  { atLeast: 20, label: "20 to 49", opacity: 0.1 },
+  { atLeast: 50, label: "50 to 99", opacity: 0.24 },
+  { atLeast: 100, label: "100 to 199", opacity: 0.4 },
+  { atLeast: 200, label: "200 to 499", opacity: 0.58 },
+  { atLeast: 500, label: "500 or more", opacity: 0.76 },
+];
+
+/** Both layers are shaded squares, so only one can be read at a time. */
+function toggle(shown: Shown, layer: Layer): Shown {
+  const next = { ...shown, [layer]: !shown[layer] };
+  if (next[layer] && layer === "squares") next.calls = false;
+  if (next[layer] && layer === "calls") next.squares = false;
+  return next;
+}
+
+/** Corners of a square, as the map library wants them. */
+const outline = ({ south, west, north, east }: Omit<CallSquare, "calls">) => [
+  [
+    [west, south],
+    [east, south],
+    [east, north],
+    [west, north],
+    [west, south],
+  ],
+];
+
+/** Diagonal lines, so a blank square cannot be mistaken for a low count. */
+function stripes() {
+  const size = 16;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++)
+      if ((x + y) % 8 === 0) data.set([82, 96, 109, 110], (y * size + x) * 4);
+  return { width: size, height: size, data };
+}
 
 /** The search area as a polygon, close enough to the API's circle to draw. */
 function circle({ latitude, longitude, radiusMiles }: Pick<Props, "latitude" | "longitude" | "radiusMiles">) {
@@ -77,6 +120,17 @@ function squareContent(square: Square) {
   return root;
 }
 
+function callContent({ calls }: CallSquare) {
+  const root = document.createElement("div");
+  const title = document.createElement("strong");
+  const range = CALL_RANGES.find((r) => r.atLeast === calls?.at_least);
+  title.textContent = range
+    ? `${range.label} fire and medical calls in this square`
+    : "Calls not shown for this square";
+  root.append(title);
+  return root;
+}
+
 function permitContent(permits: Permit[]) {
   const root = document.createElement("div");
   for (const permit of permits) {
@@ -102,7 +156,7 @@ function stopContent(stops: Stop[]) {
 }
 
 export default function LayerMap(props: Props) {
-  const { latitude, longitude, radiusMiles, permits, squares, stops, shown } = props;
+  const { latitude, longitude, radiusMiles, permits, squares, calls, stops, shown } = props;
   const container = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState<maplibregl.Map | null>(null);
   const [failed, setFailed] = useState(false);
@@ -154,15 +208,7 @@ export default function LayerMap(props: Props) {
             properties: { index, share: square.requests / most },
             geometry: {
               type: "Polygon",
-              coordinates: [
-                [
-                  [square.west, square.south],
-                  [square.east, square.south],
-                  [square.east, square.north],
-                  [square.west, square.north],
-                  [square.west, square.south],
-                ],
-              ],
+              coordinates: outline(square),
             },
           })),
         },
@@ -183,6 +229,45 @@ export default function LayerMap(props: Props) {
             0.75,
           ],
         },
+      });
+      map.addImage("stripes", stripes());
+      map.addSource("calls", {
+        type: "geojson",
+        data: {
+          type: "FeatureCollection",
+          features: (calls?.squares ?? []).map((square, index) => ({
+            type: "Feature",
+            properties: { index, atLeast: square.calls?.at_least ?? 0 },
+            geometry: { type: "Polygon", coordinates: outline(square) },
+          })),
+        },
+      });
+      map.addLayer({
+        id: "calls",
+        type: "fill",
+        source: "calls",
+        paint: {
+          "fill-color": CALL_COLOR,
+          "fill-opacity": [
+            "match",
+            ["get", "atLeast"],
+            ...CALL_RANGES.flatMap((r) => [r.atLeast, r.opacity]),
+            0,
+          ] as unknown as maplibregl.ExpressionSpecification,
+        },
+      });
+      map.addLayer({
+        id: "calls-blank",
+        type: "fill",
+        source: "calls",
+        filter: ["==", ["get", "atLeast"], 0],
+        paint: { "fill-pattern": "stripes" },
+      });
+      map.addLayer({
+        id: "calls-edge",
+        type: "line",
+        source: "calls",
+        paint: { "line-color": CALL_COLOR, "line-opacity": 0.35 },
       });
       map.addSource("area", {
         type: "geojson",
@@ -288,6 +373,16 @@ export default function LayerMap(props: Props) {
           .setDOMContent(squareContent(squares![index]))
           .addTo(map);
       });
+      map.on("click", "calls", (event) => {
+        // A permit or stop drawn on top of the square opens instead.
+        const above = { layers: ["permits", "stops"] };
+        if (map.queryRenderedFeatures(event.point, above).length) return;
+        const index = event.features![0].properties.index;
+        popup.current = new maplibregl.Popup({ maxWidth: "280px" })
+          .setLngLat(event.lngLat)
+          .setDOMContent(callContent(calls!.squares[index]))
+          .addTo(map);
+      });
       for (const layer of Object.keys(LAYERS)) {
         map.on("mouseenter", layer, () => {
           map.getCanvas().style.cursor = "pointer";
@@ -303,17 +398,16 @@ export default function LayerMap(props: Props) {
       setReady(null);
       map.remove();
     };
-  }, [latitude, longitude, radiusMiles, permits, squares, stops, most]);
+  }, [latitude, longitude, radiusMiles, permits, squares, calls, stops, most]);
 
   useEffect(() => {
     // It may describe a layer that is now hidden.
     popup.current?.remove();
-    for (const layer of Object.keys(LAYERS) as Layer[])
-      ready?.setLayoutProperty(
-        layer,
-        "visibility",
-        shown[layer] ? "visible" : "none",
-      );
+    const show = (id: string, visible: boolean) =>
+      ready?.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
+    for (const layer of Object.keys(LAYERS) as Layer[]) show(layer, shown[layer]);
+    show("calls-blank", shown.calls);
+    show("calls-edge", shown.calls);
   }, [ready, shown]);
 
   return (
@@ -327,9 +421,7 @@ export default function LayerMap(props: Props) {
               <input
                 type="checkbox"
                 checked={shown[layer]}
-                onChange={() =>
-                  props.onShownChange({ ...shown, [layer]: !shown[layer] })
-                }
+                onChange={() => props.onShownChange(toggle(shown, layer))}
               />
               {LAYERS[layer]}
             </label>
@@ -340,7 +432,7 @@ export default function LayerMap(props: Props) {
           ref={container}
           className="map"
           role="region"
-          aria-label="Map of permits, street requests and transit stops. The cards below list the same permits and stops and give the request totals."
+          aria-label="Map of permits, street requests, fire and medical calls and transit stops. The cards below list the same permits and stops and give the request and call totals."
         />
         {failed && (
           <p className="map-failed" role="status">
@@ -359,6 +451,35 @@ export default function LayerMap(props: Props) {
           requests, up to {most.toLocaleString("en-US")}. Select one for its
           total. Only requests inside the dashed circle count.
         </p>
+      )}
+      {calls && shown.calls && !failed && (
+        <div className="hint">
+          <ul className="key" aria-label="Fire and medical calls in each square">
+            {CALL_RANGES.map((range) => (
+              <li key={range.atLeast}>
+                <span
+                  className="swatch"
+                  style={{
+                    background: `color-mix(in srgb, ${CALL_COLOR} ${range.opacity * 100}%, white)`,
+                  }}
+                  aria-hidden="true"
+                />
+                {range.label}
+              </li>
+            ))}
+            <li>
+              <span className="swatch striped" aria-hidden="true" />
+              Not shown
+            </li>
+          </ul>
+          Each square is about a quarter mile wide and counts all of its calls,
+          also outside the dashed circle, from{" "}
+          {formatMonth(calls.period.first_day)} to{" "}
+          {formatMonth(calls.period.last_day)}. The period you choose does not
+          change them. Darker often means more people live in or pass through a
+          square, not more danger. Squares marked &ldquo;Not shown&rdquo; have few
+          calls or addresses, or get a large share of their calls from one place.
+        </div>
       )}
     </>
   );
