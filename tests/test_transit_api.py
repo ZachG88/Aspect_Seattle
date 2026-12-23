@@ -34,7 +34,8 @@ TRIPS = [
     ("boat", "sunday", "Pier - A", "ferry", {2: 9}),
     ("boat", "sunday", "Pier - B", "ferry", {2: 9}),
 ]
-SAMPLE = [(1, 0, 1, 5, 0), (9, 2, 8, 5, 3), (4, 1, 3, 5, 1)]
+# Weekday, evening, Saturday, Sunday, frequent routes.
+SAMPLE = [(1, 0, 1, 9, 0), (9, 2, 8, 2, 3), (4, 1, 3, 3, 1)]
 
 
 @pytest.fixture
@@ -90,17 +91,16 @@ def test_counts_nearby_trips_and_the_middle_of_the_sample(dataset):
     assert body["nearby"] == {
         "weekday": 3,
         "weekday_evening": 2,  # w2 at exactly 7 PM, and w3
-        "saturday": 1,
-        "sunday": 1,
+        "weekend": 1,  # One trip on each day
         "frequent_routes": 0,
     }
-    # The middle of 1, 4, 9, then 0, 1, 2, then 1, 3, 8, then 5s, then 0, 1, 3.
+    # The middle of 1, 4, 9, then 0, 1, 2, then 0, 1, 3. The weekend averages are
+    # 5, 5 and 3, so the middle is 5. The middle Saturday and Sunday are both 3.
     assert body["citywide"] == {
         "addresses": 3,
         "weekday": 4,
         "weekday_evening": 1,
-        "saturday": 3,
-        "sunday": 5,
+        "weekend": 5,
         "frequent_routes": 1,
     }
 
@@ -115,9 +115,16 @@ def test_lists_routes_with_the_most_weekday_trips_first(dataset):
         "mode": "bus",
         "frequent": False,
         "weekday": 2,
+        "weekend": 0.5,
         "saturday": 1,
         "sunday": 0,
     }
+
+
+def test_weekend_is_the_average_of_the_two_days(dataset):
+    load([("s2", "saturday", "10", "bus", {1: 10})])
+    # Two trips on Saturday and one sailing on Sunday.
+    assert get().json()["nearby"]["weekend"] == 1.5
 
 
 def test_marks_the_routes_it_counts_as_frequent(dataset):

@@ -16,6 +16,7 @@ from db.transit import MEASURES_SQL, METERS, NEARBY_SQL
 router = APIRouter()
 
 KEY = "transit"
+WEEKEND = "(saturday + sunday) / 2.0"
 
 
 class TransitSource(Source):
@@ -30,14 +31,11 @@ class TypicalDays(BaseModel):
     sunday: date
 
 
-class Trips(BaseModel):
+class Measures(BaseModel):
     weekday: int
-    saturday: int
-    sunday: int
-
-
-class Measures(Trips):
     weekday_evening: int
+    weekend: float
+    """Trips per weekend day: the average of the Saturday and the Sunday."""
     frequent_routes: int
 
 
@@ -47,11 +45,17 @@ class Citywide(Measures):
     addresses: int
 
 
-class Route(Trips):
+class Route(BaseModel):
+    """Saturday and Sunday are kept, because some routes differ a lot."""
+
     name: str
     agency: str
     mode: str
     frequent: bool
+    weekday: int
+    weekend: float
+    saturday: int
+    sunday: int
 
 
 class Stop(BaseModel):
@@ -119,20 +123,30 @@ def _report(cur: psycopg.Cursor, point: dict[str, float]) -> Transit:
             **{row["day_type"]: row["service_date"] for row in days}
         ),
         radius_miles=METERS / METERS_PER_MILE,
-        nearby=Measures(**cur.execute(MEASURES_SQL, point).fetchone()),
+        nearby=Measures(**_nearby(cur, point)),
         citywide=Citywide(**_citywide(cur)),
         routes=[Route(**row) for row in _routes(cur, point)],
         stops=[Stop(**row) for row in _stops(cur, point)],
     )
 
 
+def _nearby(cur: psycopg.Cursor, point: dict[str, float]) -> dict[str, Any]:
+    return cur.execute(
+        f"SELECT *, {WEEKEND} AS weekend FROM ({MEASURES_SQL}) AS measures", point
+    ).fetchone()
+
+
 def _citywide(cur: psycopg.Cursor) -> dict[str, Any]:
+    """Each address's own weekend average comes first, then the middle one."""
     middle = ", ".join(
         f"percentile_disc(0.5) WITHIN GROUP (ORDER BY {name}) AS {name}"
         for name in Measures.model_fields
     )
     return cur.execute(
-        f"SELECT count(*) AS addresses, {middle} FROM transit_sample"
+        f"""
+        SELECT count(*) AS addresses, {middle}
+        FROM (SELECT *, {WEEKEND} AS weekend FROM transit_sample) AS sample
+        """
     ).fetchone()
 
 
@@ -145,16 +159,18 @@ def _routes(cur: psycopg.Cursor, point: dict[str, float]) -> list[dict[str, Any]
         ), named AS (
             SELECT DISTINCT feed, route_id, route_name, agency, mode
             FROM transit_trip
+        ), counted AS (
+            SELECT
+                route_name AS name, agency, mode,
+                (feed, route_id) IN (SELECT feed, route_id FROM frequent) AS frequent,
+                count(*) FILTER (WHERE day_type = 'weekday') AS weekday,
+                count(*) FILTER (WHERE day_type = 'saturday') AS saturday,
+                count(*) FILTER (WHERE day_type = 'sunday') AS sunday
+            FROM trips JOIN named USING (feed, route_id)
+            GROUP BY feed, route_id, route_name, agency, mode
         )
-        SELECT
-            route_name AS name, agency, mode,
-            (feed, route_id) IN (SELECT feed, route_id FROM frequent) AS frequent,
-            count(*) FILTER (WHERE day_type = 'weekday') AS weekday,
-            count(*) FILTER (WHERE day_type = 'saturday') AS saturday,
-            count(*) FILTER (WHERE day_type = 'sunday') AS sunday
-        FROM trips JOIN named USING (feed, route_id)
-        GROUP BY feed, route_id, route_name, agency, mode
-        ORDER BY weekday DESC, route_name COLLATE "C", agency
+        SELECT *, {WEEKEND} AS weekend FROM counted
+        ORDER BY weekday DESC, name COLLATE "C", agency
         """,
         point,
     ).fetchall()
