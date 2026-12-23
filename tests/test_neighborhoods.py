@@ -9,7 +9,13 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from ingest import neighborhoods
-from ingest.neighborhoods import URL, run, save_counts, save_transit
+from ingest.neighborhoods import (
+    URL,
+    run,
+    save_counts,
+    save_outlines,
+    save_transit,
+)
 from ingest.refresh import Record, refresh
 from tests.test_fire_calls_api import pacific
 
@@ -55,6 +61,25 @@ def area(name, west, extra=(), district="Middle", others=None):
 
 WEST = area("West", -122.34, others="Old West, Far Side,")
 EAST = area("East", -122.33, district="Edge")
+
+
+def load_one_outline(conn):
+    """One neighborhood around every point that the datasets' own tests use."""
+    ring = [[-122.4, 47.5], [-122.3, 47.5], [-122.3, 47.7], [-122.4, 47.7]]
+    around = area("Around", -122.4)
+    around["geometry"]["coordinates"] = [[*ring, ring[0]]]
+    save_outlines(conn, [around])
+
+
+def stored_counts(conn, key, days):
+    """This year's counts in every neighborhood, by kind."""
+    return dict(
+        conn.execute(
+            "SELECT kind, records FROM neighborhood_count"
+            " WHERE dataset_key = %s AND days = %s AND years_ago = 0",
+            [key, days],
+        ).fetchall()
+    )
 
 
 def source(*features):

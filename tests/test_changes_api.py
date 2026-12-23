@@ -113,7 +113,7 @@ def test_reports_the_change_the_range_and_the_dates(conn):
     body = get().json()
     assert body["radius_miles"] == 0.5
     assert body["layers"][0]["source"]["name"] == "Test fire_calls"
-    assert body["not_loaded"] == ["building_permits", "service_requests"]
+    assert body["not_loaded"] == ["service_requests", "building_permits"]
 
 
 def test_counts_only_nearby_records(conn):
