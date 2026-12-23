@@ -539,6 +539,10 @@ test("asks which address when several match", async ({ page }) => {
   await expect(choice).toHaveAttribute("aria-pressed", "true");
   expect(asked).toHaveLength(1);
   expect(asked[0]).toMatchObject({ days: "90", latitude: "47.65" });
+  // Choosing it again keeps its figures.
+  await choice.click();
+  await expect(page.getByRole("status")).toHaveText(`Showing results near ${N_PINE.address}.`);
+  await expect(card(page)).toBeVisible();
 });
 
 test("changing the period asks for new figures", async ({ page }) => {
@@ -2610,6 +2614,9 @@ test("drops a search for the comparison when going back to an address", async ({
   await expect(streetCard(page)).toBeVisible();
   answer();
   await expect(page.getByLabel("Seattle address")).toHaveValue("");
+  await expect(
+    page.getByRole("heading", { name: PLACES[0].address, exact: true }),
+  ).toBeFocused();
   await page.goForward();
   await expect(comparison(page)).toContainText("Add one more place");
 });

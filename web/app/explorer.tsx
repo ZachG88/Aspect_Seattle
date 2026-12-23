@@ -157,6 +157,8 @@ export default function Explorer() {
   }
 
   function choose(found: Address) {
+    // Already open: clearing its figures would leave nothing to load them again.
+    if (found === place) return;
     setPlace(found);
     // Cleared here too, or the old figures show beside the new address for a moment.
     setReports(null);
@@ -256,11 +258,12 @@ export default function Explorer() {
   const page = view === "address" ? place : view;
   const before = useRef(page);
   useEffect(() => {
-    if (page === before.current) return;
+    // An address has no title to go to until a search left behind is dropped.
+    if (page === before.current || (view === "address" && !current)) return;
     before.current = page;
     if (page === "map") setMapFocus((count) => count + 1);
     else title.current?.focus({ preventScroll: true });
-  }, [page]);
+  }, [page, current]);
 
   const permits = reports && "data" in reports.permits ? reports.permits.data : null;
   const streets = reports && "data" in reports.streets ? reports.streets.data : null;
