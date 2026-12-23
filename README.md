@@ -5,9 +5,9 @@ See what is actually happening around any Seattle address, with a source for eve
 
 [![CI on dev](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ZachG88/Aspect_Seattle/actions/workflows/ci.yml?query=branch%3Adev)
 
-**Last updated:** December 22, 2026, 7:46 PM Pacific, in [PR 33](https://github.com/ZachG88/Aspect_Seattle/pull/33)
+**Last updated:** December 22, 2026, 7:59 PM Pacific, in [PR 33](https://github.com/ZachG88/Aspect_Seattle/pull/33)
 
-**Now:** all four layers work from start to finish: building permits, which are on `main` ([PR 13](https://github.com/ZachG88/Aspect_Seattle/pull/13)), and street conditions, fire and medical activity and transit, which are on `dev`. Run the site locally and search a Seattle address. It shows permits, street requests and transit stops on a map, and a card for each layer. Fire and medical calls appear only as totals on their card, not on the map. The first three cards compare with past years and the whole city, and chart each past year and the last 60 months. The transit card compares with the middle Seattle address and charts trips by hour, because schedules have no past data. Above the map, a "What changed" view shows how each of the first three layers changed over 30, 60 and 90 days and a year, and whether that is unusual for Seattle. It is not online yet.
+**Now:** all four layers work from start to finish: building permits, street conditions, fire and medical activity, and transit. All four are on `main` ([PR 31](https://github.com/ZachG88/Aspect_Seattle/pull/31)). Run the site locally and search a Seattle address. It shows permits, street requests and transit stops on a map, and a card for each layer. Fire and medical calls appear only as totals on their card, not on the map. The first three cards compare with past years and the whole city, and chart each past year and the last 60 months. The transit card compares with the middle Seattle address and charts trips by hour, because schedules have no past data. On `dev`, a "What changed" view above the map also shows how each of the first three layers changed over 30, 60 and 90 days and a year, and whether that is unusual for Seattle. It is not online yet.
 
 This section describes the `dev` branch and changes when a pull request merges. For anything newer, see the [open pull requests](https://github.com/ZachG88/Aspect_Seattle/pulls) and [recent merges](https://github.com/ZachG88/Aspect_Seattle/pulls?q=is%3Apr+is%3Amerged+sort%3Aupdated-desc).
 
@@ -147,6 +147,7 @@ tests/     fixtures and shared tests
   - It shows how many places exist, not how many people visit, so it is not a busyness score.
   - Possible paid addition: ratings and one-line review summaries, from a provider such as Google or Yelp. Confirm the cost and the terms for storing and summarizing reviews first.
 - Saved places and a neighborhood email digest
+- Chart data as tables and data export, with the developer edition
 - Public API, bulk downloads, versioned snapshots and a methods page
 - Labeled local business sponsorships
 - More layers, including crime if location quality and context can be handled well
