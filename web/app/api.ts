@@ -2,7 +2,7 @@
  * Shapes returned by the API. See api/address.py, api/building_permits.py,
  * api/street_conditions.py, api/fire_calls.py, api/fire_stations.py,
  * api/transit.py, api/changes.py, api/parks.py, api/attractions.py,
- * api/neighborhoods.py and api/home_sales.py.
+ * api/neighborhoods.py, api/home_sales.py and api/rents.py.
  */
 
 export type Address = { address: string; latitude: number; longitude: number };
@@ -333,6 +333,28 @@ export const HOMES: Record<Home, string> = {
   condo: "Condos",
 };
 
+export type RentFigures = {
+  rent: number;
+  rent_per_square_foot: number;
+  /** From 0 to 1. */
+  vacancy: number;
+};
+
+/** Both lists hold the same years, newest first. */
+export type ApartmentRents = {
+  source: Source;
+  /** The census tract of the address. */
+  tract: {
+    name: string;
+    years: {
+      year: number;
+      figures: (RentFigures & { apartments: number; buildings: number }) | null;
+    }[];
+  } | null;
+  /** The middle tract that has figures. */
+  citywide: { year: number; figures: RentFigures & { tracts: number } }[];
+};
+
 /** A null median means too few homes sold to give one. */
 export type Sales = { sales: number; median_price: number | null };
 
@@ -475,6 +497,7 @@ export type Reports = {
   parks: Loaded<Parks>;
   attractions: Loaded<Attractions>;
   homes: Loaded<HomeSales>;
+  rents: Loaded<ApartmentRents>;
 };
 
 /** Every layer near a place. One that fails does not stop the others. */
@@ -495,7 +518,7 @@ export async function getReports(
       (data) => ({ data }),
       (reason: Error) => ({ error: reason.message }),
     );
-  const [permits, streets, fire, transit, parks, attractions, homes] = await Promise.all([
+  const [permits, streets, fire, transit, parks, attractions, homes, rents] = await Promise.all([
     load<BuildingPermits>("/v1/building-permits"),
     load<StreetConditions>("/v1/street-conditions"),
     load<FireCalls>("/v1/fire-calls"),
@@ -506,8 +529,10 @@ export async function getReports(
     load<Attractions>("/v1/attractions"),
     // And this: a median needs a full year of sales.
     load<HomeSales>("/v1/home-sales"),
+    // And this: the city gives rents by year.
+    load<ApartmentRents>("/v1/rents"),
   ]);
-  return { permits, streets, fire, transit, parks, attractions, homes };
+  return { permits, streets, fire, transit, parks, attractions, homes, rents };
 }
 
 /** What changed near a place, over every period at once. */
