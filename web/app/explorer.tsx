@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import { type FormEvent, useEffect, useState } from "react";
 import { type Address, findAddress, getReports, type Reports } from "./api";
 import ChangeCard from "./change-card";
+import type { Shown } from "./layer-map";
+import StreetCard from "./street-card";
 
 // The map library needs a browser, so it is not rendered on the server.
 const LayerMap = dynamic(() => import("./layer-map"), { ssr: false });
@@ -11,6 +13,7 @@ const LayerMap = dynamic(() => import("./layer-map"), { ssr: false });
 const RADIUS_MILES = 0.5;
 const PERIODS = [
   { days: 30, label: "30 days" },
+  { days: 60, label: "60 days" },
   { days: 90, label: "90 days" },
   { days: 365, label: "1 year" },
 ];
@@ -23,6 +26,7 @@ export default function Explorer() {
   const [place, setPlace] = useState<Address | null>(null);
   const [days, setDays] = useState(90);
   const [reports, setReports] = useState<Reports | null>(null);
+  const [shown, setShown] = useState<Shown>({ permits: true, squares: true });
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -62,13 +66,15 @@ export default function Explorer() {
   }
 
   const permits = reports && "data" in reports.permits ? reports.permits.data : null;
+  const streets = reports && "data" in reports.streets ? reports.streets.data : null;
 
   let status = "";
   if (error) status = error;
   else if (place && reports)
     status = [
-      permits && `Showing results near ${place.address}.`,
+      (permits || streets) && `Showing results near ${place.address}.`,
       "error" in reports.permits && `Building permits: ${reports.permits.error}`,
+      "error" in reports.streets && `Street conditions: ${reports.streets.error}`,
     ]
       .filter(Boolean)
       .join(" ");
@@ -130,15 +136,19 @@ export default function Explorer() {
         </ul>
       )}
 
-      {place && permits && (
+      {place && (permits || streets) && (
         <LayerMap
           latitude={place.latitude}
           longitude={place.longitude}
           radiusMiles={RADIUS_MILES}
-          permits={permits.permits}
+          permits={permits?.permits ?? null}
+          squares={streets?.squares ?? null}
+          shown={shown}
+          onShownChange={setShown}
         />
       )}
       {permits && <ChangeCard data={permits} radiusMiles={RADIUS_MILES} />}
+      {streets && <StreetCard data={streets} radiusMiles={RADIUS_MILES} />}
     </>
   );
 }
