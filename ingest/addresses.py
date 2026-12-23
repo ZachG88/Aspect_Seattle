@@ -11,6 +11,8 @@ from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlencode
 
+import psycopg
+
 from db import connect
 from ingest.refresh import Record, refresh
 from ingest.source import Fetch, fetch_json
@@ -26,6 +28,10 @@ DISTRICTS_URL = (
 DISTRICTS = 7
 PAGE_SIZE = 2000  # The most the source returns at once.
 PROGRESS_EVERY = 50_000
+
+
+# How many addresses stand for the whole city in comparisons.
+SAMPLE_SIZE = 2000
 
 
 def to_record(feature: dict[str, Any]) -> Record:
@@ -120,6 +126,20 @@ def run(fetch: Fetch = fetch_json) -> int:
             updated / 1000, UTC
         )
     return stored
+
+
+def sample_addresses(
+    conn: psycopg.Connection, size: int
+) -> list[tuple[str, float, float]]:
+    """The ID, longitude and latitude of the same addresses every time."""
+    return conn.execute(
+        """
+        SELECT source_id, ST_X(location::geometry), ST_Y(location::geometry)
+        FROM source_record WHERE dataset_key = 'addresses'
+        ORDER BY md5(source_id) LIMIT %s
+        """,
+        [size],
+    ).fetchall()
 
 
 def _last_edit(fetch: Fetch) -> int:

@@ -2,12 +2,21 @@
 
 import dynamic from "next/dynamic";
 import { type FormEvent, useEffect, useState } from "react";
-import { type Address, findAddress, getReports, type Reports } from "./api";
+import {
+  type Address,
+  type Changes,
+  findAddress,
+  getChanges,
+  getReports,
+  type Loaded,
+  type Reports,
+} from "./api";
 import ChangeCard from "./change-card";
 import FireCard from "./fire-card";
 import type { Shown } from "./layer-map";
 import StreetCard from "./street-card";
 import TransitCard from "./transit-card";
+import WhatChanged from "./what-changed";
 
 // The map library needs a browser, so it is not rendered on the server.
 const LayerMap = dynamic(() => import("./layer-map"), { ssr: false });
@@ -28,6 +37,7 @@ export default function Explorer() {
   const [place, setPlace] = useState<Address | null>(null);
   const [days, setDays] = useState(90);
   const [reports, setReports] = useState<Reports | null>(null);
+  const [changes, setChanges] = useState<Loaded<Changes> | null>(null);
   const [shown, setShown] = useState<Shown>({
     permits: true,
     squares: true,
@@ -43,6 +53,7 @@ export default function Explorer() {
     setPlace(null);
     // Cleared here too, or the old figures show beside the new address for a moment.
     setReports(null);
+    setChanges(null);
     setError(null);
     findAddress(search.address, controller.signal).then(
       (found) => {
@@ -67,6 +78,17 @@ export default function Explorer() {
     return () => controller.abort();
   }, [place, days]);
 
+  // It covers every period, so choosing another one does not ask again.
+  useEffect(() => {
+    if (!place) return;
+    const controller = new AbortController();
+    setChanges(null);
+    getChanges(place, controller.signal).then((found) => {
+      if (!controller.signal.aborted) setChanges(found);
+    });
+    return () => controller.abort();
+  }, [place]);
+
   function submit(event: FormEvent) {
     event.preventDefault();
     if (text.trim()) setSearch({ address: text.trim() });
@@ -86,6 +108,7 @@ export default function Explorer() {
       "error" in reports.streets && `Street conditions: ${reports.streets.error}`,
       "error" in reports.fire && `Fire and medical activity: ${reports.fire.error}`,
       "error" in reports.transit && `Transit: ${reports.transit.error}`,
+      changes && "error" in changes && `What changed: ${changes.error}`,
     ]
       .filter(Boolean)
       .join(" ");
@@ -147,6 +170,15 @@ export default function Explorer() {
         </ul>
       )}
 
+      {place && !changes && <p className="card">Loading what changed…</p>}
+      {place && changes && "data" in changes && (
+        <WhatChanged
+          data={changes.data}
+          address={place.address}
+          days={days}
+          periods={PERIODS}
+        />
+      )}
       {place && (permits || streets || fire?.map || transit) && (
         <LayerMap
           latitude={place.latitude}

@@ -195,7 +195,62 @@ const CALL_MAP = {
   ],
 };
 
+const change = (days: number, more: object = {}) => ({
+  days,
+  period: { first_day: "2026-09-23", last_day: "2026-12-21" },
+  count: 24,
+  past: [11, 13],
+  past_average: 12,
+  change: 1,
+  citywide: { low: -0.4, middle: 0.05, high: 0.5, addresses: 2000 },
+  verdict: "typical",
+  biggest_difference: null,
+  ...more,
+});
+
+const layer = (key: string, name: string, more: object = {}) => ({
+  key,
+  source: { ...REPORT.source, name },
+  periods: [30, 60, 90, 365].map((days) => change(days, more)),
+});
+
+const CHANGES = {
+  radius_miles: 0.5,
+  layers: [
+    {
+      ...layer("building_permits", "Building Permits"),
+      periods: [
+        change(30, { count: 1, past: [4, 5], past_average: 4.5, change: null, verdict: "too_few" }),
+        change(60, { citywide: null, verdict: null }),
+        change(90, {
+          count: 9,
+          past: [20, 18],
+          past_average: 19,
+          change: -0.5263,
+          verdict: "unusual_drop",
+          biggest_difference: { name: "other", count: 1, past_average: 5.4 },
+        }),
+        change(365, { verdict: "unusual_rise" }),
+      ],
+    },
+    layer("service_requests", "Customer Service Requests", {
+      count: 1240,
+      past_average: 1200.5,
+      change: 0.0329,
+      biggest_difference: { name: "storm_drains", count: 72, past_average: 9.5 },
+    }),
+    layer("fire_calls", "Fire Calls", {
+      count: 700,
+      past_average: 698,
+      change: 0.0029,
+      biggest_difference: { name: "other", count: 30, past_average: 28 },
+    }),
+  ],
+  not_loaded: [] as string[],
+};
+
 type Options = {
+  changes?: (route: Route) => Promise<void>;
   transit?: (route: Route) => Promise<void>;
   address?: (route: Route) => Promise<void>;
   report?: object;
@@ -219,6 +274,10 @@ async function open(page: Page, options: Options = {}) {
   await page.route(
     "**/v1/address",
     options.address ?? ((route) => route.fulfill({ json: { matches: [PINE] } })),
+  );
+  await page.route(
+    "**/v1/changes?*",
+    options.changes ?? ((route) => route.fulfill({ json: CHANGES })),
   );
   await page.route(
     "**/v1/transit?*",
@@ -281,7 +340,9 @@ async function clickAt(page: Page, milesNorth: number) {
 
 const clickNorth = (page: Page) => clickAt(page, 0.3);
 
-const card = (page: Page) => page.getByRole("region", { name: "Change" });
+const card = (page: Page) => page.getByRole("region", { name: "Change", exact: true });
+const whatChanged = (page: Page) =>
+  page.getByRole("region", { name: "What changed near 1 PINE ST" });
 const streetCard = (page: Page) =>
   page.getByRole("region", { name: "Street conditions", exact: true });
 const fireCard = (page: Page) =>
@@ -1350,4 +1411,142 @@ test("leaves the fire and medical map out when it has no 12 full months", async 
   await expect(
     page.getByRole("checkbox", { name: "Fire and medical calls" }),
   ).toHaveCount(0);
+});
+
+test("says what changed in each layer, and whether it is unusual", async ({ page }) => {
+  const asked: string[] = [];
+  await open(page, {
+    changes: (route) => {
+      asked.push(new URL(route.request().url()).search);
+      return route.fulfill({ json: CHANGES });
+    },
+  });
+  await search(page);
+  const layers = whatChanged(page).getByRole("list").first().getByRole("listitem");
+  await expect(layers).toHaveCount(3);
+  for (const text of [
+    "Unusual drop",
+    "9 permits, usually about 19 (53% fewer)",
+    "A bigger drop than at 9 in 10 Seattle addresses, and the lowest in 3 years.",
+    "Biggest difference: other, 1 (usually about 5.4).",
+    "Sep 23, 2026 to Dec 21, 2026",
+  ])
+    await expect(layers.nth(0)).toContainText(text);
+  for (const text of [
+    "Typical",
+    "1,240 requests, usually about 1,200.5 (3% more)",
+    "Within the range for 8 in 10 Seattle addresses.",
+    "Biggest difference: clogged storm drains, 72 (usually about 9.5).",
+  ])
+    await expect(layers.nth(1)).toContainText(text);
+  await expect(layers.nth(2)).toContainText("(about the same)");
+  await expect(layers.nth(2)).toContainText("Biggest difference: everything else, 30");
+  await expect(whatChanged(page).getByRole("row")).toHaveText([
+    "PeriodBuilding permitsStreet requestsFire and medical calls",
+    "30 days Too few to judge3% more Typicalabout the same Typical",
+    "60 days100% more No citywide comparison3% more Typicalabout the same Typical",
+    "90 days53% fewer Unusual drop3% more Typicalabout the same Typical",
+    "1 year100% more Unusual rise3% more Typicalabout the same Typical",
+  ]);
+  for (const text of [
+    "Transit is not here, because schedules have no past to compare with.",
+    "Unusual does not mean good or bad.",
+    "stop appearing after May 31, 2025",
+    "Updated by the city Dec 21, 2026, 6:00 PM. Downloaded Dec 22, 2026, 4:18 PM.",
+  ])
+    await expect(whatChanged(page)).toContainText(text);
+  await expect(whatChanged(page).getByRole("link")).toHaveText([
+    "Building Permits",
+    "Customer Service Requests",
+    "Fire Calls",
+  ]);
+  expect(asked).toEqual(["?latitude=47.6&longitude=-122.33"]);
+
+  // The answer covers every period, so choosing one asks for nothing new.
+  await page.getByLabel("30 days").check();
+  await expect(layers.nth(0)).toContainText("1 permits, usually about 4.5");
+  await expect(layers.nth(0)).toContainText("Usually fewer than 10 permits");
+  await expect(layers.nth(0)).not.toContainText("%");
+  await page.getByLabel("60 days").check();
+  await expect(layers.nth(0)).toContainText("We have no citywide range for this period");
+  await page.getByLabel("1 year").check();
+  await expect(layers.nth(0)).toContainText("and the highest in 3 years.");
+  expect(asked).toHaveLength(1);
+});
+
+test("explains a typical count that is outside the city's range", async ({ page }) => {
+  const texts: [number, string][] = [
+    [0.6, "A bigger rise than at 9 in 10 Seattle addresses, but at least one past year was as high or higher."],
+    [-0.5, "A bigger drop than at 9 in 10 Seattle addresses, but at least one past year was as low or lower."],
+  ];
+  let share = 0;
+  await open(page, {
+    changes: (route) =>
+      route.fulfill({
+        json: { ...CHANGES, layers: [layer("fire_calls", "Fire Calls", { change: share })] },
+      }),
+  });
+  for (const [value, text] of texts) {
+    share = value;
+    await search(page);
+    await expect(whatChanged(page)).toContainText(text);
+  }
+});
+
+test("keeps the cards when what changed fails, and names layers not loaded", async ({
+  page,
+}) => {
+  let broken = true;
+  await open(page, {
+    changes: (route) =>
+      broken
+        ? route.fulfill({ status: 503, json: { detail: "Database unavailable" } })
+        : route.fulfill({
+            json: {
+              ...CHANGES,
+              layers: CHANGES.layers.slice(0, 1),
+              not_loaded: ["service_requests", "fire_calls"],
+            },
+          }),
+  });
+  await search(page);
+  await expect(page.getByRole("status").first()).toHaveText(
+    "Showing results near 1 PINE ST. What changed: Database unavailable",
+  );
+  await expect(card(page)).toBeVisible();
+  await expect(whatChanged(page)).toHaveCount(0);
+  broken = false;
+  await search(page);
+  await expect(whatChanged(page)).toContainText(
+    "Not loaded yet: street requests, fire and medical calls.",
+  );
+  await expect(whatChanged(page)).not.toContainText("medical call stop");
+});
+
+test("draws the change and the city's range to scale, also in high contrast mode", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await open(page);
+  await search(page);
+  // From none at the start, through the usual count halfway, to double at the end.
+  const line = whatChanged(page).locator(".strip .line").first();
+  const place = async (selector: string) => {
+    const whole = (await line.boundingBox())!;
+    const part = (await line.locator(selector).boundingBox())!;
+    return [part.x - whole.x, part.x + part.width - whole.x].map(
+      (x) => (100 * x) / whole.width,
+    );
+  };
+  const [bandStart, bandEnd] = await place(".band");
+  expect(bandStart).toBeCloseTo(30, 0); // 40% fewer
+  expect(bandEnd).toBeCloseTo(75, 0); // 50% more
+  const [start, end] = await place(".here");
+  expect((start + end) / 2).toBeCloseTo(50 - 52.63 / 2, 0);
+  await expect(line.locator(".here")).toHaveCSS("forced-color-adjust", "none");
+  await expect(line.locator(".band")).toHaveCSS("border-top-width", "1px");
+
+  await page.getByLabel("1 year").check(); // 100% more
+  const [from, to] = await place(".here");
+  expect((from + to) / 2).toBeCloseTo(100, 0);
 });

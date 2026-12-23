@@ -234,7 +234,9 @@ def spread(count, start=0, group="medical", when="2026-06-01T10:00"):
     ]
 
 
-def load_map(calls, addresses=50, covers_from="2020-01-01"):
+def load_map(
+    calls, addresses=50, covers_from="2020-01-01", address_at=(47.602, -122.332)
+):
     """Replace everything with calls of (number, time, latitude, group, steps east)."""
     with connect() as conn:
         conn.execute("DELETE FROM source_record")
@@ -253,7 +255,7 @@ def load_map(calls, addresses=50, covers_from="2020-01-01"):
     with refresh("addresses") as r:
         r.covers_from, r.covers_to = pacific("2020-01-01"), pacific("2026-12-22")
         r.save(
-            Record(str(i), latitude=47.602, longitude=-122.332)
+            Record(str(i), latitude=address_at[0], longitude=address_at[1])
             for i in range(addresses)
         )
 
@@ -361,6 +363,39 @@ def test_map_is_the_same_for_every_period_and_nearby_search(map_datasets):
     # The square is only partly inside this search area, and counts in full.
     assert squares(latitude=47.594) == expected
     assert get(latitude=47.594).json()["nearby"]["calls"] == 0
+
+
+def test_map_counts_a_whole_square_that_the_search_only_touches(map_datasets):
+    """The square needs the calls and addresses in its north-east corner. The search
+    is 565 m south and 565 m west of the opposite one: 799 m away, just inside half
+    a mile (805 m), so that corner is 1,427 m from the search."""
+    corner = ("corner", "2026-06-01T10:00", 47.6039, "medical", 6.6)
+    load_map([*spread(19), corner], address_at=(47.6039, -122.3289))
+    expected = [(47.6, {"at_least": 20, "at_most": 49})]
+    assert squares(latitude=47.602, longitude=-122.332) == expected
+    far = {"latitude": 47.6 - 0.00508, "longitude": -122.334815 - 0.00753}
+    assert squares(**far) == expected
+
+
+@pytest.mark.parametrize(
+    ("each", "others", "degrees", "blank"),
+    [
+        # 12 of 32 calls is over a third, if both points are one place (40 m).
+        (6, 20, 0.000342, True),  # 38 m
+        (6, 20, 0.000378, False),  # 42 m
+        # 20 of 36 calls is over half, if both points are in one block (100 m).
+        (10, 16, 0.000881, True),  # 98 m
+        (10, 16, 0.000917, False),  # 102 m
+    ],
+)
+def test_map_measures_places_and_blocks(map_datasets, each, others, degrees, blank):
+    pair = [
+        (f"{north}-{i}", "2026-06-01T10:00", 47.6003 + north, "medical", 5.5)
+        for north in (0, degrees)
+        for i in range(each)
+    ]
+    load_map([*spread(others), *pair])
+    assert squares() == ([] if blank else [(47.6, {"at_least": 20, "at_most": 49})])
 
 
 def test_map_counts_only_the_last_12_full_months(map_datasets):

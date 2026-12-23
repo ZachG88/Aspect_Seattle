@@ -143,9 +143,9 @@ Small totals are shown exactly, so someone who compares many overlapping searche
 - The squares are fixed for the whole city, 1/250 of a degree north and 1/168.75 east, which is about 444 meters or a quarter mile. Everyone sees the same squares, and each counts all of its calls, so moving the search point reveals nothing more.
 - They always cover the last 12 full months, whatever period is chosen. Otherwise, someone could subtract one period from another.
 - A square shows a range (20 to 49, 50 to 99, 100 to 199, 200 to 499, or 500 or more), never its exact count and never how many calls were medical.
-- A square is blank if it has fewer than 20 calls, 10 places or 50 addresses, if one place has over a third of all its calls or of its medical calls, or if the calls within 100 meters of one point are over half. A place is every call within 40 meters of a point, because one building can have several points. Blank squares do not say why.
+- A square is blank if it has fewer than 20 calls, 10 places or 50 addresses, if one place has over a third of all its calls or of its medical calls, or if the calls within 100 meters of one point are over half. A place is every call within 40 meters of a point, because one building can have several points. Blank squares do not say why. **Limit:** the address list is public, and comparing the card's totals can show that a square has 20 or more calls. Then the reason left is that its calls are concentrated, but not in which building.
 
-These limits come from the calls of December 2025 to November 2026. In over 90% of block-sized squares, most calls came from one spot, so squares like the street conditions ones would point to single buildings. At a quarter mile, 373 of the 1,212 squares with calls pass, holding 45% of the calls with a location. **Limit:** the ranges cannot be subtracted from the card's exact totals, but those totals still have the weakness described above.
+These limits come from the calls of December 2025 to November 2026. In over 90% of block-sized squares, most calls came from one spot, so squares like the street conditions ones would point to single buildings. At a quarter mile, 373 of the 1,213 squares with calls pass, holding 45% of the calls with a location. **Limit:** the ranges cannot be subtracted from the card's exact totals, but those totals still have the weakness described above.
 
 ## Puget Sound Consolidated GTFS Schedule
 
@@ -235,6 +235,23 @@ Dates come from `feed_info`, except Washington State Ferries, which has no `feed
 
 **Terms.** The [terms above](#puget-sound-consolidated-gtfs-schedule) cover data offered through Sound Transit's portal, which links to all seven feeds. Pierce Transit's feed adds its own `license.txt`: copying and use in applications are allowed if the source is credited, it suggests the words "Transit data provided by Pierce Transit via GTFS.", and we may not imply its endorsement. The other six feeds contain no license file. **Gap:** Kitsap Transit, the monorail and Washington State Ferries may publish separate terms on their own sites; these were not checked.
 
+## What counts as unusual
+
+Zach approved this rule on 2026-12-22 (Pacific). It covers permits, street requests, and fire and medical calls, for the last 30, 60, 90 and 365 days. Transit has no past data. The code is in `api/changes.py` and `ingest/change_ranges.py`.
+
+A count within half a mile is called an unusual rise or drop only if all three are true:
+
+1. It is higher, or lower, than on the same dates in every past year the source covers, up to five.
+2. Its percent change from the past average is at or beyond the point that 1 in 10 compared Seattle addresses reach in that direction.
+3. The past average is at least 10. Otherwise the site says "Too few to judge".
+
+- **Compared addresses:** the same 2,000 as for transit, leaving out those whose own past average is under 10. If fewer than 1 in 10 are left, there is no citywide comparison. In the 2026-12-22 load that happened only for permits over 30 days, where only 55 addresses were left, mostly in and near downtown.
+- **How often it happens:** over 90 days in that load, 13% of the 2,000 addresses had an unusual permit count, 18% an unusual street request count and 16% an unusual call count. 40% had at least one. Quieter areas get the label more often, because small counts swing more.
+- **What it cannot say:** why a count changed, or whether that is good or bad. Being unusual for one layer says nothing about the others, so the site never adds them up.
+- **Changes in recording:** comparing with other addresses cancels out a change that affects the whole city equally. It does not cancel one that affects some areas more, such as the two types of medical call that stop on 2025-05-31.
+- **When it is measured:** in each dataset's refresh, so the ranges and the counts always cover the same dates. The addresses must be loaded first.
+- **Biggest difference:** the type of permit, request topic or call group whose count is furthest from its own past average, in number of records. It is not judged as unusual or typical.
+
 ## Address search
 
 Checked 2026-12-23. Search runs on our own server, so a typed address is never sent to another service. It uses two City of Seattle datasets, both free and with no key.
@@ -247,7 +264,7 @@ Checked 2026-12-23. Search runs on our own server, so a typed address is never s
 
 **Map background:** [OpenFreeMap](https://openfreemap.org/tos/), free with no key. It comes "as-is" and may stop without notice. A visitor's browser contacts it directly, so OpenFreeMap can see their IP address and which part of the map they view, but not the address they typed. If it fails, the site still shows the card and the list. The map credits OpenFreeMap, OpenMapTiles and OpenStreetMap.
 
-**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits`, `/v1/street-conditions`, `/v1/fire-calls` and `/v1/transit` take coordinates in their URLs. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
+**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits`, `/v1/street-conditions`, `/v1/fire-calls`, `/v1/transit` and `/v1/changes` take coordinates in their URLs. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
 
 ## How this was checked
 

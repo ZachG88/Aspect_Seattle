@@ -10,6 +10,7 @@ from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 from db import connect
+from ingest.change_ranges import save_change_ranges
 from ingest.refresh import Record, refresh
 from ingest.source import Fetch, fetch_json
 
@@ -215,6 +216,7 @@ def run(fetch: Fetch = fetch_json) -> int:
             raise ValueError(
                 f"no recent requests, so check if the city stopped: {names}"
             )
+        save_change_ranges(r)
     return stored
 
 

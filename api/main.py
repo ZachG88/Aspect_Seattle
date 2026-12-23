@@ -3,7 +3,14 @@
 import psycopg
 from fastapi import APIRouter, FastAPI, HTTPException
 
-from api import address, building_permits, fire_calls, street_conditions, transit
+from api import (
+    address,
+    building_permits,
+    changes,
+    fire_calls,
+    street_conditions,
+    transit,
+)
 from db import connect
 
 v1 = APIRouter(prefix="/v1")
@@ -25,6 +32,7 @@ v1.include_router(building_permits.router)
 v1.include_router(street_conditions.router)
 v1.include_router(fire_calls.router)
 v1.include_router(transit.router)
+v1.include_router(changes.router)
 
 app = FastAPI(title="Aspect Seattle", version="0.1.0")
 app.include_router(v1)
