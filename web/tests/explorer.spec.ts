@@ -1093,6 +1093,7 @@ test("shows the fire card alone, without a map, when the others fail", async ({
     parks: down,
     attractions: down,
     homes: down,
+    rents: down,
     fire: {
       nearby: { ...FIRE.nearby, calls: 1 },
       citywide_without_location: 0,
@@ -1923,6 +1924,7 @@ test("offers the fire and medical map when the other layers fail", async ({ page
     parks: down,
     attractions: down,
     homes: down,
+    rents: down,
     fire: { map: CALL_MAP },
   });
   await search(page);
@@ -3144,6 +3146,7 @@ test("uses the whole page when an address has no figures", async ({ page }) => {
     parks: fail,
     attractions: fail,
     homes: fail,
+    rents: fail,
     changes: fail,
   });
   await search(page);
