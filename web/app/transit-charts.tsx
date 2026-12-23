@@ -2,7 +2,7 @@
 
 import { type PointerEvent, useState } from "react";
 import type { Transit, TransitHour, TransitMeasures } from "./api";
-import { roundUp } from "./trends";
+import { Picker, roundUp } from "./trends";
 
 const TRIPS: { key: keyof TransitMeasures; label: string }[] = [
   { key: "weekday", label: "Weekday" },
@@ -74,7 +74,7 @@ function Comparison({
   );
 }
 
-/** Both kinds of day on one scale. One slider picks the hour read out for both. */
+/** Both kinds of day on one scale. Picking an hour on either reads out both. */
 function Hours({ hours }: { hours: TransitHour[] }) {
   const [index, setIndex] = useState(() =>
     Math.max(
@@ -93,10 +93,17 @@ function Hours({ hours }: { hours: TransitHour[] }) {
       <p className="meta">
         Each trip counts once, in the hour it first leaves a nearby stop. So the
         hours from 7 PM may not add up to “Weekday after 7 PM”, which also counts
-        trips that left nearby earlier and are still running.
+        trips that left nearby earlier and stop nearby again after 7 PM. Tap, hover or use
+        the arrow keys to read an hour.
       </p>
       <p className="readout">{readout}</p>
-      <div className="panels">
+      <Picker
+        label="Pick an hour of transit trips"
+        readout={readout}
+        index={index}
+        last={hours.length - 1}
+        onPick={setIndex}
+      >
         {(Object.keys(DAYS) as Day[]).map((day) => (
           <Columns
             key={day}
@@ -107,47 +114,7 @@ function Hours({ hours }: { hours: TransitHour[] }) {
             onPick={setIndex}
           />
         ))}
-      </div>
-      <label className="month-picker">
-        Pick an hour
-        <input
-          type="range"
-          min={0}
-          max={hours.length - 1}
-          value={index}
-          aria-label="Pick an hour of transit trips"
-          aria-valuetext={readout}
-          onChange={(event) => setIndex(Number(event.target.value))}
-        />
-      </label>
-      <details>
-        <summary>Show every hour as a table</summary>
-        <div
-          className="scroll"
-          tabIndex={0}
-          role="region"
-          aria-label="Every hour of transit trips"
-        >
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Hour</th>
-                <th scope="col">Weekday trips</th>
-                <th scope="col">Trips per weekend day</th>
-              </tr>
-            </thead>
-            <tbody>
-              {hours.map((hour) => (
-                <tr key={hour.hour}>
-                  <th scope="row">{span(hour.hour)}</th>
-                  <td>{number(hour.weekday)}</td>
-                  <td>{number(hour.weekend)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </details>
+      </Picker>
     </>
   );
 }
@@ -176,7 +143,7 @@ function Columns({
   return (
     <figure role="group" aria-label={`${DAYS[day]} trips by hour`}>
       <figcaption>{DAYS[day]}</figcaption>
-      {/* The slider and table give the same figures without a pointer. */}
+      {/* The hidden slider gives the same figures without a pointer. */}
       <div className="chart" aria-hidden="true">
         <span className="tick" style={{ top: 0 }}>
           {number(top)}
