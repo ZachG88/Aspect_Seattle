@@ -1,6 +1,6 @@
 /**
- * Shapes returned by the API. See api/address.py, api/building_permits.py and
- * api/street_conditions.py.
+ * Shapes returned by the API. See api/address.py, api/building_permits.py,
+ * api/street_conditions.py and api/fire_calls.py.
  */
 
 export type Address = { address: string; latitude: number; longitude: number };
@@ -83,6 +83,30 @@ export type StreetConditions = {
   squares: Square[];
 };
 
+export type CallGroup = "medical" | "fire" | "other";
+
+type CallCounts = {
+  calls: number;
+  past: (Period & { calls: number })[];
+  past_average: number | null;
+};
+
+export type FireCalls = {
+  source: Source;
+  period: Period;
+  nearby: CallCounts & {
+    by_group: Record<CallGroup, { calls: number; past_average: number | null }>;
+  };
+  citywide: CallCounts;
+  citywide_without_location: number;
+};
+
+export const GROUPS: Record<CallGroup, string> = {
+  medical: "Medical",
+  fire: "Fires and fire alarms",
+  other: "Everything else",
+};
+
 export const TOPICS: Record<Topic, string> = {
   dumping: "Dumping",
   graffiti: "Graffiti",
@@ -117,6 +141,7 @@ export type Loaded<T> = { data: T } | { error: string };
 export type Reports = {
   permits: Loaded<BuildingPermits>;
   streets: Loaded<StreetConditions>;
+  fire: Loaded<FireCalls>;
 };
 
 /** Every layer near a place. One that fails does not stop the others. */
@@ -137,11 +162,12 @@ export async function getReports(
       (data) => ({ data }),
       (reason: Error) => ({ error: reason.message }),
     );
-  const [permits, streets] = await Promise.all([
+  const [permits, streets, fire] = await Promise.all([
     load<BuildingPermits>("/v1/building-permits"),
     load<StreetConditions>("/v1/street-conditions"),
+    load<FireCalls>("/v1/fire-calls"),
   ]);
-  return { permits, streets };
+  return { permits, streets, fire };
 }
 
 /** Fetch JSON, or throw an error whose message can be shown to the reader. */

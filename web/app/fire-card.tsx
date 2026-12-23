@@ -1,0 +1,61 @@
+import { type CallGroup, type FireCalls, GROUPS } from "./api";
+import { Comparison, formatPeriod, SourceNote } from "./card-parts";
+
+/** Totals only. Single calls are never listed or put on the map. */
+export default function FireCard({
+  data,
+  radiusMiles,
+}: {
+  data: FireCalls;
+  radiusMiles: number;
+}) {
+  const { nearby, citywide, period, source } = data;
+  const years = nearby.past.length;
+  return (
+    <section className="card" aria-labelledby="fire-title">
+      <h2 id="fire-title">Fire and medical activity</h2>
+      <p className="headline">
+        <strong>{nearby.calls.toLocaleString("en-US")}</strong> fire and medical{" "}
+        {nearby.calls === 1 ? "call" : "calls"} within {radiusMiles} miles
+      </p>
+      <p>{formatPeriod(period)}</p>
+      <p>
+        Most Fire Department calls are medical. More calls can mean more people
+        in the area, not more danger.
+      </p>
+
+      <Comparison
+        caption="Is that unusual?"
+        heading="Area"
+        years={years}
+        rows={[
+          ["Nearby", { ...nearby, now: nearby.calls }],
+          ["Citywide", { ...citywide, now: citywide.calls }],
+        ]}
+      />
+      <Comparison
+        caption="Nearby calls by group"
+        heading="Group"
+        years={years}
+        rows={(Object.keys(GROUPS) as CallGroup[]).map((group) => [
+          GROUPS[group],
+          { ...nearby.by_group[group], now: nearby.by_group[group].calls },
+        ])}
+      />
+
+      <footer>
+        <p>
+          These are calls the Fire Department was sent to, not confirmed fires
+          or injuries, and they include false alarms. Everything else means
+          crashes, rescues, hazards and calls the city does not explain. Two
+          common types of medical call stop appearing after May 31, 2025, so
+          fewer calls since then may be a change in how they are recorded.
+          Single calls are never listed or put on the map.{" "}
+          {data.citywide_without_location > 0 &&
+            `Nearby counts leave out calls with no location: ${data.citywide_without_location} citywide in this period.`}
+        </p>
+        <SourceNote source={source} />
+      </footer>
+    </section>
+  );
+}
