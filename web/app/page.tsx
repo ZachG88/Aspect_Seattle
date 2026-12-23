@@ -6,7 +6,7 @@ export default function Home() {
       <h1>Aspect Seattle</h1>
       <p>
         See what is changing around a Seattle address, with a source for every
-        number. Building permits are the first layer.
+        number. Building permits and street conditions are the first two layers.
       </p>
       <Explorer />
     </main>
