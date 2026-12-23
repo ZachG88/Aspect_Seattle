@@ -28,7 +28,9 @@ export default function ForSaleCard({ data }: { data: HomesForSale }) {
         )}
       </p>
 
-      <h3>The same month in past years</h3>
+      <h3>
+        Every {nameOf(latest).split(" ")[0]}, {citywide[citywide.length - 1].year} to {latest.year}
+      </h3>
       <div className="panels">
         {zip && here !== null && (
           <CountYears title={`Zip code ${zip.zip}`} months={zip.months} />
@@ -38,8 +40,8 @@ export default function ForSaleCard({ data }: { data: HomesForSale }) {
 
       <footer>
         <p>
-          Data provided by Zillow. Counts houses and condos listed there on at least one day of the month,
-          so fewer are for sale on any one day. The count is for the whole zip code,
+          Data provided by Zillow. Counts houses and condos listed there on at least one
+          day of the month, so fewer are for sale on any one day. The count is for the whole zip code,
           whatever distance and period you choose, and some zip codes reach outside
           Seattle. Each chart has its own scale.
         </p>

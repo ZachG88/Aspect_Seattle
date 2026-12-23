@@ -242,15 +242,16 @@ export default function LayerMap(props: Props) {
     if (!container.current) return;
     setFailed(false);
     const ring = circle({ latitude, longitude, radiusMiles });
+    const bounds = ring.reduce(
+      (all, point) => all.extend(point),
+      new maplibregl.LngLatBounds(),
+    );
     let map: maplibregl.Map;
     try {
       map = new maplibregl.Map({
         container: container.current,
         style: STYLE_URL,
-        bounds: ring.reduce(
-          (bounds, point) => bounds.extend(point),
-          new maplibregl.LngLatBounds(),
-        ),
+        bounds,
         fitBoundsOptions: { padding: 16 },
         cooperativeGestures: true,
       });
@@ -260,6 +261,15 @@ export default function LayerMap(props: Props) {
       return;
     }
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+    // The map changes size as the page fills in. Keep the whole circle in view
+    // until the visitor moves the map.
+    let moved = false;
+    map.on("movestart", (event) => {
+      if (event.originalEvent) moved = true;
+    });
+    map.on("resize", () => {
+      if (!moved) map.fitBounds(bounds, { padding: 16, animate: false });
+    });
     new maplibregl.Marker({ color: INK })
       .setLngLat([longitude, latitude])
       .addTo(map);
