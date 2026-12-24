@@ -4874,3 +4874,44 @@ test("says what the finder leaves out when a layer fails", async ({ page }) => {
   await expect(panel(page)).toContainText("2 neighborhoods have it.");
   await expect(wants(page).getByRole("button", { name: "A library" })).toBeDisabled();
 });
+
+test("does not call a place without a price a no", async ({ page }) => {
+  // The city's median is $640,000. Madison Park had 9 sales, too few for a price.
+  await open(page, { path: "/#find/price" });
+  await expect(matches(page).getByRole("listitem")).toHaveText([
+    "Ballard $540,000 median home price",
+  ]);
+  const why =
+    "1 neighborhood had too few sales to say about lower home prices, so it is left out.";
+  await expect(panel(page)).toContainText(why);
+  const key = page.locator(".legend-box");
+  await expect(key.getByRole("listitem")).toHaveText(["Has it", "Does not"]);
+  await expect(key).toContainText("Striped: too few sales to say.");
+  await wants(page).getByRole("button", { name: "A library" }).click();
+  await expect(panel(page)).toContainText(why);
+  await expect(
+    panel(page).getByRole("list", { name: "Just one thing short" }),
+  ).not.toContainText("Missing lower home prices: too few");
+  // Without that pick there is nothing left unsaid.
+  await wants(page).getByRole("button", { name: "Lower home prices" }).click();
+  await expect(panel(page)).not.toContainText("too few sales");
+  await expect(key).not.toContainText("Striped");
+});
+
+test("moves the keyboard to the finder's title, and back to the map's", async ({ page }) => {
+  await open(page);
+  await panel(page).getByRole("link", { name: "Find your kind of place" }).focus();
+  await page.keyboard.press("Enter");
+  const title = panel(page).getByRole("heading", { level: 2 });
+  await expect(title).toHaveText("Find your kind of place");
+  await expect(title).toBeFocused();
+  await panel(page).getByRole("link", { name: "All of Seattle" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(title).toHaveText("Street requests across Seattle");
+  await expect(title).toBeFocused();
+  // A tab that leaves the finder keeps the keyboard.
+  await panel(page).getByRole("link", { name: "Find your kind of place" }).click();
+  await tab(page, "Parks").click();
+  await expect(title).toHaveText("Parks across Seattle");
+  await expect(tab(page, "Parks")).toBeFocused();
+});

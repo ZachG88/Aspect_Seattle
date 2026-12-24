@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Neighborhood } from "./api";
-import { type Match, type Rule, type Want, WANTS } from "./find";
+import { type Found, type Match, type Rule, type Want, WANTS } from "./find";
 import { WANT_ICONS } from "./icons";
 
 const MOST_NEAR = 12;
@@ -9,7 +9,7 @@ const MOST_NEAR = 12;
 export default function Finder({
   wants,
   by,
-  found: { full, near },
+  found: { full, near, blank },
   onToggle,
   onOpen,
   onHot,
@@ -17,7 +17,7 @@ export default function Finder({
 }: {
   wants: Want[];
   by: Partial<Record<Want, Rule>>;
-  found: { full: Match[]; near: Match[] };
+  found: Found;
   onToggle: (want: Want) => void;
   onOpen: (one: Neighborhood) => void;
   onHot: (name: string | null) => void;
@@ -60,6 +60,13 @@ export default function Finder({
             {asked.length === 1 ? "it" : asked.length === 2 ? "both" : `all ${asked.length}`}.
           </p>
         )}
+        {blank.map(({ want, places }) => (
+          <p key={want}>
+            {places} {places === 1 ? "neighborhood" : "neighborhoods"} had{" "}
+            {want === "price" ? "too few sales" : "no figure"} to say about{" "}
+            {WANTS[want].toLowerCase()}, so {places === 1 ? "it is" : "they are"} left out.
+          </p>
+        ))}
       </div>
       {full.length > 1 && surprise}
       {full.length > 0 && (
@@ -119,7 +126,7 @@ function Matches({
 }) {
   return (
     <ul className="match-list" aria-label={label} onPointerLeave={() => onHot(null)}>
-      {list.map(({ one, missing }) => (
+      {list.map(({ one, missing, unknown }) => (
         <li key={one.name}>
           <button
             type="button"
@@ -134,8 +141,9 @@ function Matches({
                 (want) =>
                   `Missing ${WANTS[want].toLowerCase()}: ${by[want]!.figure(one.name)}. `,
               )}
+              {unknown.map((want) => `${WANTS[want]}: ${by[want]!.figure(one.name)}. `)}
               {asked
-                .filter((want) => !missing.includes(want))
+                .filter((want) => !missing.includes(want) && !unknown.includes(want))
                 .map((want) => by[want]!.figure(one.name))
                 .join(", ")}
             </span>
