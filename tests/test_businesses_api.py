@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from api.main import app
 from ingest.refresh import Record, refresh
-from tests.test_attractions_api import UPDATED, load
+from tests.test_attractions_api import UPDATED, load, save_areas
 
 client = TestClient(app)
 
@@ -126,3 +126,57 @@ def test_answers_that_nothing_is_loaded(database_url):
 @pytest.mark.parametrize("bad", [{"latitude": 91}, {"longitude": 181}])
 def test_refuses_impossible_searches(database_url, bad):
     assert get(**bad).status_code == 422
+
+
+def test_counts_each_neighborhood(conn):
+    save_areas(conn, ("East", -122.33), ("West", -122.34), ("Far", -122.30))
+    points = [
+        ("restaurants", -122.325, 47.605),
+        ("shops", -122.325, 47.605),
+        # 11 m north of East, and then 56 m.
+        ("shops", -122.325, 47.6101),
+        ("bars", -122.325, 47.6105),
+        # On the border that East and West share.
+        ("bars", -122.33, 47.605),
+        # Outside both, and closer to West.
+        ("groceries", -122.3399, 47.5999),
+    ]
+    save(
+        conn,
+        "businesses",
+        [
+            Record(str(n), longitude=x, latitude=y, attributes={"kind": kind})
+            for n, (kind, x, y) in enumerate(points)
+        ],
+    )
+    body = client.get("/v1/neighborhoods/businesses").json()
+    found = body["neighborhoods"]
+    none = dict.fromkeys(
+        ["restaurants", "coffee_and_bakeries", "bars", "groceries", "shops"], 0
+    )
+    assert {name: one["kinds"] for name, one in found.items()} == {
+        "East": none | {"restaurants": 1, "shops": 2, "bars": 1},
+        "Far": none,
+        "West": none | {"groceries": 1},
+    }
+    assert [one["total"] for one in found.values()] == [4, 0, 1]
+    # Each is 1,112 m by 752 m, or 0.323 square miles. 4 / 0.323 is 12.4.
+    assert found["East"]["per_square_mile"] == pytest.approx(12.4, abs=0.1)
+    assert found["Far"]["per_square_mile"] == 0
+    # The middle of 4, 0 and 1, and of each kind.
+    assert body["middle"]["total"] == 1
+    assert body["middle"]["kinds"] == none
+    assert body["middle"]["per_square_mile"] == pytest.approx(3.1, abs=0.1)
+    assert body["source"]["name"] == "List of businesses"
+
+
+def test_neighborhoods_need_both_the_outlines_and_the_list(conn):
+    response = client.get("/v1/neighborhoods/businesses")
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Neighborhoods have not been loaded yet"
+    save_areas(conn, ("East", -122.33))
+    response = client.get("/v1/neighborhoods/businesses")
+    assert response.status_code == 503
+    assert response.json()["detail"] == (
+        "Shops and restaurants have not been loaded yet"
+    )

@@ -523,6 +523,28 @@ const BUSINESSES = {
   } as object | null,
 };
 
+const shops = (total: number, per_square_mile: number, restaurants: number) => ({
+  total,
+  per_square_mile,
+  kinds: {
+    restaurants,
+    coffee_and_bakeries: 0,
+    bars: 0,
+    groceries: 0,
+    shops: total - restaurants,
+  },
+});
+
+const HOOD_BUSINESSES = {
+  source: BUSINESSES.source,
+  middle: shops(29, 36.3, 11),
+  neighborhoods: {
+    Ballard: shops(1211, 149.6, 86),
+    Broadway: shops(20, 24.4, 8),
+    "Madison Park": shops(0, 0, 0),
+  },
+};
+
 const HOOD_ATTRACTIONS = {
   kinds: ATTRACTIONS.kinds.map(({ key, source }) => ({ key, source })),
   not_loaded: [] as string[],
@@ -654,6 +676,7 @@ const RENTS = {
 type Options = {
   hoodAttractions?: (route: Route) => Promise<void>;
   parks?: (route: Route) => Promise<void>;
+  hoodBusinesses?: (route: Route) => Promise<void>;
   hoodParks?: (route: Route) => Promise<void>;
   attractions?: (route: Route) => Promise<void>;
   businesses?: (route: Route) => Promise<void>;
@@ -715,6 +738,10 @@ async function open(page: Page, options: Options = {}) {
   await page.route(
     "**/v1/attractions?*",
     options.attractions ?? ((route) => route.fulfill({ json: ATTRACTIONS })),
+  );
+  await page.route(
+    "**/v1/neighborhoods/businesses",
+    options.hoodBusinesses ?? ((route) => route.fulfill({ json: HOOD_BUSINESSES })),
   );
   await page.route(
     "**/v1/businesses?*",
@@ -2753,6 +2780,7 @@ test("compares addresses side by side, using only the API's figures", async ({ p
     "Building Permits",
     "Transit agency schedules",
     "Park Boundaries",
+    "Seattle Business License",
     "Checked",
     "Viewpoints",
     "Libraries",
@@ -3026,6 +3054,7 @@ test("opens a neighborhood from the list by keyboard, and closes it", async ({ p
     "Transit 630 Trips a weekday near a typical address here",
     "Parks 14 2.9% of its area is park",
     "Places to visit 3 Museums and sights: 1. Viewpoints: 2",
+    "Shops and restaurants 1,211 150 per square mile",
     "Home prices $540,000 Median of 163 homes sold in a year",
     "Building permits Not loaded",
   ]);
@@ -3401,6 +3430,7 @@ test("compares neighborhoods, using only the figures the map has", async ({ page
     "Fire Calls",
     "Transit agency schedules",
     "Park Boundaries",
+    "Seattle Business License",
     "Checked",
     "Viewpoints",
     "Libraries",
@@ -4565,6 +4595,97 @@ test("says when a zip code has no count of homes for sale", async ({ page }) => 
     );
     await expect(forSaleCard(page).getByRole("group")).toHaveCount(1);
   }
+});
+
+test("colors the map by shops and restaurants per square mile", async ({ page }) => {
+  await open(page);
+  await tab(page, "Shops").click();
+  await expect(panel(page)).toContainText(
+    "1,231 shops, restaurants and bars in these neighborhoods. The middle neighborhood has 36 per square mile.",
+  );
+  await expect(panel(page).locator(".lead")).toHaveText(
+    "Most per square mile: Ballard (150), Broadway (24).",
+  );
+  await expect(page.locator(".legend-box li")).toHaveText([
+    "Under 10",
+    "10 to 24",
+    "25 to 49",
+    "50 to 149",
+    "150+",
+  ]);
+  await panel(page).getByLabel("Sort by").selectOption({ label: "Fewest per square mile" });
+  await expect(panel(page).locator(".areas button")).toHaveText([
+    "Madison Park 0 per square mile",
+    "Broadway 24 per square mile",
+    "Ballard 150 per square mile",
+  ]);
+  // 149.6 is shown as 150, so it takes the color of 150.
+  await expect(
+    panel(page).locator(".areas").getByRole("button", { name: /^Ballard/ }).locator("span").first(),
+  ).toHaveCSS("background-color", "rgb(15, 70, 53)");
+  await panel(page).locator(".areas").getByRole("button", { name: /^Ballard/ }).click();
+  const card = topicCard(page, "Shops and restaurants");
+  await expect(card.getByRole("row")).toHaveText([
+    "KindHereMiddle neighborhood",
+    "Restaurants8611",
+    "Coffee, snacks and bakeries00",
+    "Bars00",
+    "Grocery and convenience stores00",
+    "Other shops1,12518",
+    "All kinds per square mile15036",
+  ]);
+  await expect(card).toContainText("not how busy they are");
+});
+
+test("keeps the main map's other layers when shops and restaurants fail", async ({ page }) => {
+  await open(page, {
+    hoodBusinesses: (route) =>
+      route.fulfill({
+        status: 503,
+        json: { detail: "Shops and restaurants have not been loaded yet" },
+      }),
+  });
+  await expect(panel(page)).toContainText("street requests citywide");
+  await tab(page, "Shops").click();
+  await expect(panel(page)).toContainText(
+    "Shops and restaurants have not been loaded yet. You can still search",
+  );
+});
+
+test("shows the map's other layers while shops and restaurants are still loading", async ({
+  page,
+}) => {
+  let answer = () => {};
+  const wait = new Promise<void>((done) => (answer = done));
+  await open(page, {
+    hoodBusinesses: async (route) => {
+      await wait;
+      await route.fulfill({ json: HOOD_BUSINESSES });
+    },
+  });
+  await expect(panel(page)).toContainText("180 street requests citywide");
+  await panel(page).locator(".areas").getByRole("button", { name: "Ballard" }).click();
+  await expect(topicCard(page, "Shops and restaurants")).toContainText("Loading…");
+  answer();
+  await expect(topicCard(page, "Shops and restaurants")).toContainText("1,211");
+});
+
+test("compares shops and restaurants for an address and neighborhoods", async ({ page }) => {
+  await open(page);
+  await compareAreas(page, "Ballard", "Madison Park");
+  await search(page, "1 Pine St");
+  const shopsRow = row(page, "Shops and restaurants");
+  await expect(shopsRow.getByRole("listitem")).toHaveText([
+    "ABallard1,211 in all, 150 per square mile.Restaurants: 86. Coffee, snacks and bakeries: 0. Bars: 0. Grocery and convenience stores: 0. Other shops: 1,125.",
+    "BMadison Park0 in all, 0 per square mile.Restaurants: 0. Coffee, snacks and bakeries: 0. Bars: 0. Grocery and convenience stores: 0. Other shops: 0.",
+    "C1 PINE ST1,166 in all.Restaurants: 90. Coffee, snacks and bakeries: 12. Bars: 7. Grocery and convenience stores: 1. Other shops: 1,056.",
+  ]);
+  await expect(shopsRow).toContainText("The middle Seattle address has 30 within 0.5 miles.");
+  await expect(shopsRow).toContainText("The middle neighborhood has 36 per square mile.");
+  // An address and a neighborhood use the same list, so it is credited once.
+  await expect(
+    comparison(page).getByRole("link", { name: "Seattle Business License" }),
+  ).toHaveCount(1);
 });
 
 const inShort = (within: Locator) => within.getByRole("region", { name: "In short" });
