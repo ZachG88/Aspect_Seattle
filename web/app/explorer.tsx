@@ -21,6 +21,7 @@ import City, { openNeighborhood, useCityData, useHash } from "./city";
 import { findNeighborhoods, neighborhoodAt, slug } from "./city-figures";
 import Comparison, { MAX_PLACES, PlaceList } from "./comparison";
 import FireCard from "./fire-card";
+import BusinessesCard from "./businesses-card";
 import ForSaleCard from "./for-sale-card";
 import { HomeCard } from "./homes";
 import RentsCard from "./rents-card";
@@ -323,6 +324,8 @@ export default function Explorer() {
   const parks = reports && "data" in reports.parks ? reports.parks.data : null;
   const attractions =
     reports && "data" in reports.attractions ? reports.attractions.data : null;
+  const businesses =
+    reports && "data" in reports.businesses ? reports.businesses.data : null;
   const forSale = reports && "data" in reports.forSale ? reports.forSale.data : null;
   const rents = reports && "data" in reports.rents ? reports.rents.data : null;
   const homes = reports && "data" in reports.homes ? reports.homes.data : null;
@@ -344,13 +347,15 @@ export default function Explorer() {
         : "";
   else if (current && reports)
     status = [
-      (permits || streets || fire || transit || parks || attractions || homes || rents || forSale) && `Showing results near ${current.address}.`,
+      (permits || streets || fire || transit || parks || attractions || businesses || homes || rents || forSale) && `Showing results near ${current.address}.`,
       "error" in reports.streets && `Street requests: ${reports.streets.error}`,
       "error" in reports.fire && `Fire and medical activity: ${reports.fire.error}`,
       "error" in reports.transit && `Transit: ${reports.transit.error}`,
       "error" in reports.parks && `Parks: ${reports.parks.error}`,
       "error" in reports.attractions &&
         `Places to visit: ${reports.attractions.error}`,
+      "error" in reports.businesses &&
+        `Shops and restaurants: ${reports.businesses.error}`,
       "error" in reports.homes && `Home prices: ${reports.homes.error}`,
       "error" in reports.forSale && `Homes for sale: ${reports.forSale.error}`,
       "error" in reports.rents && `Apartment rents: ${reports.rents.error}`,
@@ -513,6 +518,7 @@ export default function Explorer() {
     transit && ["transit-title", "Transit"],
     parks && ["parks-title", "Parks"],
     attractions && ["attractions-title", "Places to visit"],
+    businesses && ["businesses-title", "Shops and restaurants"],
     homes && ["homes-title", "Home prices"],
     forSale && ["for-sale-title", "Homes for sale"],
     rents && ["rents-title", "Apartment rents"],
@@ -733,6 +739,7 @@ export default function Explorer() {
             {current && transit && <TransitCard data={transit} />}
             {current && parks && <ParksCard data={parks} />}
             {current && attractions && <AttractionsCard data={attractions} />}
+            {current && businesses && <BusinessesCard data={businesses} />}
             {current && homes && <HomeCard data={homes} />}
             {current && forSale && <ForSaleCard data={forSale} />}
             {current && rents && <RentsCard data={rents} />}

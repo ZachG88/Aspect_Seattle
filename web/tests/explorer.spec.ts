@@ -505,6 +505,24 @@ const hoodPlace = (kind: string, name: string, more: object = {}) => ({
   ...more,
 });
 
+const BUSINESSES = {
+  source: listSource("Seattle Business License"),
+  radius_miles: 0.5,
+  nearby: 1166,
+  kinds: {
+    restaurants: 90,
+    coffee_and_bakeries: 12,
+    bars: 7,
+    groceries: 1,
+    shops: 1056,
+  },
+  citywide: {
+    addresses: 2000,
+    nearby: 30,
+    kinds: { restaurants: 13, coffee_and_bakeries: 2, bars: 1, groceries: 3, shops: 10 },
+  } as object | null,
+};
+
 const HOOD_ATTRACTIONS = {
   kinds: ATTRACTIONS.kinds.map(({ key, source }) => ({ key, source })),
   not_loaded: [] as string[],
@@ -638,6 +656,7 @@ type Options = {
   parks?: (route: Route) => Promise<void>;
   hoodParks?: (route: Route) => Promise<void>;
   attractions?: (route: Route) => Promise<void>;
+  businesses?: (route: Route) => Promise<void>;
   homes?: (route: Route) => Promise<void>;
   rents?: (route: Route) => Promise<void>;
   forSale?: (route: Route) => Promise<void>;
@@ -696,6 +715,10 @@ async function open(page: Page, options: Options = {}) {
   await page.route(
     "**/v1/attractions?*",
     options.attractions ?? ((route) => route.fulfill({ json: ATTRACTIONS })),
+  );
+  await page.route(
+    "**/v1/businesses?*",
+    options.businesses ?? ((route) => route.fulfill({ json: BUSINESSES })),
   );
   await page.route(
     "**/v1/neighborhoods",
@@ -1206,6 +1229,7 @@ test("shows the fire card alone, without a map, when the others fail", async ({
     transit: down,
     parks: down,
     attractions: down,
+    businesses: down,
     homes: down,
     rents: down,
     forSale: down,
@@ -1255,6 +1279,7 @@ test("puts living conditions before building permits", async ({ page }) => {
     "Transit",
     "Parks",
     "Places to visit",
+    "Shops and restaurants",
     "Home prices",
     "Homes for sale",
     "Apartment rents",
@@ -1294,13 +1319,14 @@ test("shows no figures or map when every layer fails", async ({ page }) => {
     transit: down,
     parks: down,
     attractions: down,
+    businesses: down,
     homes: down,
     rents: down,
     forSale: down,
   });
   await search(page);
   await expect(message(page)).toHaveText(
-    "Street requests: Database unavailable Fire and medical activity: Database unavailable Transit: Database unavailable Parks: Database unavailable Places to visit: Database unavailable Home prices: Database unavailable Homes for sale: Database unavailable Apartment rents: Database unavailable Building permits: Database unavailable",
+    "Street requests: Database unavailable Fire and medical activity: Database unavailable Transit: Database unavailable Parks: Database unavailable Places to visit: Database unavailable Shops and restaurants: Database unavailable Home prices: Database unavailable Homes for sale: Database unavailable Apartment rents: Database unavailable Building permits: Database unavailable",
   );
   await expect(card(page)).toHaveCount(0);
   await expect(mapOf(page)).toHaveCount(0);
@@ -1628,6 +1654,78 @@ test("shows the other layers and says why when places to visit fail", async ({ p
   );
   await expect(transitCard(page)).toBeVisible();
   await expect(placesCard(page)).toHaveCount(0);
+});
+
+const businessesCard = (page: Page) =>
+  page.getByRole("region", { name: "Shops and restaurants", exact: true });
+
+test("counts shops and restaurants beside the middle address", async ({ page }) => {
+  await open(page);
+  await search(page);
+  const card = businessesCard(page);
+  await expect(card.locator(".headline")).toHaveText(
+    "1,166 shops, restaurants and bars within 0.5 miles",
+  );
+  await expect(card).toContainText("The middle Seattle address has 30.");
+  await expect(card).toContainText("a sample of 2,000");
+  await expect(card.getByRole("row")).toHaveText([
+    "KindNear hereMiddle Seattle address",
+    "Restaurants9013",
+    "Coffee, snacks and bakeries122",
+    "Bars71",
+    "Grocery and convenience stores13",
+    "Other shops1,05610",
+  ]);
+  await expect(card).toContainText("not how busy they are");
+  await expect(card.getByRole("link", { name: "Seattle Business License" })).toHaveAttribute(
+    "href",
+    "https://example.org/seattle business license",
+  );
+  await expect(card).toContainText("Updated by the city Dec 22, 2026");
+});
+
+test("shows shops and restaurants before there is anything to compare with", async ({
+  page,
+}) => {
+  await open(page, {
+    businesses: (route) =>
+      route.fulfill({
+        json: {
+          ...BUSINESSES,
+          nearby: 1,
+          kinds: { restaurants: 0, coffee_and_bakeries: 0, bars: 0, groceries: 0, shops: 1 },
+          citywide: null,
+        },
+      }),
+  });
+  await search(page);
+  const card = businessesCard(page);
+  await expect(card.locator(".headline")).toHaveText(
+    "1 shop, restaurant or bar within 0.5 miles",
+  );
+  await expect(card.getByRole("row", { name: "Bars" }).getByRole("cell")).toHaveText([
+    "0",
+    "No data",
+  ]);
+  await expect(card).not.toContainText("middle Seattle address has");
+});
+
+test("shows the other layers and says why when shops and restaurants fail", async ({
+  page,
+}) => {
+  await open(page, {
+    businesses: (route) =>
+      route.fulfill({
+        status: 503,
+        json: { detail: "Shops and restaurants have not been loaded yet" },
+      }),
+  });
+  await search(page);
+  await expect(message(page)).toContainText(
+    "Shops and restaurants: Shops and restaurants have not been loaded yet",
+  );
+  await expect(placesCard(page)).toBeVisible();
+  await expect(businessesCard(page)).toHaveCount(0);
 });
 
 test("names the routes on a line, by how often they run near the address", async ({ page }) => {
@@ -2392,6 +2490,7 @@ test("offers the fire and medical map when the other layers fail", async ({ page
     transit: down,
     parks: down,
     attractions: down,
+    businesses: down,
     homes: down,
     rents: down,
     forSale: down,
@@ -3307,7 +3406,7 @@ test("compares neighborhoods, using only the figures the map has", async ({ page
     "Libraries",
     "Real Property Sales",
   ]);
-  expect(urls.filter((url) => /v1\/(changes|address|transit|parks|attractions)/.test(url))).toEqual([]);
+  expect(urls.filter((url) => /v1\/(changes|address|transit|parks|attractions|businesses)/.test(url))).toEqual([]);
 
   await page.getByRole("button", { name: "Back to Ballard" }).click();
   await expect(panel(page).getByRole("heading", { level: 2, name: "Ballard" })).toBeVisible();
@@ -3754,6 +3853,7 @@ test("keeps the map beside an address's figures, and jumps between them", async 
     "Transit",
     "Parks",
     "Places to visit",
+    "Shops and restaurants",
     "Home prices",
     "Homes for sale",
     "Apartment rents",
@@ -3814,6 +3914,7 @@ test("uses the whole page when an address has no figures", async ({ page }) => {
     transit: fail,
     parks: fail,
     attractions: fail,
+    businesses: fail,
     homes: fail,
     rents: fail,
     forSale: fail,
