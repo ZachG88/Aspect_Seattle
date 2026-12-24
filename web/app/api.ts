@@ -347,6 +347,19 @@ export type Businesses = {
   } | null;
 };
 
+export type BusinessCounts = {
+  total: number;
+  kinds: Record<BusinessKind, number>;
+  per_square_mile: number;
+};
+
+export type NeighborhoodBusinesses = {
+  source: Source;
+  /** The middle value of each measure among the neighborhoods. */
+  middle: BusinessCounts;
+  neighborhoods: Record<string, BusinessCounts>;
+};
+
 /** In the order the site shows them. */
 export const BUSINESSES: Record<BusinessKind, string> = {
   restaurants: "Restaurants",
@@ -600,6 +613,7 @@ export type Figures = {
   transit: Loaded<Transit>;
   parks: Loaded<Parks>;
   attractions: Loaded<Attractions>;
+  businesses: Loaded<Businesses>;
   homes: Loaded<HomeSales>;
 };
 
@@ -611,14 +625,15 @@ export async function getFigures(
     latitude: String(place.latitude),
     longitude: String(place.longitude),
   });
-  const [changes, transit, parks, attractions, homes] = await Promise.all([
+  const [changes, transit, parks, attractions, businesses, homes] = await Promise.all([
     getChanges(place, signal),
     load<Transit>(`/v1/transit?${query}`, signal),
     load<Parks>(`/v1/parks?${query}`, signal),
     load<Attractions>(`/v1/attractions?${query}`, signal),
+    load<Businesses>(`/v1/businesses?${query}`, signal),
     load<HomeSales>(`/v1/home-sales?${query}`, signal),
   ]);
-  return { changes, transit, parks, attractions, homes };
+  return { changes, transit, parks, attractions, businesses, homes };
 }
 
 const load = <T>(url: string, signal: AbortSignal) =>
@@ -647,6 +662,9 @@ export const getNeighborhoodParks = (signal: AbortSignal) =>
 
 export const getNeighborhoodAttractions = (signal: AbortSignal) =>
   load<NeighborhoodAttractions>("/v1/neighborhoods/attractions", signal);
+
+export const getNeighborhoodBusinesses = (signal: AbortSignal) =>
+  load<NeighborhoodBusinesses>("/v1/neighborhoods/businesses", signal);
 
 export const getNeighborhoodHomes = (signal: AbortSignal) =>
   load<NeighborhoodHomeSales>("/v1/neighborhoods/home-sales", signal);

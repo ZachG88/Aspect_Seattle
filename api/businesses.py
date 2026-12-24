@@ -6,7 +6,7 @@ docs/data-sources.md says which business licenses count and as what.
 from typing import Annotated, Literal
 
 import psycopg
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
 from api.comparison import (
@@ -14,11 +14,13 @@ from api.comparison import (
     NEARBY_SQL,
     Source,
     area,
+    is_loaded,
     keep,
     load_source,
     snapshot,
 )
 from ingest.addresses import SAMPLE_SIZE
+from ingest.neighborhoods import EDGE_METERS
 
 router = APIRouter()
 
@@ -59,6 +61,20 @@ class Businesses(BaseModel):
     """Null until the city's addresses are loaded."""
 
 
+class AreaCounts(BaseModel):
+    total: int
+    kinds: dict[Kind, int]
+    per_square_mile: float
+    """All kinds together. The area includes any lake inside the outline."""
+
+
+class NeighborhoodBusinesses(BaseModel):
+    source: Source
+    middle: AreaCounts
+    """The middle value of each measure among the neighborhoods."""
+    neighborhoods: dict[str, AreaCounts]
+
+
 @router.get("/businesses")
 def businesses(
     latitude: Annotated[float, Query(ge=-90, le=90)],
@@ -91,6 +107,78 @@ def businesses(
         nearby=sum(kinds.values()),
         kinds=kinds,
         citywide=citywide,
+    )
+
+
+@router.get("/neighborhoods/businesses")
+def neighborhood_businesses() -> NeighborhoodBusinesses:
+    """How many shops, restaurants and the like are in every neighborhood.
+
+    One just outside every outline counts in the nearest neighborhood.
+    """
+    with snapshot() as cur:
+        if not is_loaded(cur, "neighborhoods"):
+            raise HTTPException(503, "Neighborhoods have not been loaded yet")
+        source, _, _ = load_source(cur, KEY, NOT_LOADED, 0)
+        found = keep(cur, "businesses by neighborhood", (KEY, "neighborhoods"), _areas)
+    return NeighborhoodBusinesses(
+        source=source, middle=_middle(found), neighborhoods=found
+    )
+
+
+def _areas(cur: psycopg.Cursor) -> dict[str, AreaCounts]:
+    """On a shared border, a business counts for the first name in the alphabet."""
+    counts = ", ".join(
+        f"count(*) FILTER (WHERE kind = '{kind}') AS {kind}" for kind in KINDS
+    )
+    rows = cur.execute(
+        f"""
+        WITH area AS MATERIALIZED (
+            SELECT
+                name, square_miles,
+                ST_Transform(outline::geometry, {METRIC}) AS outline
+            FROM neighborhood
+        ), business AS MATERIALIZED (
+            SELECT
+                attributes ->> 'kind' AS kind,
+                ST_Transform(location::geometry, {METRIC}) AS spot
+            FROM source_record WHERE dataset_key = '{KEY}'
+        ), counted AS (
+            SELECT kind, nearest.name
+            FROM business CROSS JOIN LATERAL (
+                SELECT name FROM area
+                WHERE ST_DWithin(outline, spot, {EDGE_METERS})
+                ORDER BY ST_Distance(outline, spot), name COLLATE "C" LIMIT 1
+            ) AS nearest
+        )
+        SELECT
+            name, square_miles, {counts}
+        FROM area LEFT JOIN counted USING (name)
+        GROUP BY name, square_miles ORDER BY name
+        """
+    ).fetchall()
+    found = {}
+    for row in rows:
+        kinds = {kind: row[kind] for kind in KINDS}
+        total = sum(kinds.values())
+        found[row["name"]] = AreaCounts(
+            total=total,
+            kinds=kinds,
+            per_square_mile=round(total / row["square_miles"], 1),
+        )
+    return found
+
+
+def _middle(areas: dict[str, AreaCounts]) -> AreaCounts:
+    def middle(values):
+        return sorted(values)[(len(areas) - 1) // 2]
+
+    return AreaCounts(
+        total=middle(one.total for one in areas.values()),
+        kinds={
+            kind: middle(one.kinds[kind] for one in areas.values()) for kind in KINDS
+        },
+        per_square_mile=middle(one.per_square_mile for one in areas.values()),
     )
 
 

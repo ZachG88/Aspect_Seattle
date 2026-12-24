@@ -2,6 +2,8 @@ import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import {
   type Address,
   type AreaAttraction,
+  type BusinessKind,
+  BUSINESSES,
   ATTRACTIONS,
   type AttractionKind,
   type Figures,
@@ -19,10 +21,11 @@ import {
   type Source,
   type Transit,
 } from "./api";
+import { BUSINESSES_CAVEAT } from "./businesses-card";
 import { NotLoaded, placeMiles, PLACES_CAVEAT, PlaceSources } from "./attractions-card";
 import { about, against, baseline, formatPeriod, SourceNote, yearRule } from "./card-parts";
 import { type CityData, kindCounts } from "./city";
-import { changeShade, dollars, parkShare } from "./city-figures";
+import { businessShade, changeShade, dollars, parkShare } from "./city-figures";
 import { HOMES_LEFT_OUT, HOMES_NOTE } from "./homes";
 import { miles, PARKS_CAVEAT } from "./parks-card";
 import {
@@ -124,6 +127,11 @@ export default function Comparison({
       ? city.attractions.data
       : null;
   const lists = [...nearPlaces, ...(areaPlaces ? [areaPlaces] : [])];
+  const nearShops = loaded.flatMap((f) =>
+    "data" in f.businesses ? [f.businesses.data] : [],
+  );
+  const areaShops =
+    areas && city.businesses && "data" in city.businesses ? city.businesses.data : null;
   const homes = [
     ...loaded.flatMap((f) => ("data" in f.homes ? [f.homes.data] : [])),
     ...(areas && city.homes && "data" in city.homes ? [city.homes.data] : []),
@@ -136,6 +144,8 @@ export default function Comparison({
     ...transit.map((data) => data.source),
     ...nearParks.map((data) => data.source),
     ...(areaParks ? [areaParks.source] : []),
+    ...nearShops.map((data) => data.source),
+    ...(areaShops ? [areaShops.source] : []),
   ]);
 
   const cells = (
@@ -257,6 +267,21 @@ export default function Comparison({
       </Row>
       <NotLoaded kinds={unique(lists.flatMap((data) => data.not_loaded))} />
 
+      <Row
+        title="Shops and restaurants"
+        places={places}
+        cells={cells(shopsCell, (name) => areaShopsCell(city, name))}
+      >
+        {unique(nearShops.flatMap((data) => data.citywide ?? [])).map((middle) => (
+          <span key={JSON.stringify(middle)}>
+            The middle Seattle address has {number(middle.nearby)} within 0.5
+            miles.{" "}
+          </span>
+        ))}
+        {areaShops &&
+          `The middle neighborhood has ${number(Math.round(areaShops.middle.per_square_mile))} per square mile. `}
+        {BUSINESSES_CAVEAT} There is no past to compare with.
+      </Row>
       <Row
         title="Home prices"
         places={places}
@@ -602,6 +627,41 @@ function areaPlacesCell({ attractions }: CityData, name: string): Cell {
   if (!here) return { dates: null, body: <p>No data.</p> };
   return placeFigures(here, attractions.data.kinds, null);
 }
+
+function shopsCell({ businesses }: Figures): Cell {
+  if ("error" in businesses) return { dates: null, body: <p>{businesses.error}</p> };
+  const { nearby, kinds } = businesses.data;
+  return shopFigures(nearby, kinds, null);
+}
+
+function areaShopsCell({ businesses }: CityData, name: string): Cell {
+  if (!businesses) return LOADING;
+  if ("error" in businesses) return { dates: null, body: <p>{businesses.error}</p> };
+  const here = businesses.data.neighborhoods[name];
+  if (!here) return { dates: null, body: <p>No data.</p> };
+  return shopFigures(here.total, here.kinds, businessShade(here).text);
+}
+
+const shopFigures = (
+  total: number,
+  kinds: Record<BusinessKind, number>,
+  rate: string | null,
+): Cell => ({
+  dates: null,
+  body: (
+    <>
+      <p>
+        <strong className="big">{number(total)}</strong> in all{rate && `, ${rate}`}.
+      </p>
+      <p>
+        {(Object.keys(BUSINESSES) as BusinessKind[])
+          .map((kind) => `${BUSINESSES[kind]}: ${number(kinds[kind])}`)
+          .join(". ")}
+        .
+      </p>
+    </>
+  ),
+});
 
 const placeFigures = (
   places: AreaAttraction[],

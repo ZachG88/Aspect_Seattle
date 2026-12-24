@@ -12,6 +12,11 @@ import {
 } from "react";
 import {
   type AreaAttraction,
+  type BusinessCounts,
+  type BusinessKind,
+  BUSINESSES,
+  getNeighborhoodBusinesses,
+  type NeighborhoodBusinesses,
   type AreaFigures,
   type AttractionKind,
   ATTRACTIONS,
@@ -43,6 +48,7 @@ import {
   type Topic,
   type View,
 } from "./api";
+import { BUSINESSES_CAVEAT } from "./businesses-card";
 import { NotLoaded, PlaceList, PLACES_CAVEAT, PlaceSources } from "./attractions-card";
 import { about, against, baseline, formatPeriod, sameDates, SourceNote, yearRule } from "./card-parts";
 import {
@@ -50,6 +56,8 @@ import {
   arrange,
   CHANGE_COLORS,
   changeColor,
+  BUSINESS_COLORS,
+  businessShade,
   changeShade,
   dollars,
   highest,
@@ -121,6 +129,12 @@ const MEASURES: Record<
     noun: "places to visit",
     note: `Counts museums and sights, viewpoints, libraries and farmers markets, whatever period you choose, and includes places closed for the season or for a while. ${PLACES_CAVEAT} Each place is one point, so a large park counts in one neighborhood only. The lists have no past to compare with.`,
   },
+  businesses: {
+    title: "Shops and restaurants",
+    tab: "Shops",
+    noun: "shops and restaurants",
+    note: `${BUSINESSES_CAVEAT} The count is for now, whatever period you choose, and the list has no past to compare with. A neighborhood's area includes any lake inside its lines.`,
+  },
   homes: {
     title: "Home prices",
     tab: "Home prices",
@@ -149,6 +163,7 @@ const ORDERS: Partial<Record<Measure, [string, string]>> = {
   transit: ["Most trips", "Fewest trips"],
   parks: ["Most park area", "Least park area"],
   attractions: ["Most places", "Fewest places"],
+  businesses: ["Most per square mile", "Fewest per square mile"],
   homes: ["Highest price", "Lowest price"],
 };
 
@@ -163,6 +178,7 @@ export type CityData = {
   lines: Loaded<RouteLines> | null;
   stations: Loaded<FireStations> | null;
   attractions: Loaded<NeighborhoodAttractions> | null;
+  businesses: Loaded<NeighborhoodBusinesses> | null;
   homes: Loaded<NeighborhoodHomeSales> | null;
 };
 
@@ -174,6 +190,7 @@ export function useCityData(days: number): CityData {
   const [stations, setStations] = useState<CityData["stations"]>(null);
   const [parks, setParks] = useState<CityData["parks"]>(null);
   const [attractions, setAttractions] = useState<CityData["attractions"]>(null);
+  const [businesses, setBusinesses] = useState<CityData["businesses"]>(null);
   const [homes, setHomes] = useState<CityData["homes"]>(null);
   const [counts, setCounts] = useState<Pick<CityData, "counts" | "countedDays">>({
     counts: null,
@@ -190,6 +207,9 @@ export function useCityData(days: number): CityData {
     getNeighborhoodAttractions(signal).then(
       (found) => signal.aborted || setAttractions(found),
     );
+    getNeighborhoodBusinesses(signal).then(
+      (found) => signal.aborted || setBusinesses(found),
+    );
     getNeighborhoodHomes(signal).then((found) => signal.aborted || setHomes(found));
     return () => controller.abort();
   }, []);
@@ -202,7 +222,7 @@ export function useCityData(days: number): CityData {
     );
     return () => controller.abort();
   }, [days]);
-  return { outlines, ...counts, transit, lines, stations, parks, attractions, homes };
+  return { outlines, ...counts, transit, lines, stations, parks, attractions, businesses, homes };
 }
 
 const onHashChange = (listener: () => void) => {
@@ -264,6 +284,8 @@ export default function City({
   const trips = transit && "data" in transit ? transit.data : null;
   const green = parks && "data" in parks ? parks.data : null;
   const sights = attractions && "data" in attractions ? attractions.data : null;
+  const shops =
+    data.businesses && "data" in data.businesses ? data.businesses.data : null;
   const layer = layers.find(({ key }) => key === measure);
 
   const shades = useMemo(() => {
@@ -277,18 +299,21 @@ export default function City({
             ? parkShade(green?.neighborhoods[name]?.share)
             : measure === "attractions"
               ? placeShade(sights?.neighborhoods[name]?.length)
-              : measure === "homes"
-                ? priceShade(homes ? pick(homes.neighborhoods[name], kind) : undefined)
-                : changeShade(kind ? figures?.by_kind[kind] : figures);
+              : measure === "businesses"
+                ? businessShade(shops?.neighborhoods[name])
+                : measure === "homes"
+                  ? priceShade(homes ? pick(homes.neighborhoods[name], kind) : undefined)
+                  : changeShade(kind ? figures?.by_kind[kind] : figures);
     }
     return result;
-  }, [neighborhoods, layer, trips, green, sights, homes, measure, kind]);
+  }, [neighborhoods, layer, trips, green, sights, shops, homes, measure, kind]);
 
   /** What the list is sorted by, and what the first line names the highest of. */
   const figure = (name: string) => {
     if (measure === "transit") return trips?.neighborhoods[name]?.weekday;
     if (measure === "parks") return green?.neighborhoods[name]?.share;
     if (measure === "attractions") return sights?.neighborhoods[name]?.length;
+    if (measure === "businesses") return shops?.neighborhoods[name]?.per_square_mile;
     if (measure === "homes")
       return homes && pick(homes.neighborhoods[name], kind).median_price;
     const figures = layer?.neighborhoods[name];
@@ -349,6 +374,8 @@ export default function City({
   else if (measure === "parks" && parks && "error" in parks) problem = parks.error;
   else if (measure === "attractions" && attractions && "error" in attractions)
     problem = attractions.error;
+  else if (measure === "businesses" && data.businesses && "error" in data.businesses)
+    problem = data.businesses.error;
   else if (measure === "homes" && data.homes && "error" in data.homes)
     problem = data.homes.error;
   else if (isDated(measure) && counts && "error" in counts)
@@ -356,15 +383,19 @@ export default function City({
   else if (isDated(measure) && counts && !layer)
     problem = `${MEASURES[measure].title}: not loaded yet`;
 
-  // These two are slower, so the other layers do not wait for them.
-  const waiting =
-    (measure === "homes" && !data.homes) || (measure === "attractions" && !attractions);
+  // These are slower, so the other layers do not wait for them.
+  const isLoading = (key: Measure) =>
+    (key === "homes" && !data.homes) ||
+    (key === "attractions" && !attractions) ||
+    (key === "businesses" && !data.businesses);
+  const waiting = isLoading(measure);
 
   const sources: Source[] = [
     ...layers.map(({ source }) => source),
     ...(trips ? [trips.source] : []),
     ...(stations && "data" in stations ? [stations.data.source] : []),
     ...(green ? [green.source] : []),
+    ...(shops ? [shops.source] : []),
   ];
 
   return (
@@ -498,8 +529,9 @@ export default function City({
                 transit={trips}
                 parks={green}
                 attractions={sights}
+                businesses={shops}
                 homes={homes}
-                loading={key === "homes" ? !data.homes : key === "attractions" && !attractions}
+                loading={isLoading(key)}
               />
             ))}
           </>
@@ -512,6 +544,7 @@ export default function City({
             transit={trips}
             parks={green}
             attractions={sights}
+            businesses={shops}
             homes={homes}
             neighborhoods={neighborhoods}
             figure={figure}
@@ -591,6 +624,8 @@ function Legend({
         ? ["Share of the area that is park", PARK_COLORS]
         : measure === "attractions"
           ? ["Places to visit in each neighborhood", PLACE_COLORS]
+        : measure === "businesses"
+          ? ["Shops and restaurants per square mile", BUSINESS_COLORS]
         : measure === "homes"
           ? [`${what}, median of the last year`, PRICE_COLORS]
           : [years ? `${what}, against the ${years}` : what, CHANGE_COLORS];
@@ -630,6 +665,7 @@ function leadFigure(measure: Measure, value: number) {
   if (measure === "transit") return `${number(value)} a weekday`;
   if (measure === "parks") return `${parkShare(value)} of its area`;
   if (measure === "attractions") return number(value);
+  if (measure === "businesses") return number(Math.round(value));
   if (measure === "homes") return `${dollars(value)} median`;
   return `up ${Math.round(value * 100)}%`;
 }
@@ -701,6 +737,7 @@ function Overview({
   transit,
   parks,
   attractions,
+  businesses,
   homes,
   neighborhoods,
   figure,
@@ -714,6 +751,7 @@ function Overview({
   transit: NeighborhoodTransit | null;
   parks: NeighborhoodParks | null;
   attractions: NeighborhoodAttractions | null;
+  businesses: NeighborhoodBusinesses | null;
   homes: NeighborhoodHomeSales | null;
   neighborhoods: Neighborhood[];
   figure: (name: string) => number | null | undefined;
@@ -753,6 +791,22 @@ function Overview({
             </p>
             <NotLoaded kinds={attractions.not_loaded} />
           </>
+        )
+      ) : measure === "businesses" ? (
+        businesses && (
+          <p>
+            <strong className="big">
+              {number(
+                Object.values(businesses.neighborhoods).reduce(
+                  (sum, { total }) => sum + total,
+                  0,
+                ),
+              )}
+            </strong>{" "}
+            shops, restaurants and bars in these neighborhoods. The middle
+            neighborhood has {number(Math.round(businesses.middle.per_square_mile))} per
+            square mile.
+          </p>
         )
       ) : measure === "transit" ? (
         transit && (
@@ -967,6 +1021,7 @@ function Card({
   transit,
   parks,
   attractions,
+  businesses,
   homes,
   loading,
 }: {
@@ -980,6 +1035,7 @@ function Card({
   transit: NeighborhoodTransit | null;
   parks: NeighborhoodParks | null;
   attractions: NeighborhoodAttractions | null;
+  businesses: NeighborhoodBusinesses | null;
   homes: NeighborhoodHomeSales | null;
   loading: boolean;
 }) {
@@ -988,6 +1044,7 @@ function Card({
   const trips = transit?.neighborhoods[name];
   const green = parks?.neighborhoods[name];
   const sights = attractions?.neighborhoods[name];
+  const shops = businesses?.neighborhoods[name];
   const [figure, text] =
     measure === "transit"
       ? trips
@@ -1000,6 +1057,10 @@ function Card({
       : measure === "attractions"
         ? attractions && sights
           ? [number(sights.length), kindCounts(sights, attractions)]
+          : ["", loading ? "Loading…" : "Not loaded"]
+      : measure === "businesses"
+        ? shops
+          ? [number(shops.total), businessShade(shops).text]
           : ["", loading ? "Loading…" : "Not loaded"]
       : measure === "homes"
         ? homes
@@ -1025,6 +1086,8 @@ function Card({
               ? parks && green && <Green parks={parks} here={green} />
             : measure === "attractions"
               ? attractions && sights && <Sights attractions={attractions} here={sights} />
+            : measure === "businesses"
+              ? businesses && shops && <Shops middle={businesses.middle} here={shops} />
             : measure === "homes"
               ? homes && (
                   <AreaHomes data={homes} name={name} kind={kind} onKind={onKind} />
@@ -1115,6 +1178,34 @@ function Sights({
       <NotLoaded kinds={attractions.not_loaded} />
       <PlaceList places={here} />
     </>
+  );
+}
+
+function Shops({ middle, here }: { middle: BusinessCounts; here: BusinessCounts }) {
+  return (
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Kind</th>
+          <th scope="col">Here</th>
+          <th scope="col">Middle neighborhood</th>
+        </tr>
+      </thead>
+      <tbody>
+        {(Object.keys(BUSINESSES) as BusinessKind[]).map((kind) => (
+          <tr key={kind}>
+            <th scope="row">{BUSINESSES[kind]}</th>
+            <td>{number(here.kinds[kind])}</td>
+            <td>{number(middle.kinds[kind])}</td>
+          </tr>
+        ))}
+        <tr>
+          <th scope="row">All kinds per square mile</th>
+          <td>{number(Math.round(here.per_square_mile))}</td>
+          <td>{number(Math.round(middle.per_square_mile))}</td>
+        </tr>
+      </tbody>
+    </table>
   );
 }
 

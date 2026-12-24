@@ -1,11 +1,17 @@
-import type { AreaFigures, LayerKey, Neighborhood, Sales } from "./api";
+import type { AreaFigures, BusinessCounts, LayerKey, Neighborhood, Sales } from "./api";
 import { number, percent } from "./what-changed";
 
-export type Measure = LayerKey | "transit" | "parks" | "attractions" | "homes";
+export type Measure =
+  | LayerKey
+  | "transit"
+  | "parks"
+  | "attractions"
+  | "businesses"
+  | "homes";
 
 /** Counted by date, so compared with past years here. */
 export const isDated = (measure: Measure): measure is LayerKey =>
-  !["transit", "parks", "attractions", "homes"].includes(measure);
+  !["transit", "parks", "attractions", "businesses", "homes"].includes(measure);
 
 /** Change against past years, from fewer to more. Drawn with a dark edge. */
 export const CHANGE_COLORS = [
@@ -40,6 +46,15 @@ export const PLACE_COLORS = [
   { atLeast: 2, color: GREENS[2], label: "2" },
   { atLeast: 3, color: GREENS[3], label: "3 to 4" },
   { atLeast: 5, color: GREENS[4], label: "5+" },
+];
+
+/** For each square mile, because neighborhoods differ so much in size. */
+export const BUSINESS_COLORS = [
+  { atLeast: 0, color: GREENS[0], label: "Under 10" },
+  { atLeast: 10, color: GREENS[1], label: "10 to 24" },
+  { atLeast: 25, color: GREENS[2], label: "25 to 49" },
+  { atLeast: 50, color: GREENS[3], label: "50 to 149" },
+  { atLeast: 150, color: GREENS[4], label: "150+" },
 ];
 
 /** One scale for every kind of home, so the map can compare them. */
@@ -127,6 +142,16 @@ export function placeShade(places: number | undefined): Shade {
   return {
     color: PLACE_COLORS.findLast(({ atLeast }) => places >= atLeast)!.color,
     text: places === 0 ? "None listed" : `${places} ${places === 1 ? "place" : "places"} to visit`,
+  };
+}
+
+export function businessShade(here: BusinessCounts | undefined): Shade {
+  if (!here) return { color: null, text: "No data" };
+  // By the rate as shown, so its color always matches the key.
+  const shown = Math.round(here.per_square_mile);
+  return {
+    color: BUSINESS_COLORS.findLast(({ atLeast }) => shown >= atLeast)!.color,
+    text: `${number(shown)} per square mile`,
   };
 }
 

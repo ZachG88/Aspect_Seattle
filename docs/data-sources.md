@@ -482,7 +482,7 @@ Checked 2026-12-23. The "Places to visit" card and the main map count four kinds
 
 ## Shops and restaurants
 
-Checked 2026-12-23. The card counts everyday places near an address, from the city's list of business licenses. Claude chose the source, kinds and measures, so Zach may change them.
+Checked 2026-12-23. The card, the main map and the comparison count everyday places, from the city's list of business licenses. Claude chose the source, kinds and measures, so Zach may change them.
 
 - **Licenses:** [Seattle Business License](https://data-seattlecitygis.opendata.arcgis.com/datasets/2b2fcf14f20c4e66a3c2c6ed538054ef), "a nightly export" of the city's active licenses, 55,035 on that day. Each has an ID for its location (`BUSLIC_LOCATION_ID`), an industry code (NAICS), an expiry date, an address and a point.
 - **Terms:** the page says the city makes "no representation or warranty" on accuracy and states no license. The same licenses as a table, [Active Business License Tax Certificate](https://data.seattle.gov/d/wnbq-64tb), are marked public domain, but without points. 8,576 of the map's 8,641 account numbers in the industries we looked at are in both. *Inference:* the map version has the same terms. Confirm before launch.
@@ -519,7 +519,9 @@ Checked 2026-12-23. The card counts everyday places near an address, from the ci
 
 - **Nearby:** licenses whose point is within half a mile of the address, in a straight line.
 - **Middle Seattle address:** the same 2,000 sampled addresses as the transit card. We count each kind, and all kinds together, near every one and take the middle value: 30 in all, and 12, 2, 1, 3 and 11 in the order above. Each middle can be a different address, so they do not add up.
-- **Edge of the city:** few places outside Seattle hold a city license (42 of the 5,189), so counts near the city limits are low.
+- **Edge of the city:** few places outside Seattle hold a city license (40 of the 5,189), so counts near the city limits are low.
+- **In a neighborhood:** licenses whose point is inside its outline, or outside every outline and nearest to it within 25 meters, the [same rule](#neighborhoods) as for permits. One on a shared border counts for the first name in the alphabet. On 2026-12-23 that placed 5,149 of the 5,189; the other 40 are more than 25 meters outside the city.
+- **Per square mile:** the map colors all kinds together for each square mile, rounded to a whole number, because neighborhoods differ so much in size. The area includes any lake inside the outline. The middle neighborhood has 29 in all and 36 per square mile. Pike-Market, which is tiny, has the most: 2,938.
 - **No past years:** the list shows licenses as they are now.
 
 ## Address search
