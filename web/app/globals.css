@@ -2089,7 +2089,7 @@ main:has(.welcome-page) {
   font-size: 1.1rem;
 }
 
-.welcome-page h2:focus {
+:is(.welcome-page, .play) h2:focus {
   outline: 0;
 }
 
@@ -2120,7 +2120,8 @@ main:has(.welcome-page) {
 
 .moods,
 .postcards,
-.news {
+.news,
+.visited {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2250,6 +2251,56 @@ main:has(.welcome-page) {
   line-height: 1.2;
 }
 
+.city-shape path {
+  fill: var(--city, #c5d6cf);
+  stroke: var(--paper);
+  stroke-width: 0.3px;
+}
+
+.city-shape [data-lit] {
+  fill: var(--lit, #b5451f);
+}
+
+.city-shape circle {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1px;
+}
+
+.teaser {
+  --city: rgb(255 255 255 / 22%);
+  --lit: #f0b58c;
+
+  display: flex;
+  align-items: center;
+  gap: 1.5rem 2.5rem;
+  padding: 1.5rem 2rem;
+  color: var(--paper);
+  background: linear-gradient(120deg, var(--accent), #1f6580);
+  border-radius: 20px;
+}
+
+.teaser .city-shape {
+  flex: none;
+  width: 12rem;
+}
+
+.teaser .city-shape path {
+  stroke: var(--accent);
+}
+
+.teaser p {
+  margin: 0 0 1rem;
+}
+
+.teaser .button {
+  color: var(--accent);
+  background: var(--paper);
+  border-color: var(--paper);
+  font-weight: 600;
+}
+
+.teaser :focus-visible,
 .hero:focus-visible {
   outline-color: var(--ink);
   box-shadow: 0 0 0 6px var(--paper);
@@ -2284,6 +2335,14 @@ main:has(.welcome-page) {
     padding: 1.1rem 1.25rem;
   }
 
+  .teaser {
+    padding: 1.25rem;
+  }
+
+  .teaser .city-shape {
+    width: 6rem;
+  }
+
   .postcards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2300,5 +2359,149 @@ main:has(.welcome-page) {
 
   .postcards strong {
     font-size: 1.1rem;
+  }
+}
+
+/* The guessing game. */
+main:has(.play) {
+  max-width: 64rem;
+}
+
+.play > h2 {
+  font-size: 1.9rem;
+}
+
+.round {
+  --city: #c5d6cf;
+
+  display: grid;
+  grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+  gap: 1.5rem 2.5rem;
+  align-items: start;
+  border-radius: 20px;
+}
+
+.round-map .city-shape {
+  display: block;
+  width: 100%;
+}
+
+.round h3,
+.result h3 {
+  margin: 0.75rem 0;
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.round,
+.result {
+  scroll-margin-top: calc(var(--bar) + 0.5rem);
+}
+
+:is(.round, .result) h3:focus {
+  outline: 0;
+}
+
+.progress {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.progress li {
+  position: relative;
+  width: 1.75rem;
+  height: 0.5rem;
+  background: var(--line);
+  border-radius: 999px;
+}
+
+.progress [aria-current] {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.progress [data-right="true"] {
+  background: #1f7a5c;
+}
+
+.progress [data-right="false"] {
+  background: #b5451f;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin: 1rem 0;
+}
+
+.choices button {
+  min-height: 3.25rem;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--edge);
+  border-radius: 14px;
+  font-weight: 600;
+}
+
+.choices button:disabled {
+  cursor: default;
+}
+
+.choices [data-state="right"] {
+  color: var(--paper);
+  background: #1f7a5c;
+  border-color: #1f7a5c;
+}
+
+.choices [data-state="wrong"] {
+  color: #963816;
+  border-color: #b5451f;
+  text-decoration: line-through;
+}
+
+.choices [data-state="rest"] {
+  color: var(--soft);
+  border-color: var(--line);
+}
+
+.visited {
+  margin: 1rem 0;
+}
+
+.visited li {
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.visited a {
+  font-weight: 600;
+}
+
+@media (max-width: 46rem) {
+  .round {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .round-map .city-shape {
+    width: min(14rem, 60%);
+    margin: 0 auto;
+  }
+}
+
+@media (forced-colors: active) {
+  .city-shape path {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+
+  .city-shape [data-lit],
+  .choices [data-state="right"] {
+    fill: Highlight;
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
   }
 }

@@ -5004,6 +5004,73 @@ test("keeps the welcome page when figures fail, and fits a phone", async ({ page
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
+test("plays a guessing game, and says where to go next", async ({ page }) => {
+  await open(page, { path: "/#play" });
+  const game = page.locator(".play");
+  const choices = game.locator(".choices").getByRole("button");
+  await expect(game.getByRole("heading", { level: 3 })).toHaveText("Which neighborhood is lit up?");
+  // In words too, for someone who cannot see the map.
+  await expect(game).toContainText("It is next to");
+  let rounds = 0;
+  while (await choices.count()) {
+    await choices.first().click();
+    await expect(game.getByRole("status")).not.toBeEmpty();
+    await expect(choices.first()).toBeDisabled();
+    const next = game.getByRole("button", { name: /^(Next|See how you did)$/ });
+    await expect(next).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(game.getByRole("heading", { level: 3 })).toBeFocused();
+    rounds++;
+  }
+  await expect(game.getByRole("heading", { level: 3 })).toHaveText(
+    new RegExp(`^You got \\d of ${rounds}$`),
+  );
+  await expect(game.locator(".visited").getByRole("listitem")).toHaveCount(rounds);
+  await game.getByRole("button", { name: "Play again" }).click();
+  await expect(choices.first()).toBeEnabled();
+  await expect(game.getByRole("heading", { level: 3 })).toBeFocused();
+});
+
+test("shows each question from the top on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  // Enough places for all six questions.
+  const [first] = HOODS.neighborhoods;
+  const neighborhoods = Array.from({ length: 8 }, (_, i) => ({ ...first, name: `Place ${i}` }));
+  await open(page, {
+    path: "/",
+    outlines: (route) => route.fulfill({ json: { ...HOODS, neighborhoods } }),
+  });
+  const play = page.getByRole("link", { name: "Play" });
+  await play.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(300);
+  await play.click();
+  const game = page.locator(".play");
+  const bar = (await page.locator(".top").boundingBox())!.height;
+  const seen = async (part: string) => {
+    const box = (await game.locator(part).boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(bar);
+    expect(box.y + box.height).toBeLessThanOrEqual(667);
+  };
+  await expect(game.getByRole("heading", { level: 2 })).toBeFocused();
+  await seen("h2");
+  for (let round = 1; round <= 4; round++) {
+    await seen(".city-shape");
+    await seen("h3");
+    await game.locator(".choices button").first().click();
+    await game.getByRole("button", { name: "Next" }).click();
+    await expect(game.getByRole("heading", { level: 3 })).toBeFocused();
+  }
+  await seen(".city-shape");
+});
+
+test("says so when the game has no neighborhoods to ask about", async ({ page }) => {
+  await open(page, {
+    path: "/#play",
+    outlines: (route) => route.fulfill({ status: 500, json: {} }),
+  });
+  await expect(page.locator(".play")).toContainText("they are not available right now");
+});
+
 test("does not call a place without a price a no", async ({ page }) => {
   // The city's median is $640,000. Madison Park had 9 sales, too few for a price.
   await open(page, { path: "/#find/price" });

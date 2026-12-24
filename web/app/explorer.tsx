@@ -32,6 +32,7 @@ import { linesNear } from "./map-extras";
 import ParksCard from "./parks-card";
 import SearchBox from "./search-box";
 import StreetCard from "./street-card";
+import Play from "./play";
 import { summarizeAddress } from "./summary";
 import TransitCard from "./transit-card";
 import Welcome from "./welcome";
@@ -55,8 +56,11 @@ const PERIODS = [
 const ADDRESS = "address";
 const COMPARE = "compare";
 const MAP = "map";
+const PLAY = "play";
 /** The first page. */
 const HOME = "";
+/** Pages that are not about a place, so nothing goes back to them. */
+const ASIDE = [HOME, PLAY];
 
 /** Offered to someone who has not chosen a place yet. */
 const EXAMPLES = ["Ballard", "Broadway", "Columbia City"];
@@ -73,8 +77,8 @@ export default function Explorer() {
   const neighborhoods =
     city.outlines && "data" in city.outlines ? city.outlines.data.neighborhoods : [];
   const hash = useHash();
-  /** The first page starts everything over, as if the map had just opened. */
-  const at = hash === HOME ? MAP : hash;
+  /** These start everything over, as if the map had just opened. */
+  const at = ASIDE.includes(hash) ? MAP : hash;
   /** The last thing looked at that was not the comparison. */
   const [base, setBase] = useState(MAP);
   if (at !== COMPARE && at !== base) setBase(at);
@@ -136,7 +140,9 @@ export default function Explorer() {
         ? "address"
         : hash === HOME
           ? "home"
-          : "map";
+          : hash === PLAY
+            ? "play"
+            : "map";
   const comparing = view === "compare";
   /** What the page is about, which can be added to the comparison. */
   const open: Place | null = base === ADDRESS && place ? place : neighborhood;
@@ -321,6 +327,8 @@ export default function Explorer() {
   useEffect(() => {
     // An address has no title to go to until a search left behind is dropped.
     if (page === before.current || (view === "address" && !current)) return;
+    // The first page is long, and the next one would open as far down.
+    if (before.current === "home") scrollTo(0, 0);
     before.current = page;
     if (page === "map") setMapFocus((count) => count + 1);
     else title.current?.focus({ preventScroll: true });
@@ -616,6 +624,8 @@ export default function Explorer() {
       <main>
         {view === "home" ? (
           <Welcome city={city} title={title} />
+        ) : view === "play" ? (
+          <Play city={city} title={title} />
         ) : view === "map" ? (
           <City
             key={round}

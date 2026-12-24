@@ -9,7 +9,7 @@ import { areaName, leaders, slug } from "./city-figures";
 import { findHash, findPlaces, rules, type Want } from "./find";
 import { LAYER_ICONS, MapIcon, SurpriseIcon, WANT_ICONS } from "./icons";
 import Scene from "./scene";
-import Shape from "./shape";
+import Shape, { CityShape } from "./shape";
 import { LAYERS, REQUESTS_NOTE } from "./what-changed";
 
 /** Ways into the finder, for someone who has nowhere in mind. */
@@ -160,6 +160,22 @@ export default function Welcome({
                 );
               })}
             </ul>
+          </section>
+        )}
+
+        {neighborhoods && (
+          <section className="teaser" aria-labelledby="game-title">
+            <CityShape neighborhoods={neighborhoods} lit={shown.map(({ name }) => name)} />
+            <div>
+              <h2 id="game-title">How well do you know Seattle?</h2>
+              <p>
+                Six quick questions. Find neighborhoods on a blank map, and guess
+                which has more coffee.
+              </p>
+              <a className="button" href="#play">
+                Play
+              </a>
+            </div>
           </section>
         )}
 
