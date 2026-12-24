@@ -2526,6 +2526,11 @@ main:has(.play) {
   font-weight: 600;
 }
 
+/* The usual ring is too dark to see on the panel. */
+.hero p a:focus-visible {
+  outline-color: var(--paper);
+}
+
 .card {
   border-radius: 16px;
 }

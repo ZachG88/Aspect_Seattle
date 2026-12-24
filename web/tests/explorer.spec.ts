@@ -3896,10 +3896,22 @@ test("says which neighborhood an address is in, and compares the two", async ({ 
   });
   await search(page, "9 Far St");
   await expect(page.getByText("The figures cover half a mile around it.")).toBeVisible();
+  const outline = page.locator(".page-head .hero .shape");
+  await expect(outline).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Compare with/ })).toHaveCount(0);
 
   await search(page);
   await expect(page.getByText("In Broadway. The figures cover")).toBeVisible();
+  await expect(outline).toBeVisible();
+  // The keyboard's ring shows on the dark panel.
+  await page.getByRole("button", { name: "Back to the map of Seattle" }).focus();
+  await page.keyboard.press("Tab");
+  const link = page.locator(".page-head").getByRole("link", { name: "Broadway" });
+  await expect(link).toBeFocused();
+  await expect(link).toHaveCSS("outline-color", "rgb(255, 255, 255)");
+  // A card's icon adds nothing to its name.
+  const parks = page.getByRole("heading", { name: "Parks", exact: true });
+  await expect(parks.locator("svg[aria-hidden=true]")).toBeVisible();
   await page.getByRole("button", { name: "Compare with Broadway" }).click();
   await expect(row(page, "Street requests").getByRole("listitem")).toHaveText([
     /^A1 PINE ST3% more 1,240/,
