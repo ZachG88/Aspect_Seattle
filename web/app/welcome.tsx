@@ -1,7 +1,7 @@
 import { type RefObject, useEffect, useMemo, useState } from "react";
 import type { LayerKey, Neighborhood } from "./api";
 import { PlaceSources } from "./attractions-card";
-import { baseline, formatPeriod, SourceNote } from "./card-parts";
+import { baseline, breakable, formatPeriod, SourceNote } from "./card-parts";
 import { standsOut } from "./character";
 import type { CityData } from "./city";
 import { openSurprise } from "./city";
@@ -23,6 +23,9 @@ const MOODS: { title: string; wants: Want[] }[] = [
 ];
 
 const SHOWN = 4;
+
+/** Those on show, so they are still there on the way back. Forgotten on reload. */
+let kept: Neighborhood[] = [];
 
 /** Layers whose news can open the page. Emergencies are not a teaser. */
 const NEWS: LayerKey[] = ["service_requests", "building_permits"];
@@ -52,9 +55,10 @@ export default function Welcome({
   );
 
   // Chosen in the browser, so the page the server sends is the same for everyone.
-  const [shown, setShown] = useState<Neighborhood[]>([]);
+  const [shown, setShown] = useState(kept);
   useEffect(() => {
     if (neighborhoods && !shown.length) setShown(some(neighborhoods, []));
+    kept = shown;
   }, [neighborhoods, shown]);
 
   return (
@@ -149,7 +153,7 @@ export default function Welcome({
                   <li key={one.name}>
                     <a className="hero" href={`#${slug(one.name)}`}>
                       <Shape of={one} />
-                      <strong>{one.name}</strong>{" "}
+                      <strong>{breakable(one.name)}</strong>{" "}
                       <span>{trait ? trait.text : `Part of ${areaName(one)}`}</span>
                     </a>
                   </li>

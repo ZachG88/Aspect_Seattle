@@ -50,7 +50,7 @@ import {
 } from "./api";
 import { BUSINESSES_CAVEAT } from "./businesses-card";
 import { NotLoaded, PlaceList, PLACES_CAVEAT, PlaceSources } from "./attractions-card";
-import { about, against, baseline, formatPeriod, sameDates, SourceNote, yearRule } from "./card-parts";
+import { about, against, baseline, breakable, formatPeriod, sameDates, SourceNote, yearRule } from "./card-parts";
 import {
   blockColors,
   arrange,
@@ -743,19 +743,6 @@ export default function City({
     </div>
   );
 }
-
-/** Lets a long name such as "Harrison/Denny-Blaine" wrap after its slash. */
-const breakable = (name: string) =>
-  name.split("/").map((part, i) => (
-    <Fragment key={part}>
-      {i > 0 && (
-        <>
-          /<wbr />
-        </>
-      )}
-      {part}
-    </Fragment>
-  ));
 
 function LayerIcon({ measure }: { measure: Measure }) {
   const Icon = LAYER_ICONS[measure];

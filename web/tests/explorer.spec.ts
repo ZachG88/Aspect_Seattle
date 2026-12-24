@@ -3716,6 +3716,36 @@ test("starts over from the site's name", async ({ page }) => {
   await expect(page.getByLabel("90 days")).toBeChecked();
 });
 
+test("starting over forgets what was open and picked", async ({ page }) => {
+  await open(page, { path: "/" });
+  const mood = page.getByRole("link", { name: "Somewhere with a view" });
+  const ballard = page
+    .getByRole("region", { name: "Neighborhoods to wander" })
+    .getByRole("link", { name: "Ballard" });
+  const restart = page.getByRole("link", { name: "Aspect Seattle" });
+  const back = panel(page).getByRole("button", { name: "All of Seattle" });
+
+  await mood.click();
+  await expect(matches(page).getByRole("listitem")).toHaveCount(1);
+  await restart.click();
+  await ballard.click();
+  await expect(back).toBeVisible();
+
+  // The comparison does not lead back to it either.
+  await restart.click();
+  await expect(welcomeTitle(page)).toBeFocused();
+  await page.getByRole("link", { name: "Compare", exact: true }).click();
+  await expect(page.getByText("Back to the map of Seattle")).toBeVisible();
+
+  // The browser's own way back to the first page does the same.
+  await restart.click();
+  await mood.click();
+  await expect(matches(page).getByRole("listitem")).toHaveCount(1);
+  await page.goBack();
+  await ballard.click();
+  await expect(back).toBeVisible();
+});
+
 test("forgets the address when the page reloads, and shows the map", async ({ page }) => {
   await open(page, { path: "/#address" });
   await expect(cityMap(page)).toBeVisible();
@@ -4924,6 +4954,30 @@ test("offers neighborhoods to wander from the welcome page", async ({ page }) =>
   );
   await wander.getByRole("link", { name: "Ballard" }).click();
   await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Ballard");
+});
+
+test("keeps the neighborhoods to wander until asked for others", async ({ page }) => {
+  // Eight places, so there are four others to show.
+  const [first] = HOODS.neighborhoods;
+  const neighborhoods = Array.from({ length: 8 }, (_, i) => ({ ...first, name: `Place ${i}` }));
+  await open(page, {
+    path: "/",
+    outlines: (route) => route.fulfill({ json: { ...HOODS, neighborhoods } }),
+  });
+  const cards = page
+    .getByRole("region", { name: "Neighborhoods to wander" })
+    .getByRole("listitem")
+    .locator("strong");
+  await expect(cards).toHaveCount(4);
+  const before = await cards.allTextContents();
+  await page.getByRole("link", { name: "Map", exact: true }).click();
+  await expect(cityMap(page)).toBeVisible();
+  await page.goBack();
+  await expect(cards).toHaveText(before);
+  await page.getByRole("button", { name: "Show me others" }).click();
+  await expect(cards.first()).not.toHaveText(before[0]);
+  const after = await cards.allTextContents();
+  expect(after.filter((name) => before.includes(name))).toEqual([]);
 });
 
 test("searches from the welcome page", async ({ page }) => {
