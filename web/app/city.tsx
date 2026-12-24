@@ -84,7 +84,7 @@ import { AreaHomes, HOMES_LEFT_OUT, HOMES_NOTE, KindChoice, pick } from "./homes
 import { ArrowIcon, LAYER_ICONS, SurpriseIcon } from "./icons";
 import { PARK_ROWS, PARKS_CAVEAT } from "./parks-card";
 import Finder from "./finder";
-import { findHash, findPlaces, rules, type Want } from "./find";
+import { findHash, findPlaces, type Match, rules, type Want } from "./find";
 import Shape from "./shape";
 import { summarizeNeighborhood } from "./summary";
 import {
@@ -262,12 +262,19 @@ export function openSurprise(all: Neighborhood[]) {
   if (next) openNeighborhood(next.name);
 }
 
+/** Stands for the finder where a neighborhood's name would be. */
+const FINDER = Symbol("finder");
+
 /** Where a neighborhood has everything picked, and where it does not. */
 const foundColors = (picked: number) => [
   { color: "#1f7a5c", label: picked === 1 ? "Has it" : "Has it all" },
   ...(picked > 1 ? [{ color: "#b9d6c4", label: "One thing short" }] : []),
   { color: "#e6e4dc", label: picked === 1 ? "Does not" : "More missing" },
 ];
+
+/** Where a pick has no figure, so the map cannot say yes or no. */
+const unsureText = ({ unknown }: Match) =>
+  unknown.includes("price") ? "Too few sales to say" : "No figure to say";
 
 /** A map of the whole city, and a panel with the figures behind its colors. */
 export default function City({
@@ -345,6 +352,8 @@ export default function City({
         const { color, label } = full.has(name) ? all : near.has(name) ? short : rest;
         result[name] = { color, text: asked ? label : "" };
       }
+      for (const match of found.unsure)
+        result[match.one.name] = { color: null, text: unsureText(match) };
       return result;
     }
     for (const { name } of neighborhoods ?? []) {
@@ -400,19 +409,20 @@ export default function City({
     });
   }, [zoomedIn, blocks, kind]);
 
-  // Opening or closing a neighborhood moves the keyboard to its title.
+  // Opening or closing a neighborhood or the finder moves the keyboard to its title.
   const name = selected?.name ?? null;
-  const opened = useRef<string | null | undefined>(undefined);
+  const shown = name ?? (wants ? FINDER : null);
+  const opened = useRef<string | symbol | null | undefined>(undefined);
   useEffect(() => {
     if (!neighborhoods) return;
     const before = opened.current;
-    opened.current = name;
-    if (before === undefined || before === name) return;
+    opened.current = shown;
+    if (before === undefined || before === shown) return;
     // The button pointed at has gone, so it cannot say that it was left.
     setHot(null);
     panel.current?.scrollTo(0, 0);
     title.current?.focus({ preventScroll: true });
-  }, [neighborhoods, name]);
+  }, [neighborhoods, shown]);
 
   useEffect(() => {
     if (name) seen.push(name);
@@ -423,7 +433,11 @@ export default function City({
   }, [focus]);
 
   function choose(next: Measure) {
-    if (wants) openNeighborhood(null);
+    if (wants) {
+      // The keyboard stays on the tab pressed.
+      opened.current = null;
+      openNeighborhood(null);
+    }
     if (next === measure) return;
     setMeasure(next);
     setKind(null);
@@ -513,6 +527,12 @@ export default function City({
                 </li>
               ))}
             </ul>
+            {found.unsure.length > 0 && (
+              <p>
+                <span className="swatch striped" aria-hidden="true" />
+                Striped: {unsureText(found.unsure[0]).toLowerCase()}.
+              </p>
+            )}
           </div>
         )}
         {neighborhoods && !problem && !wants && (
