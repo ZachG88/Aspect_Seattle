@@ -44,7 +44,7 @@ import {
   type View,
 } from "./api";
 import { NotLoaded, PlaceList, PLACES_CAVEAT, PlaceSources } from "./attractions-card";
-import { about, against, baseline, formatPeriod, sameDates, SourceNote } from "./card-parts";
+import { about, against, baseline, formatPeriod, sameDates, SourceNote, yearRule } from "./card-parts";
 import {
   blockColors,
   arrange,
@@ -72,6 +72,7 @@ import {
 } from "./city-figures";
 import { AreaHomes, HOMES_LEFT_OUT, HOMES_NOTE, KindChoice, pick } from "./homes";
 import { PARK_ROWS, PARKS_CAVEAT } from "./parks-card";
+import { summarizeNeighborhood } from "./summary";
 import {
   CALLS_CAVEAT,
   NAMES,
@@ -79,6 +80,7 @@ import {
   percent,
   REQUESTS_NOTE,
   Strip,
+  Summary,
 } from "./what-changed";
 
 // The map library needs a browser, so it is not rendered on the server.
@@ -479,6 +481,10 @@ export default function City({
               Part of the {selected.district} area. {number(Math.round(selected.square_miles * 10) / 10)}{" "}
               square miles.
             </p>
+            <Summary
+              paragraphs={summarizeNeighborhood(layers, selected.name)}
+              note={`${data.countedDays === 365 ? "The last year" : `The last ${data.countedDays} days`}, compared with the same dates in the years named.${yearRule(layers.map(({ period }) => period))}`}
+            />
             {KEYS.map((key) => (
               <Card
                 key={key}
