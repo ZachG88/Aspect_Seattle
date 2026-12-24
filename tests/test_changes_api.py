@@ -108,7 +108,12 @@ def test_reports_the_change_the_range_and_the_dates(conn):
         "change": 1.0,  # 24 is 100% more than 12
         "citywide": {"low": -0.5, "middle": 0.1, "high": 0.9, "addresses": 100},
         "verdict": "unusual_rise",
-        "biggest_difference": {"name": "fire", "count": 24, "past_average": 12.0},
+        "biggest_difference": {
+            "name": "fire",
+            "count": 24,
+            "past_average": 12.0,
+            "tied": False,
+        },
     }
     body = get().json()
     assert body["radius_miles"] == 0.5
@@ -147,6 +152,7 @@ def test_biggest_difference_adds_up_types_that_share_a_topic(conn):
         "name": "signs_and_signals",
         "count": 8,
         "past_average": 1.0,
+        "tied": False,
     }
 
 
@@ -161,7 +167,31 @@ def test_permit_kinds_match_the_permits_card(conn):
         "name": "demolition",
         "count": 3,
         "past_average": 0.0,
+        "tied": False,
     }
+
+
+@pytest.mark.parametrize(
+    ("now", "tied"),
+    [
+        # Each past year has 5 medical and 5 fire calls, but one has 7 of each, so
+        # both average 5.4. Both are now 5.6 above it, or 5.4 below it.
+        ({"medical": 11, "fire": 11}, True),
+        ({}, True),
+        # 5.6 above against 4.6 above.
+        ({"medical": 11, "fire": 10}, False),
+        # 5.6 above against 5.4 below is not a tie.
+        ({"medical": 11}, False),
+    ],
+)
+def test_says_when_another_kind_moved_as_far_the_same_way(conn, now, tied):
+    def attributes(years, n):
+        if years:
+            return {"group": ("medical", "fire")[n % 2]}
+        return {"group": [kind for kind, count in now.items() for _ in range(count)][n]}
+
+    load(conn, [sum(now.values()), 14, 10, 10, 10, 10], attributes=attributes)
+    assert thirty_days()["biggest_difference"]["tied"] is tied
 
 
 def test_leaves_out_years_the_source_does_not_cover(conn):

@@ -63,6 +63,8 @@ class Kind(BaseModel):
     name: str
     count: int
     past_average: float
+    tied: bool
+    """Whether another kind is exactly as far from its average, the same way."""
 
 
 class CitywideRange(BaseModel):
@@ -220,4 +222,13 @@ def _biggest(
     kind = max(averages, key=lambda k: abs(now[k] - averages[k]))
     if now[kind] == averages[kind]:
         return None
-    return Kind(name=kind, count=now[kind], past_average=round(averages[kind], 1))
+    # In whole records over all the past years, so rounding cannot hide a tie.
+    moves = {
+        k: now[k] * len(before) - sum(kinds[k] for kinds in before) for k in averages
+    }
+    return Kind(
+        name=kind,
+        count=now[kind],
+        past_average=round(averages[kind], 1),
+        tied=list(moves.values()).count(moves[kind]) > 1,
+    )

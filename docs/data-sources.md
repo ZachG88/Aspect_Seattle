@@ -345,6 +345,16 @@ A count within half a mile is called an unusual rise or drop only if all three a
 - **When it is measured:** in each dataset's refresh, so the ranges and the counts always cover the same dates. The addresses must be loaded first.
 - **Biggest difference:** the type of permit, request topic or call group whose count is furthest from its own past average, in number of records. It is not judged as unusual or typical.
 
+## The plain-English summary
+
+A few sentences at the top of "What changed" near an address, and at the top of a neighborhood's figures. Fixed rules in `web/app/summary.ts` put them together from figures the API has already sent, so they need no AI service and add no number of their own. Percentages are rounded as elsewhere on the page. They cover street requests, permits, and fire and medical calls, because the other layers are not counted by date.
+
+- **Near an address:** each layer with an unusual count comes first, by [the rule above](#what-counts-as-unusual), with its change from the past average. The rest are "not unusual", "too few to judge", or cannot be compared. It also names the other periods in which a layer is unusual.
+- **In a neighborhood:** a layer at least 10% above or more than 10% below its past average gets its own sentences, with the change for the whole city beside it. Those are the same limits as the map's colors. The word "unusual" is never used, because that rule is set for addresses only.
+- **What "rose the most" means:** the topic, permit kind or call group furthest from its own past average, in number of records, in the same direction as the total. None is named when two moved equally far, or when it is a mixed group such as "Other".
+- **Hidden fire and medical totals:** if a neighborhood's total is hidden, this year or in a past year, the summary leaves the layer out and says that some totals are hidden, not that they are small. If any call group is hidden, it does not say which rose or fell the most.
+- **Cautions:** a rise in street requests comes with a note that more people may be reporting. A rise in fire and medical calls comes with a note that more people may be in the area, and a drop with a note that part of it may be a [change in recording](#real-time-fire-911-calls).
+
 ## Neighborhoods
 
 Checked 2026-12-23. The main map counts permits, street requests, and fire and medical calls in each neighborhood. Zach approved this on 2026-12-22 (Pacific).

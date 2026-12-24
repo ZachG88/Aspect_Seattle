@@ -47,11 +47,13 @@ export function percent(change: number) {
 /** Every layer with a past, for one period in detail and all four in a table. */
 export default function WhatChanged({
   data,
+  summary,
   address,
   days,
   periods,
 }: {
   data: Changes;
+  summary: string[];
   address: string;
   days: number;
   periods: { days: number; label: string }[];
@@ -59,6 +61,7 @@ export default function WhatChanged({
   return (
     <section className="card what-changed" aria-labelledby="what-changed-title">
       <h2 id="what-changed-title">What changed near {address}</h2>
+      <Summary paragraphs={summary} />
       <p className="meta">
         Within 0.5 miles, compared with the average for the same dates in the
         years named beside each count.
@@ -132,6 +135,19 @@ export default function WhatChanged({
           <SourceNote key={key} source={source} />
         ))}
       </footer>
+    </section>
+  );
+}
+
+/** The main points in plain English, before the figures behind them. */
+export function Summary({ paragraphs, note }: { paragraphs: string[]; note?: string }) {
+  if (!paragraphs.length) return null;
+  return (
+    <section className="summary" aria-label="In short">
+      {paragraphs.map((text) => (
+        <p key={text}>{text}</p>
+      ))}
+      {note && <p className="meta">{note}</p>}
     </section>
   );
 }

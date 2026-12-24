@@ -31,6 +31,7 @@ import { linesNear } from "./map-extras";
 import ParksCard from "./parks-card";
 import SearchBox from "./search-box";
 import StreetCard from "./street-card";
+import { summarizeAddress } from "./summary";
 import TransitCard from "./transit-card";
 import WhatChanged from "./what-changed";
 
@@ -707,6 +708,7 @@ export default function Explorer() {
             {current && changes && "data" in changes && (
               <WhatChanged
                 data={changes.data}
+                summary={summarizeAddress(changes.data, days, PERIODS)}
                 address={current.address}
                 days={days}
                 periods={PERIODS}

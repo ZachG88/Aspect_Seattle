@@ -435,6 +435,8 @@ export type Change = {
     name: Kind | Topic | CallGroup;
     count: number;
     past_average: number;
+    /** Whether another kind moved exactly as far, the same way. */
+    tied: boolean;
   } | null;
 };
 
