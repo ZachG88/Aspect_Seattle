@@ -69,28 +69,6 @@ export const PRICE_COLORS = [
 /** To the nearest thousand: the last digits of a median mean nothing. */
 export const dollars = (price: number) => `$${number(Math.round(price / 1000) * 1000)}`;
 
-/** The lowest count of each block shade. Longer periods hold more requests. */
-const BLOCK_STEPS: Record<number, number[]> = {
-  30: [1, 2, 4, 7],
-  60: [1, 3, 6, 11],
-  90: [1, 3, 7, 15],
-  365: [1, 8, 20, 50],
-};
-
-export function blockColors(days: number) {
-  const steps = BLOCK_STEPS[days];
-  return steps.map((atLeast, i) => {
-    const next = steps[i + 1];
-    const label =
-      next === undefined
-        ? `${atLeast}+`
-        : next - 1 === atLeast
-          ? `${atLeast}`
-          : `${atLeast} to ${next - 1}`;
-    return { atLeast, color: GREENS[i + 1], label };
-  });
-}
-
 /** No color where a figure is too small to judge, hidden, or not loaded. */
 export type Shade = { color: string | null; text: string };
 

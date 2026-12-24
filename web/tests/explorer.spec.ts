@@ -823,6 +823,10 @@ async function search(page: Page, text = "1 Pine St") {
 const mapOf = (page: Page) =>
   page.getByRole("region", { name: /Map of permits/ });
 
+/** Shows one topic on the address's map, in place of the one before it. */
+const onMap = (page: Page, name: string) =>
+  page.getByRole("group", { name: "On the map" }).getByRole("radio", { name, exact: true });
+
 /** A permit 0.3 miles north of the address. One degree is 111,195 metres. */
 const NORTH = {
   ...permit("NORTH", "alteration"),
@@ -1090,6 +1094,7 @@ test("draws permits to scale inside the search area", async ({ page }) => {
   await open(page, { report: { permits: [NORTH] } });
   await search(page);
   await expect(mapOf(page).locator("canvas")).toBeVisible();
+  await onMap(page, "Permits").check();
   await clickNorth(page);
   await expect(page.locator(".maplibregl-popup")).toContainText(
     "Addition or alteration, issued Dec 1, 2026.",
@@ -1127,6 +1132,7 @@ test("keeps the map when a background tile fails after it has loaded", async ({
     },
   });
   await search(page);
+  await onMap(page, "Permits").check();
   await clickNorth(page);
   const failure = page.waitForEvent("requestfailed", (request) =>
     request.url().endsWith(".png"),
@@ -1199,8 +1205,10 @@ test("keeps the permits when street requests fail", async ({ page }) => {
   );
   await expect(card(page)).toContainText("12 building permits");
   await expect(streetCard(page)).toHaveCount(0);
-  await expect(page.getByRole("checkbox", { name: "Building permits" })).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "Street requests" })).toHaveCount(0);
+  await expect(onMap(page, "Permits")).toBeVisible();
+  await expect(onMap(page, "Street requests")).toHaveCount(0);
+  // The next topic takes its place.
+  await expect(onMap(page, "Fire and medical")).toBeChecked();
 });
 
 test("shows fire and medical totals with their comparison and limits", async ({
@@ -1312,15 +1320,13 @@ test("puts living conditions before building permits", async ({ page }) => {
     "Apartment rents",
     "Building permits",
   ]);
-  await expect(page.locator("label", { has: page.getByRole("checkbox") })).toHaveText([
+  await expect(page.locator(".pills label")).toHaveText([
     "Street requests",
-    "Fire and medical calls",
-    "Fire stations",
-    "Transit routes",
-    "Transit stops",
+    "Fire and medical",
+    "Transit",
     "Parks",
-    "Places to visit",
-    "Building permits",
+    "Places",
+    "Permits",
   ]);
 });
 
@@ -1359,7 +1365,7 @@ test("shows no figures or map when every layer fails", async ({ page }) => {
   await expect(mapOf(page)).toHaveCount(0);
 });
 
-test("opens a square's totals, and the permit when one is on top", async ({
+test("opens a dot's totals, and a permit at the same spot when permits are chosen", async ({
   page,
 }) => {
   const square = {
@@ -1375,18 +1381,20 @@ test("opens a square's totals, and the permit when one is on top", async ({
     streets: { squares: [square] },
   });
   await search(page);
-  await expect(page.getByText("up to 7. Select one")).toBeVisible();
+  await expect(page.getByText("Dots mark the blocks with the most street requests, ten at most.")).toBeVisible();
   await expect(mapOf(page).locator("canvas")).toBeVisible();
   const popup = page.locator(".maplibregl-popup");
 
+  await onMap(page, "Permits").check();
   await clickNorth(page);
   await expect(popup).toContainText("Addition or alteration");
+  await expect(popup).not.toContainText("street requests");
 
-  // Hiding the permits leaves the square under the same spot.
-  await page.getByRole("checkbox", { name: "Building permits" }).uncheck();
+  // The dot is at the same spot.
+  await onMap(page, "Street requests").check();
   await expect(async () => {
     await clickNorth(page);
-    await expect(popup).toContainText("7 street requests in this square", {
+    await expect(popup).toContainText("7 street requests around this block", {
       timeout: 500,
     });
   }).toPass({ timeout: 15_000 });
@@ -1400,6 +1408,7 @@ test("hides and shows a layer without losing the map", async ({ page }) => {
   await open(page, { report: { permits: [NORTH] } });
   await search(page);
   await expect(mapOf(page).locator("canvas")).toBeVisible();
+  await onMap(page, "Permits").check();
   const popup = page.locator(".maplibregl-popup");
   await clickNorth(page);
   await popup.getByRole("button", { name: "Close popup" }).click();
@@ -1410,13 +1419,13 @@ test("hides and shows a layer without losing the map", async ({ page }) => {
       box.x + box.width / 2,
       box.y + box.height / 2 - (0.3 * (box.height / 2 - 16)) / 0.5,
     );
-  await page.getByRole("checkbox", { name: "Building permits" }).uncheck();
+  await onMap(page, "Parks").check();
   await page.waitForTimeout(500);
   await clickAgain();
   await page.waitForTimeout(500);
   await expect(popup).toHaveCount(0);
 
-  await page.getByRole("checkbox", { name: "Building permits" }).check();
+  await onMap(page, "Permits").check();
   await clickNorth(page);
   await expect(popup).toContainText("Addition or alteration");
 });
@@ -1515,11 +1524,12 @@ test("shows transit stops on the map, and hides them on request", async ({ page 
   await open(page);
   await search(page);
   const popup = page.locator(".maplibregl-popup");
+  await onMap(page, "Transit").check();
   await clickAt(page, -0.3);
   await expect(popup).toContainText("Test Ave & Pine St");
   await expect(popup).toContainText("Transit stop. Routes: D Line, R1.");
   await popup.getByRole("button", { name: "Close popup" }).click();
-  await page.getByRole("checkbox", { name: "Transit stops" }).uncheck();
+  await onMap(page, "Street requests").check();
   await page.waitForTimeout(500);
   const box = (await mapOf(page).boundingBox())!;
   await page.mouse.click(
@@ -1530,17 +1540,24 @@ test("shows transit stops on the map, and hides them on request", async ({ page 
   await expect(popup).toHaveCount(0);
 });
 
-test("a permit on top of a stop answers the click", async ({ page }) => {
+test("a permit and a stop at one spot each answer for their own topic", async ({ page }) => {
   await open(page, {
     report: { permits: [{ ...NORTH, latitude: TRANSIT.stops[0].latitude }] },
   });
   await search(page);
-  await clickAt(page, -0.3);
-  await expect(page.locator(".maplibregl-popup")).toHaveCount(1);
-  await expect(page.locator(".maplibregl-popup")).toContainText("NORTH TEST ST");
+  const popup = page.locator(".maplibregl-popup");
+  for (const [name, text] of [
+    ["Permits", "NORTH TEST ST"],
+    ["Transit", "Test Ave & Pine St"],
+  ]) {
+    await onMap(page, name).check();
+    await clickAt(page, -0.3);
+    await expect(popup).toHaveCount(1);
+    await expect(popup).toContainText(text);
+  }
 });
 
-test("a stop on top of a street request square answers the click", async ({ page }) => {
+test("a stop and a dot at one spot each answer for their own topic", async ({ page }) => {
   const [stop] = TRANSIT.stops;
   const square = {
     south: stop.latitude - 0.0005,
@@ -1552,9 +1569,16 @@ test("a stop on top of a street request square answers the click", async ({ page
   };
   await open(page, { streets: { squares: [square] } });
   await search(page);
-  await clickAt(page, -0.3);
-  await expect(page.locator(".maplibregl-popup")).toHaveCount(1);
-  await expect(page.locator(".maplibregl-popup")).toContainText("Test Ave & Pine St");
+  const popup = page.locator(".maplibregl-popup");
+  for (const [name, text] of [
+    ["Transit", "Test Ave & Pine St"],
+    ["Street requests", "7 street requests around this block"],
+  ]) {
+    await onMap(page, name).check();
+    await clickAt(page, -0.3);
+    await expect(popup).toHaveCount(1);
+    await expect(popup).toContainText(text);
+  }
 });
 
 const placesCard = (page: Page) =>
@@ -1644,6 +1668,7 @@ test("shows places on the map, all of those in one building, and hides them", as
 }) => {
   await open(page);
   await search(page);
+  await onMap(page, "Places").check();
   const popup = page.locator(".maplibregl-popup");
   const click = async () => {
     const box = (await mapOf(page).boundingBox())!;
@@ -1660,7 +1685,7 @@ test("shows places on the map, all of those in one building, and hides them", as
   await expect(popup).toContainText("Museum or sight. Open: Sundays.");
   await expect(popup).toContainText("Upstairs Museum");
   await popup.getByRole("button", { name: "Close popup" }).click();
-  await page.getByRole("checkbox", { name: "Places to visit" }).uncheck();
+  await onMap(page, "Permits").check();
   await page.waitForTimeout(500);
   await click();
   await page.waitForTimeout(500);
@@ -1759,6 +1784,7 @@ test("names the routes on a line, by how often they run near the address", async
   await open(page);
   await search(page);
   const popup = page.locator(".maplibregl-popup");
+  await onMap(page, "Transit").check();
   await clickAt(page, 0.4);
   // The card decides what is frequent here, not the route as a whole.
   await expect(popup).toContainText("Frequent near this address: D Line.");
@@ -1767,7 +1793,7 @@ test("names the routes on a line, by how often they run near the address", async
   await expect(page.getByText("Lines are the routes you can board")).toBeVisible();
 
   await popup.getByRole("button", { name: "Close popup" }).click();
-  await page.getByRole("checkbox", { name: "Transit routes" }).uncheck();
+  await onMap(page, "Street requests").check();
   await expect(page.getByText("Lines are the routes you can board")).toHaveCount(0);
   const box = (await mapOf(page).boundingBox())!;
   await page.waitForTimeout(500);
@@ -1779,7 +1805,7 @@ test("names the routes on a line, by how often they run near the address", async
   await expect(popup).toHaveCount(0);
 });
 
-test("a line on top of a street request square answers the click", async ({ page }) => {
+test("a line at the spot of a dot answers the click when transit is chosen", async ({ page }) => {
   const latitude = PINE.latitude + milesNorth(0.4);
   const square = {
     south: latitude - 0.0005,
@@ -1791,7 +1817,7 @@ test("a line on top of a street request square answers the click", async ({ page
   };
   await open(page, { streets: { squares: [square] } });
   await search(page);
-  await expect(page.getByRole("checkbox", { name: "Transit routes" })).toBeVisible();
+  await onMap(page, "Transit").check();
   await expect(async () => {
     await clickAt(page, 0.4);
     await expect(page.locator(".maplibregl-popup")).toHaveText(/Transit routes here/, {
@@ -1842,7 +1868,7 @@ test("darkens the routes of a selected line or stop until its popup closes", asy
       route.fulfill({ json: { routes: [line("D Line", 0.4), line("R5", 0.1)] } }),
   });
   await search(page);
-  await expect(page.getByRole("checkbox", { name: "Transit routes" })).toBeVisible();
+  await onMap(page, "Transit").check();
   const popup = page.locator(".maplibregl-popup");
   const close = popup.getByRole("button", { name: "Close popup" });
   // Beside the popup, on each line.
@@ -1865,7 +1891,7 @@ test("darkens the routes of a selected line or stop until its popup closes", asy
   await expect.poll(dLine).not.toBe(DARKENED);
 });
 
-test("only the topmost of a place, permit, stop, station and line answers a click", async ({ page }) => {
+test("only the chosen topic answers a click, and a stop comes before its line", async ({ page }) => {
   const latitude = PINE.latitude + milesNorth(0.2);
   const permits = [{ ...NORTH, latitude }];
   const stops = [{ ...TRANSIT.stops[0], latitude }];
@@ -1879,27 +1905,24 @@ test("only the topmost of a place, permit, stop, station and line answers a clic
     attractions: (route) => route.fulfill({ json: { ...ATTRACTIONS, places } }),
   });
   await search(page);
-  await expect(page.getByRole("checkbox", { name: "Transit routes" })).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "Fire stations" })).toBeVisible();
   const popup = page.locator(".maplibregl-popup");
   for (const [text, layer] of [
-    ["Test Library", "Places to visit"],
-    ["Addition or alteration", "Building permits"],
-    ["Test Ave & Pine St", "Transit stops"],
-    ["Fire Station 18", "Fire stations"],
-    ["Transit route here", "Transit routes"],
+    ["Test Library", "Places"],
+    ["Addition or alteration", "Permits"],
+    ["Test Ave & Pine St", "Transit"],
+    ["Fire Station 18", "Fire and medical"],
   ]) {
+    await onMap(page, layer).check();
     await expect(async () => {
       await clickAt(page, 0.2);
       await expect(popup).toContainText(text, { timeout: 500 });
     }).toPass({ timeout: 15_000 });
     await expect(popup).toHaveCount(1);
     await popup.getByRole("button", { name: "Close popup" }).click();
-    await page.getByRole("checkbox", { name: layer }).uncheck();
   }
 });
 
-test("a place on top of a fire station or a line answers the click", async ({ page }) => {
+test("a place at the spot of a fire station or a line answers when places are chosen", async ({ page }) => {
   const at = (name: string, north: number) =>
     place("libraries", name, {
       latitude: PINE.latitude + milesNorth(north),
@@ -1912,8 +1935,7 @@ test("a place on top of a fire station or a line answers the click", async ({ pa
     attractions: (route) => route.fulfill({ json: { ...ATTRACTIONS, places } }),
   });
   await search(page);
-  await expect(page.getByRole("checkbox", { name: "Transit routes" })).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "Fire stations" })).toBeVisible();
+  await onMap(page, "Places").check();
   const popup = page.locator(".maplibregl-popup");
   for (const [north, name] of [
     [0.2, "Station Library"],
@@ -1970,7 +1992,7 @@ test("adds less frequent buses to the city map on zooming in", async ({ page }) 
   }).toPass({ timeout: 15_000 });
 });
 
-test("a line or a fire station on top of a park answers the click", async ({ page }) => {
+test("a line or a fire station at the spot of a park answers for its own topic", async ({ page }) => {
   const park = { ...parkAt("Big Park", 0, []), outline: box(-122.35, 47.58, -122.31, 47.62) };
   await open(page, {
     streets: { squares: [] },
@@ -1978,11 +2000,22 @@ test("a line or a fire station on top of a park answers the click", async ({ pag
   });
   await search(page);
   const popup = page.locator(".maplibregl-popup");
-  await expect(page.getByRole("checkbox", { name: "Transit routes" })).toBeVisible();
+  await onMap(page, "Transit").check();
   await clickAt(page, 0.4);
   await expect(popup).toHaveCount(1);
   await expect(popup).toContainText("Transit routes here");
   await popup.getByRole("button", { name: "Close popup" }).click();
+  await onMap(page, "Fire and medical").check();
+  await clickAt(page, 0.2);
+  await expect(popup).toHaveCount(1);
+  await expect(popup).toContainText("Fire Station 18");
+});
+
+test("a fire station on top of a square of calls answers the click", async ({ page }) => {
+  await open(page, { fire: { map: CALL_MAP } });
+  await search(page);
+  await onMap(page, "Fire and medical").check();
+  const popup = page.locator(".maplibregl-popup");
   await clickAt(page, 0.2);
   await expect(popup).toHaveCount(1);
   await expect(popup).toContainText("Fire Station 18");
@@ -1991,6 +2024,7 @@ test("a line or a fire station on top of a park answers the click", async ({ pag
 test("shows a fire station with its address and the age of the list", async ({ page }) => {
   await open(page);
   await search(page);
+  await onMap(page, "Fire and medical").check();
   await clickAt(page, 0.2);
   await expect(page.locator(".maplibregl-popup")).toContainText("Fire Station 18");
   await expect(page.locator(".maplibregl-popup")).toContainText("1521 NW MARKET ST");
@@ -2007,9 +2041,12 @@ test("leaves out lines and stations that fail, and keeps the rest", async ({ pag
   await tab(page, "Fire and medical").click();
   await expect(page.locator(".legend-box")).toContainText("Fire stations: Not loaded yet");
   await search(page);
-  await expect(page.getByRole("checkbox", { name: "Transit stops" })).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "Transit routes" })).toHaveCount(0);
-  await expect(page.getByRole("checkbox", { name: "Fire stations" })).toHaveCount(0);
+  await onMap(page, "Transit").check();
+  await expect(page.getByText("Lines are the routes you can board")).toHaveCount(0);
+  await clickAt(page, -0.3);
+  await expect(page.locator(".maplibregl-popup")).toContainText("Test Ave & Pine St");
+  // There is no map of calls here either, so nothing to choose.
+  await expect(onMap(page, "Fire and medical")).toHaveCount(0);
 });
 
 test("adds routes and stations to the city map only beside their own figures", async ({
@@ -2080,7 +2117,9 @@ test("shows permits and says why when transit fails", async ({ page }) => {
     `Showing results near 1 PINE ST. Transit: ${NOT_LOADED}`,
   );
   await expect(transitCard(page)).toHaveCount(0);
-  await expect(page.getByRole("checkbox", { name: "Transit stops" })).toHaveCount(0);
+  await expect(onMap(page, "Permits")).toBeVisible();
+  await onMap(page, "Fire and medical").check();
+  await expect(page.getByText("Transit stop.")).toHaveCount(0);
   await expect(card(page)).toContainText("12 building permits");
 });
 
@@ -2094,6 +2133,8 @@ test("shows transit and its stops when permits fail", async ({ page }) => {
   );
   await expect(card(page)).toHaveCount(0);
   await expect(transitCard(page)).toContainText("1,630 scheduled trips");
+  await expect(onMap(page, "Permits")).toHaveCount(0);
+  await onMap(page, "Transit").check();
   await clickAt(page, -0.3);
   await expect(page.locator(".maplibregl-popup")).toContainText("Test Ave & Pine St");
 });
@@ -2133,19 +2174,20 @@ test("never shows one address's transit beside another", async ({ page }) => {
   await expect(message(page)).toHaveText("Loading…");
 });
 
-test("keeps a hidden layer hidden when the period changes, and closes its popup", async ({
+test("keeps the chosen topic when the period changes, and closes the popup of another", async ({
   page,
 }) => {
   await open(page, { report: { permits: [NORTH] } });
   await search(page);
   await expect(mapOf(page).locator("canvas")).toBeVisible();
+  await onMap(page, "Permits").check();
   await clickNorth(page);
-  await page.getByRole("checkbox", { name: "Building permits" }).uncheck();
+  await onMap(page, "Parks").check();
   await expect(page.locator(".maplibregl-popup")).toHaveCount(0);
   await page.getByLabel("1 year").check();
   await expect(card(page)).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "Building permits" })).not.toBeChecked();
-  await expect(page.getByRole("checkbox", { name: "Street requests" })).toBeChecked();
+  await expect(onMap(page, "Permits")).not.toBeChecked();
+  await expect(onMap(page, "Parks")).toBeChecked();
 });
 
 test("draws each year's count to scale, with the past average", async ({ page }) => {
@@ -2288,7 +2330,7 @@ test("charts street requests by year and by month", async ({ page }) => {
   );
 });
 
-test("explains the squares only while they are on the map", async ({ page }) => {
+test("explains the dots only while they are on the map", async ({ page }) => {
   const streets = {
     squares: [
       { south: 47.6, north: 47.601, west: -122.331, east: -122.3295, requests: 7, by_topic: { potholes: 7 } },
@@ -2296,13 +2338,13 @@ test("explains the squares only while they are on the map", async ({ page }) => 
   };
   await open(page, { streets });
   await search(page);
-  const note = page.getByText("Each square is about one block");
+  const note = page.getByText("Dots mark the blocks with the most street requests");
   await expect(note).toBeVisible();
-  await page.getByRole("checkbox", { name: "Street requests" }).uncheck();
+  await onMap(page, "Parks").check();
   await expect(note).toHaveCount(0);
 });
 
-test("does not explain the squares when the map fails", async ({ page }) => {
+test("does not explain the dots when the map fails", async ({ page }) => {
   const streets = {
     squares: [
       { south: 47.6, north: 47.601, west: -122.331, east: -122.3295, requests: 7, by_topic: { potholes: 7 } },
@@ -2311,7 +2353,7 @@ test("does not explain the squares when the map fails", async ({ page }) => {
   await open(page, { streets, map: (route) => route.abort() });
   await search(page);
   await expect(page.getByText("The map could not be loaded")).toBeVisible();
-  await expect(page.getByText("Each square is about one block")).toHaveCount(0);
+  await expect(page.getByText("Dots mark the blocks with the most street requests")).toHaveCount(0);
 });
 
 test("draws transit trips beside the middle address, all on one scale", async ({
@@ -2426,7 +2468,7 @@ test("shows every hour in high contrast mode", async ({ page }) => {
   expect(new Set(columns).size).toBe(2);
 });
 
-test("maps fire and medical calls as ranges, in place of the street squares", async ({
+test("maps fire and medical calls as ranges, in place of the dots", async ({
   page,
 }) => {
   const streets = {
@@ -2436,16 +2478,16 @@ test("maps fire and medical calls as ranges, in place of the street squares", as
   };
   await open(page, { streets, fire: { map: CALL_MAP }, report: { permits: [] } });
   await search(page);
-  const box = (name: string) => page.getByRole("checkbox", { name });
+  const box = (name: string) => onMap(page, name);
   const key = page.getByRole("list", {
     name: "Fire and medical calls in each square",
   });
   await expect(mapOf(page).locator("canvas")).toBeVisible();
   await expect(box("Street requests")).toBeChecked();
-  await expect(box("Fire and medical calls")).not.toBeChecked();
+  await expect(box("Fire and medical")).not.toBeChecked();
   await expect(key).toHaveCount(0);
 
-  await box("Fire and medical calls").check();
+  await box("Fire and medical").check();
   await expect(box("Street requests")).not.toBeChecked();
   await expect(key.getByRole("listitem")).toHaveText([
     "20 to 49",
@@ -2467,7 +2509,7 @@ test("maps fire and medical calls as ranges, in place of the street squares", as
   await expect(popup).toHaveText(/Calls not shown for this square/);
 
   await box("Street requests").check();
-  await expect(box("Fire and medical calls")).not.toBeChecked();
+  await expect(box("Fire and medical")).not.toBeChecked();
   await expect(key).toHaveCount(0);
   await expect(popup).toHaveCount(0);
 });
@@ -2524,7 +2566,7 @@ test("offers the fire and medical map when the other layers fail", async ({ page
     fire: { map: CALL_MAP },
   });
   await search(page);
-  await page.getByRole("checkbox", { name: "Fire and medical calls" }).check();
+  await expect(onMap(page, "Fire and medical")).toBeChecked();
   await clickNorth(page);
   await expect(page.locator(".maplibregl-popup")).toContainText("50 to 99");
 });
@@ -2535,9 +2577,10 @@ test("leaves the fire and medical map out when it has no 12 full months", async 
   await open(page);
   await search(page);
   await expect(mapOf(page)).toBeVisible();
-  await expect(
-    page.getByRole("checkbox", { name: "Fire and medical calls" }),
-  ).toHaveCount(0);
+  // Fire stations are still there.
+  await onMap(page, "Fire and medical").check();
+  await expect(page.getByText("Small houses mark fire stations.")).toBeVisible();
+  await expect(page.getByText("Each square is about a quarter mile wide")).toHaveCount(0);
 });
 
 test("says what changed in each layer, and whether it is unusual", async ({ page }) => {
@@ -3260,7 +3303,7 @@ test("moves between the map and an address, which never enters the URL", async (
   await expect(page.getByRole("heading", { name: PINE.address, exact: true })).toBeFocused();
 });
 
-test("opens a neighborhood from the map, then shows its blocks", async ({ page }) => {
+test("opens a neighborhood from the map, then shows its busiest blocks", async ({ page }) => {
   const asked: URLSearchParams[] = [];
   await open(page, {
     blocks: (route) => {
@@ -3269,14 +3312,18 @@ test("opens a neighborhood from the map, then shows its blocks", async ({ page }
       const [south, west, north, east] = ["south", "west", "north", "east"].map((side) =>
         Number(query.get(side)),
       );
-      // One square over the middle of the view.
+      // One square over the middle of the view, and one next door in Ballard.
       const [lat, lon] = [(south + north) / 2, (west + east) / 2];
       const square = { south: lat - 0.002, north: lat + 0.002, west: lon - 0.003, east: lon + 0.003 };
+      const beside = { ...square, west: west - 0.007, east: west - 0.001 };
       return route.fulfill({
         json: {
           source: STREETS.source,
           period: STREETS.period,
-          squares: [{ ...square, requests: 9, by_topic: { graffiti: 7, dumping: 2 } }],
+          squares: [
+            { ...beside, requests: 40, by_topic: { graffiti: 40 } },
+            { ...square, requests: 9, by_topic: { graffiti: 7, dumping: 2 } },
+          ],
         },
       });
     },
@@ -3288,40 +3335,62 @@ test("opens a neighborhood from the map, then shows its blocks", async ({ page }
     const box = (await cityMap(page).boundingBox())!;
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   };
+  // The whole city keeps its colors, however far in the map is.
+  await cityMap(page).getByRole("button", { name: "Zoom in" }).click();
+  await page.waitForTimeout(700);
+  expect(asked).toEqual([]);
   // Broadway is the middle one of three, all in a row.
   await expect(async () => {
     const { x, y } = await middle();
     await page.mouse.click(x, y);
     await expect(heading).toHaveText("Broadway", { timeout: 500 });
   }).toPass({ timeout: 15_000 });
-  expect(asked).toEqual([]);
 
-  await expect(async () => {
-    if (!asked.length)
-      await cityMap(page).getByRole("button", { name: "Zoom in" }).click();
-    await expect(legend).toContainText("requests per block", { timeout: 700 });
-  }).toPass({ timeout: 15_000 });
-  for (const query of asked) {
-    expect(Number(query.get("north")) - Number(query.get("south"))).toBeLessThanOrEqual(0.06);
-    expect(Number(query.get("east")) - Number(query.get("west"))).toBeLessThanOrEqual(0.1);
-    expect(query.get("days")).toBe("90");
-  }
+  await expect(legend).toContainText("Street requests: busiest blocks");
+  expect(asked).toHaveLength(1);
+  // All of Broadway, whatever part of it is in view.
+  expect(Object.fromEntries(asked[0])).toEqual({
+    days: "90",
+    south: "47.55000",
+    west: "-122.35000",
+    north: "47.65000",
+    east: "-122.30000",
+  });
+  const popup = page.locator(".maplibregl-popup:not(.tip)");
   await expect(async () => {
     const { x, y } = await middle();
-    await page.mouse.click(x, y);
-    await expect(page.locator(".maplibregl-popup:not(.tip)")).toContainText(
-      "9 street requests in this square",
-      { timeout: 500 },
-    );
+    // The map leaves more room for its controls on the left and at the top.
+    const { width } = (await cityMap(page).boundingBox())!;
+    await page.mouse.click(x + (width > 800 ? 84 : 0), y + 20);
+    await expect(popup).toContainText("9 street requests around this block", { timeout: 500 });
   }).toPass({ timeout: 15_000 });
+  await expect(heading).toHaveText("Broadway");
 
-  // Fire and medical calls have no blocks, however far in the map is.
-  const before = asked.length;
+  // Other layers tint the neighborhood, and say what it stands for.
   await tab(page, "Fire and medical").click();
+  await expect(legend).toContainText("About the same as average");
+  await expect(legend).not.toContainText("busiest blocks");
+  expect(asked).toHaveLength(1);
+  await expect(popup).toHaveCount(0);
+  await panel(page).getByRole("button", { name: "All of Seattle" }).click();
   await expect(legend).toContainText("against the 2024–2025 average");
-  await cityMap(page).getByRole("button", { name: "Zoom in" }).click();
-  await page.waitForTimeout(700);
-  expect(asked).toHaveLength(before);
+
+  // One topic can have no block that stands out.
+  await tab(page, "Street requests").click();
+  await panel(page).getByLabel("Topic").selectOption("Potholes");
+  await panel(page).getByRole("button", { name: /^Broadway/ }).first().click();
+  await expect(legend).toContainText("Potholes: busiest blocks");
+  await expect(legend).toContainText("No block stands out in this period.");
+});
+
+test("says so when a neighborhood's blocks cannot be loaded", async ({ page }) => {
+  await open(page, {
+    path: "/#broadway",
+    blocks: (route) => route.fulfill({ status: 503, json: { detail: "Database unavailable" } }),
+  });
+  await expect(page.locator(".legend-box")).toContainText(
+    "Busiest blocks: Database unavailable",
+  );
 });
 
 test("still finds addresses when the neighborhoods are not loaded", async ({ page }) => {
@@ -3978,7 +4047,7 @@ for (const width of [360, 1280])
     await page.getByRole("button", { name: "2 PINE ST" }).click();
     await jump();
     // A click fails when something else is in the way.
-    if (width > 1000) await page.getByRole("checkbox", { name: "Transit stops" }).click();
+    if (width > 1000) await onMap(page, "Transit").click();
     // With a message in the bar, which then stays in sight.
     await search(page, "Nowhere");
     await expect(message(page)).toHaveText("Address not found");
@@ -4156,11 +4225,12 @@ test("says when no park is near, and when the city cannot be compared", async ({
 test("opens a park on the map, and hides parks on request", async ({ page }) => {
   await open(page, { streets: { squares: [] }, transit: (route) => route.fulfill({ json: { ...TRANSIT, stops: [] } }) });
   await search(page);
+  await onMap(page, "Parks").check();
   // The parks drawn here run from 0.10 to 0.17 miles south.
   await clickAt(page, -0.14);
   await expect(page.locator(".maplibregl-popup")).toContainText(/Park|Triangle/);
   const popup = page.locator(".maplibregl-popup");
-  await page.getByRole("checkbox", { name: "Parks" }).uncheck();
+  await onMap(page, "Street requests").check();
   await expect(popup).toHaveCount(0);
   await expect(page.getByText("Parks and green spaces with any part inside")).toHaveCount(0);
   // Any switch closes the popup, so click the same spot to see that the park is gone.
@@ -4173,12 +4243,12 @@ test("opens a park on the map, and hides parks on request", async ({ page }) => 
   await page.waitForTimeout(500);
   await expect(popup).toHaveCount(0);
 
-  await page.getByRole("checkbox", { name: "Parks" }).check();
+  await onMap(page, "Parks").check();
   await clickAt(page, -0.14);
   await expect(popup).toContainText(/Park|Triangle/);
 });
 
-test("anything drawn on top of a park answers the click", async ({ page }) => {
+test("a park does not answer for what else is at its spot", async ({ page }) => {
   // The park covers the whole map. The square is 0.1 miles south of the address.
   const park = { ...parkAt("Big Park", 0, []), outline: box(-122.35, 47.58, -122.31, 47.62) };
   const middle = PINE.latitude - (0.1 * 1609.344) / 111_195;
@@ -4211,12 +4281,17 @@ test("anything drawn on top of a park answers the click", async ({ page }) => {
     // It would cover the next spot.
     await popup.getByRole("button", { name: "Close popup" }).click();
   };
+  await onMap(page, "Permits").check();
   await opens(0.3, "Addition or alteration");
+  await onMap(page, "Transit").check();
   await opens(-0.3, "Test Ave & Pine St");
-  await opens(-0.1, "7 street requests in this square");
+  await onMap(page, "Street requests").check();
+  await opens(-0.1, "7 street requests around this block");
+  await onMap(page, "Places").check();
   await opens(0.22, "Park Museum");
+  await onMap(page, "Parks").check();
   await opens(0.15, "Big Park");
-  await page.getByRole("checkbox", { name: "Fire and medical calls" }).check();
+  await onMap(page, "Fire and medical").check();
   await opens(-0.2, "Calls not shown for this square");
 });
 
@@ -4246,7 +4321,7 @@ test("keeps the other cards when parks fail", async ({ page }) => {
   await expect(message(page)).toContainText("Parks: Parks have not been loaded yet");
   await expect(card(page)).toBeVisible();
   await expect(parksCard(page)).toHaveCount(0);
-  await expect(page.getByRole("checkbox", { name: "Parks" })).toHaveCount(0);
+  await expect(onMap(page, "Parks")).toHaveCount(0);
 });
 
 test("colors the map by park area, and compares a neighborhood with the middle one", async ({

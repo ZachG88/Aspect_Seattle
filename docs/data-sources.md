@@ -427,7 +427,12 @@ We tested this on that load for this year and all five past years, by working ou
 
 **Limits:** the fire and medical card still gives exact totals within half a mile of any point, as Zach chose, so someone could use it to work out a hidden total exactly where one circle holds all of a neighborhood's calls and no others. Harbor Island is one such place. Comparing these totals from one day to the next can also show how many calls a single day had. And while each figure is protected between periods, two call groups together are not: the total less the medical calls can show that a neighborhood had, say, 4 fire and other calls in the 30 days between two periods, though not how many of each. This happens in 24 to 37 cases a year in the 2026-12-22 load, always for fire and everything else together, never for medical calls.
 
-**Street requests on the map:** the block squares are the same as on the street requests card, but each counts all of its requests, whatever part of the map is in view.
+**Street requests on the map:** while one neighborhood is open, dots mark its busiest blocks. The blocks are the squares described under [Customer Service Requests](#customer-service-requests), each counting all of its requests, and one belongs to the neighborhood its middle is in.
+
+- An address's map marks its busiest blocks the same way, counting only the requests inside the circle.
+- At most ten blocks get a dot. A block with one request gets none. When blocks tie for the last place, all of them are left out, because picking some would be arbitrary. In the 2026-12-23 load, neighborhoods had 3 to 10 dots over 90 days. A few had fewer over 30 days, and Harbor Island had none.
+- This only decides what is drawn. No count changes, and the cards still count every request.
+- A dot's size grows with the square root of its count, between a smallest and a largest size, and allows for the period. The same count gives the same dot in every place.
 
 ## Fire stations
 
