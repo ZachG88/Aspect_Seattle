@@ -2270,6 +2270,12 @@ main:has(.welcome-page) {
   fill: var(--lit, #b5451f);
 }
 
+.city-shape circle {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1px;
+}
+
 .teaser {
   --city: rgb(255 255 255 / 22%);
   --lit: #f0b58c;
@@ -2394,6 +2400,11 @@ main:has(.play) {
   margin: 0.75rem 0;
   font-size: 1.5rem;
   line-height: 1.25;
+}
+
+.round,
+.result {
+  scroll-margin-top: calc(var(--bar) + 0.5rem);
 }
 
 :is(.round, .result) h3:focus {

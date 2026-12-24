@@ -42,17 +42,41 @@ export default memo(function Shape({ of }: { of: Neighborhood }) {
   );
 });
 
+/** Smaller than this, a lit neighborhood is hard to spot on a phone. */
+const SMALL = 9;
+
+/** The middle of a small shape, to draw a ring around. Null for the rest. */
+function smallAt(path: string) {
+  const points = path.match(/[\d.-]+ [\d.-]+/g)!.map((point) => point.split(" ").map(Number));
+  const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
+  const [left, right] = [Math.min(...xs), Math.max(...xs)];
+  const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
+  return Math.max(right - left, bottom - top) < SMALL
+    ? { cx: (left + right) / 2, cy: (top + bottom) / 2 }
+    : null;
+}
+
 /** Every neighborhood without names, with some lit up. */
 export const CityShape = memo(function CityShape({
   neighborhoods,
   lit,
+  ringed = false,
 }: {
   neighborhoods: Neighborhood[];
   lit: string[];
+  /** Draws a ring around lit neighborhoods that are hard to spot. */
+  ringed?: boolean;
 }) {
+  const paths = pathsOf(neighborhoods);
+  const rings = ringed
+    ? neighborhoods.flatMap(({ name }, i) => {
+        const at = lit.includes(name) && smallAt(paths[i]);
+        return at ? [<circle key={name} {...at} r={SMALL} />] : [];
+      })
+    : [];
   return (
     <svg className="city-shape" viewBox={VIEW} aria-hidden="true">
-      {pathsOf(neighborhoods).map((path, i) => (
+      {paths.map((path, i) => (
         <path
           key={neighborhoods[i].name}
           d={path}
@@ -60,6 +84,7 @@ export const CityShape = memo(function CityShape({
           data-lit={lit.includes(neighborhoods[i].name) || undefined}
         />
       ))}
+      {rings}
     </svg>
   );
 });

@@ -41,8 +41,10 @@ type Here = {
   businesses: NeighborhoodBusinesses | null;
 };
 
-const list = (names: string[]) =>
-  names.length ? new Intl.ListFormat("en-US").format(names) : "no other neighborhood";
+const beside = (names: string[]) =>
+  names.length
+    ? `It is next to ${new Intl.ListFormat("en-US").format(names)}.`
+    : "It touches no other neighborhood.";
 
 type Random = () => number;
 
@@ -76,7 +78,7 @@ function topics({ transit, parks, businesses }: Here): Topic[] {
           {
             what: "more parks of a quarter acre or more",
             value: (name: string) => parks.neighborhoods[name]?.parks,
-            unit: "parks",
+            unit: "parks of a quarter acre or more",
           },
         ]
       : []),
@@ -85,7 +87,7 @@ function topics({ transit, parks, businesses }: Here): Topic[] {
           {
             what: "more weekday transit trips near a typical address",
             value: (name: string) => transit.neighborhoods[name]?.weekday,
-            unit: "trips",
+            unit: "weekday trips near a typical address",
           },
         ]
       : []),
@@ -105,7 +107,7 @@ function where({ neighborhoods }: Here, used: Set<string>, random: Random): Ques
     kind: "where",
     ask: "Which neighborhood is lit up?",
     shown: name,
-    clue: `It is next to ${list(nextDoor(neighborhoods, it).map(({ to }) => to.name))}.`,
+    clue: beside(nextDoor(neighborhoods, it).map(({ to }) => to.name)),
     choices: shuffle([name, ...others.map((one) => one.name)], random),
     answer: name,
     because: `${name} is part of ${areaName(it)}.`,
