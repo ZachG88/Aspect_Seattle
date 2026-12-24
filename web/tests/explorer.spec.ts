@@ -2117,9 +2117,9 @@ test("shows permits and says why when transit fails", async ({ page }) => {
     `Showing results near 1 PINE ST. Transit: ${NOT_LOADED}`,
   );
   await expect(transitCard(page)).toHaveCount(0);
+  // Its stops and routes both need the schedules, so there is nothing to choose.
   await expect(onMap(page, "Permits")).toBeVisible();
-  await onMap(page, "Fire and medical").check();
-  await expect(page.getByText("Transit stop.")).toHaveCount(0);
+  await expect(onMap(page, "Transit")).toHaveCount(0);
   await expect(card(page)).toContainText("12 building permits");
 });
 
@@ -2339,6 +2339,7 @@ test("explains the dots only while they are on the map", async ({ page }) => {
   await open(page, { streets });
   await search(page);
   const note = page.getByText("Dots mark the blocks with the most street requests");
+  await expect(note).toContainText("Only requests inside the circle count.");
   await expect(note).toBeVisible();
   await onMap(page, "Parks").check();
   await expect(note).toHaveCount(0);
@@ -2448,6 +2449,20 @@ test("leaves out the transit charts where there is no service", async ({ page })
   await search(page);
   await expect(transitCard(page)).toContainText("0 scheduled trips");
   await expect(transitCard(page).getByText("Trips by hour")).toHaveCount(0);
+});
+
+test("shows the chosen topic of the map in high contrast mode", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await open(page);
+  await search(page);
+  await onMap(page, "Parks").check();
+  const colors = await page
+    .locator(".pills label")
+    .evaluateAll((pills) =>
+      pills.map((pill) => [pill.textContent, getComputedStyle(pill).backgroundColor]),
+    );
+  const chosen = colors.find(([name]) => name === "Parks")![1];
+  expect(colors.filter(([, color]) => color === chosen)).toHaveLength(1);
 });
 
 test("shows every hour in high contrast mode", async ({ page }) => {
@@ -3305,7 +3320,13 @@ test("moves between the map and an address, which never enters the URL", async (
 
 test("opens a neighborhood from the map, then shows its busiest blocks", async ({ page }) => {
   const asked: URLSearchParams[] = [];
+  // As tall as the tallest real one, about, because the API limits the view.
+  const neighborhoods = HOODS.neighborhoods.map((one, i) => ({
+    ...one,
+    outline: box(-122.4 + i * 0.05, 47.573, -122.35 + i * 0.05, 47.627),
+  }));
   await open(page, {
+    outlines: (route) => route.fulfill({ json: { ...HOODS, neighborhoods } }),
     blocks: (route) => {
       const query = new URL(route.request().url()).searchParams;
       asked.push(query);
@@ -3351,11 +3372,14 @@ test("opens a neighborhood from the map, then shows its busiest blocks", async (
   // All of Broadway, whatever part of it is in view.
   expect(Object.fromEntries(asked[0])).toEqual({
     days: "90",
-    south: "47.55000",
+    south: "47.57300",
     west: "-122.35000",
-    north: "47.65000",
+    north: "47.62700",
     east: "-122.30000",
   });
+  const [query] = asked;
+  expect(Number(query.get("north")) - Number(query.get("south"))).toBeLessThanOrEqual(0.06);
+  expect(Number(query.get("east")) - Number(query.get("west"))).toBeLessThanOrEqual(0.1);
   const popup = page.locator(".maplibregl-popup:not(.tip)");
   await expect(async () => {
     const { x, y } = await middle();

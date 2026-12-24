@@ -155,10 +155,10 @@ const MEASURES: Record<
 };
 const KEYS = Object.keys(MEASURES) as Measure[];
 
-/** What to call the figures on show: the kind picked, or the whole measure. */
 /** While they load, so the neighborhood is not tinted first. */
 const NO_DOTS: Dot[] = [];
 
+/** What to call the figures on show: the kind picked, or the whole measure. */
 function titleOf(measure: Measure, kind: string | null) {
   const { title } = MEASURES[measure];
   if (kind && measure === "homes")

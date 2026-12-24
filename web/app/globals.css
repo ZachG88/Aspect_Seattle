@@ -1653,7 +1653,7 @@ main:has(.city) {
 }
 
 @media (forced-colors: active) {
-  :is(.period input:checked + span, .suggest [aria-selected="true"]) {
+  :is(.period input:checked + span, .pills label:has(:checked), .suggest [aria-selected="true"]) {
     color: HighlightText;
     background: Highlight;
     forced-color-adjust: none;

@@ -98,11 +98,11 @@ const CALL_COLOR = "#9a3412";
 const PARK_COLOR = "#5f8f1f";
 /** How dark each range is, by its lowest count. Pale, so streets still show. */
 const CALL_RANGES = [
-  { atLeast: 20, label: "20 to 49", opacity: 0.05 },
-  { atLeast: 50, label: "50 to 99", opacity: 0.1 },
-  { atLeast: 100, label: "100 to 199", opacity: 0.17 },
-  { atLeast: 200, label: "200 to 499", opacity: 0.25 },
-  { atLeast: 500, label: "500 or more", opacity: 0.34 },
+  { atLeast: 20, label: "20 to 49", opacity: 0.07 },
+  { atLeast: 50, label: "50 to 99", opacity: 0.15 },
+  { atLeast: 100, label: "100 to 199", opacity: 0.24 },
+  { atLeast: 200, label: "200 to 499", opacity: 0.34 },
+  { atLeast: 500, label: "500 or more", opacity: 0.45 },
 ];
 
 /** Corners of a square, as the map library wants them. */
@@ -648,7 +648,7 @@ export default function LayerMap(props: Props) {
       {topic === "streets" && !failed && (
         <p className="hint">
           {dots.length
-            ? "Dots mark the blocks with the most street requests, ten at most. A bigger dot means more. Select one for its count."
+            ? "Dots mark the blocks with the most street requests, ten at most. A bigger dot means more. Select one for its count. Only requests inside the circle count."
             : "No block stands out for street requests in this period."}
         </p>
       )}
