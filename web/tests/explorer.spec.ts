@@ -4678,7 +4678,7 @@ test("compares shops and restaurants for an address and neighborhoods", async ({
   await expect(shopsRow.getByRole("listitem")).toHaveText([
     "ABallard1,211 in all, 150 per square mile.Restaurants: 86. Coffee, snacks and bakeries: 0. Bars: 0. Grocery and convenience stores: 0. Other shops: 1,125.",
     "BMadison Park0 in all, 0 per square mile.Restaurants: 0. Coffee, snacks and bakeries: 0. Bars: 0. Grocery and convenience stores: 0. Other shops: 0.",
-    "C1 PINE ST1,166 in all.Restaurants: 90. Coffee, snacks and bakeries: 12. Bars: 7. Grocery and convenience stores: 1. Other shops: 1,056.",
+    "C1 PINE ST1,166 within 0.5 miles.Restaurants: 90. Coffee, snacks and bakeries: 12. Bars: 7. Grocery and convenience stores: 1. Other shops: 1,056.",
   ]);
   await expect(shopsRow).toContainText("The middle Seattle address has 30 within 0.5 miles.");
   await expect(shopsRow).toContainText("The middle neighborhood has 36 per square mile.");
