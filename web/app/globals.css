@@ -1953,3 +1953,89 @@ main:has(.city) {
 .area-card h3 .icon {
   color: var(--soft);
 }
+
+.find {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.back {
+  display: inline-block;
+  padding: 0.25rem 0;
+}
+
+/* Picking what you want nearby. */
+.wants,
+.match-list {
+  margin: 0.75rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.wants button {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 1rem 0.4rem 0.8rem;
+  color: var(--ink);
+  background: var(--paper);
+  border-color: var(--edge);
+  border-radius: 999px;
+}
+
+.wants button:disabled {
+  color: var(--soft);
+  border-style: dashed;
+  cursor: default;
+}
+
+.wants button[aria-pressed="true"] {
+  color: var(--paper);
+  background: #1f7a5c;
+  border-color: #1f7a5c;
+}
+
+.match-list li {
+  border-top: 1px solid var(--line);
+}
+
+.panel .match-list button {
+  display: block;
+  width: calc(100% + 1.4rem);
+  margin: 3px -0.7rem;
+  padding: 0.5rem 0.7rem;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  text-align: left;
+}
+
+.panel .match-list button:hover {
+  background: var(--tint);
+  box-shadow: none;
+}
+
+.panel .match-list button:focus-visible {
+  outline-offset: -3px;
+}
+
+.rules {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+@media (forced-colors: active) {
+  .wants button[aria-pressed="true"] {
+    color: HighlightText;
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}

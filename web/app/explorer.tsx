@@ -18,6 +18,7 @@ import AttractionsCard from "./attractions-card";
 import { SourceNote } from "./card-parts";
 import ChangeCard from "./change-card";
 import City, { openNeighborhood, openSurprise, useCityData, useHash } from "./city";
+import { findHash, wantsIn } from "./find";
 import { findNeighborhoods, neighborhoodAt, slug } from "./city-figures";
 import Comparison, { MAX_PLACES, PlaceList } from "./comparison";
 import FireCard from "./fire-card";
@@ -25,7 +26,7 @@ import BusinessesCard from "./businesses-card";
 import ForSaleCard from "./for-sale-card";
 import { HomeCard } from "./homes";
 import RentsCard from "./rents-card";
-import { CompareIcon, MapIcon, Mark, SurpriseIcon } from "./icons";
+import { CompareIcon, MapIcon, Mark, SearchIcon, SurpriseIcon } from "./icons";
 import type { Shown } from "./layer-map";
 import { linesNear } from "./map-extras";
 import ParksCard from "./parks-card";
@@ -74,6 +75,11 @@ export default function Explorer() {
   /** The last thing looked at on the map. */
   const [mapHash, setMapHash] = useState("");
   if (hash !== COMPARE && hash !== ADDRESS && hash !== mapHash) setMapHash(hash);
+  /** What was being looked for, to come back to from a neighborhood. */
+  const wants = useMemo(() => wantsIn(mapHash), [mapHash]);
+  const [picks, setPicks] = useState("");
+  if (wants && mapHash !== picks) setPicks(mapHash);
+  else if (!mapHash && picks) setPicks("");
   /** Until something is opened, the page says how to begin. */
   const [started, setStarted] = useState(false);
   if (hash && !started) setStarted(true);
@@ -601,12 +607,27 @@ export default function Explorer() {
             key={round}
             data={city}
             selected={neighborhood}
+            wants={wants}
+            back={picks}
             days={days}
             focus={mapFocus}
             welcome={
               <>
                 {welcome}
-                {surpriseMe && <div className="actions">{surpriseMe}</div>}
+                {surpriseMe && !wants && (
+                  <div className="actions">
+                    {surpriseMe}
+                    <a className="button quiet-button find" href={`#${findHash([])}`}>
+                      <SearchIcon />
+                      Find your kind of place
+                    </a>
+                  </div>
+                )}
+                {wants && (
+                  <a className="back" href="#">
+                    All of Seattle
+                  </a>
+                )}
               </>
             }
             actions={actions}

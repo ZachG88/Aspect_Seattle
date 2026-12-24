@@ -365,6 +365,25 @@ The short list at the top of a neighborhood's panel. Fixed rules in `web/app/cha
 - **Next door:** neighborhoods whose [outlines](#neighborhoods) come within 5 meters of each other, some of which meet only over water. The arrow points from one name to the other on the map.
 - **Surprise me:** any neighborhood, at random, apart from the ones seen most recently. Nothing is stored or sent.
 
+## Finding a kind of place
+
+"Find your kind of place" on the main map lights up the neighborhoods that have everything someone picks. Fixed rules in `web/app/find.ts` turn each pick into a yes or no, from figures the site already shows. Nothing is added up into a score, and matches are listed in alphabetical order.
+
+| Pick | What counts |
+|---|---|
+| A view, a farmers market, a museum or sight, a library | At least one on [our lists](#places-to-visit) |
+| A play area | At least one [park with a play area](#parks) |
+| Lots of park | A larger share of its area is park than in the middle neighborhood |
+| Plenty of coffee, plenty to eat, a night out, groceries | More coffee shops and bakeries, restaurants, bars, or groceries than the middle neighborhood |
+| Lots of transit | More weekday trips near a typical address than the middle Seattle address has |
+| Lower home prices | A median price of all homes sold below the city's. A neighborhood with [too few sales](#home-sales) does not match, and the page says why |
+
+- Figures are compared as they are shown, so two that look equal are equal.
+- The page states the rule behind each pick, and the figure for each match.
+- If nothing or little matches, neighborhoods that lack just one thing are listed apart, with what they lack.
+- Counts are plain counts, so a large neighborhood matches more often.
+- Picks are kept in the page's address, so they can be shared. They never include a street address.
+
 ## Neighborhoods
 
 Checked 2026-12-23. The main map counts permits, street requests, and fire and medical calls in each neighborhood. Zach approved this on 2026-12-22 (Pacific).

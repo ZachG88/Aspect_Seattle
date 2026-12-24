@@ -81,8 +81,10 @@ import {
 } from "./city-figures";
 import { nextDoor, standsOut, surprise } from "./character";
 import { AreaHomes, HOMES_LEFT_OUT, HOMES_NOTE, KindChoice, pick } from "./homes";
-import { ArrowIcon, LAYER_ICONS } from "./icons";
+import { ArrowIcon, LAYER_ICONS, SurpriseIcon } from "./icons";
 import { PARK_ROWS, PARKS_CAVEAT } from "./parks-card";
+import Finder from "./finder";
+import { findHash, findPlaces, rules, type Want } from "./find";
 import Shape from "./shape";
 import { summarizeNeighborhood } from "./summary";
 import {
@@ -246,6 +248,12 @@ export const openNeighborhood = (name: string | null) => {
   window.location.hash = name ? slug(name) : "";
 };
 
+/** Changing what is picked is one stop for the back button, not one for each. */
+function changePicks(wants: Want[]) {
+  history.replaceState(history.state, "", `#${findHash(wants)}`);
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+}
+
 /** Neighborhoods already seen, so a surprise is one. Forgotten on reload. */
 const seen: string[] = [];
 
@@ -254,10 +262,19 @@ export function openSurprise(all: Neighborhood[]) {
   if (next) openNeighborhood(next.name);
 }
 
+/** Where a neighborhood has everything picked, and where it does not. */
+const foundColors = (picked: number) => [
+  { color: "#1f7a5c", label: picked === 1 ? "Has it" : "Has it all" },
+  ...(picked > 1 ? [{ color: "#b9d6c4", label: "One thing short" }] : []),
+  { color: "#e6e4dc", label: picked === 1 ? "Does not" : "More missing" },
+];
+
 /** A map of the whole city, and a panel with the figures behind its colors. */
 export default function City({
   data,
   selected,
+  wants,
+  back,
   days,
   focus,
   welcome,
@@ -267,6 +284,10 @@ export default function City({
   data: CityData;
   /** The neighborhood that is open. */
   selected: Neighborhood | null;
+  /** What is being looked for. Null while the map shows a layer. */
+  wants: Want[] | null;
+  /** The view of the whole city to go back to from a neighborhood. */
+  back: string;
   days: number;
   /** Goes up each time the keyboard should move to the panel's title. */
   focus: number;
@@ -300,8 +321,32 @@ export default function City({
     data.businesses && "data" in data.businesses ? data.businesses.data : null;
   const layer = layers.find(({ key }) => key === measure);
 
+  const by = useMemo(
+    () =>
+      rules({ transit: trips, parks: green, attractions: sights, businesses: shops, homes }),
+    [trips, green, sights, shops, homes],
+  );
+  const found = useMemo(
+    () => findPlaces(neighborhoods ?? [], wants ?? [], by),
+    [neighborhoods, wants, by],
+  );
+
+  /** Leaves out what is not loaded, as the finder does. */
+  const asked = (wants ?? []).filter((want) => by[want]).length;
+
   const shades = useMemo(() => {
     const result: Record<string, Shade> = {};
+    if (wants) {
+      const full = new Set(found.full.map(({ one }) => one.name));
+      const near = new Set(found.near.map(({ one }) => one.name));
+      const colors = foundColors(asked);
+      const [all, short, rest] = [colors[0], colors[1], colors.at(-1)!];
+      for (const { name } of neighborhoods ?? []) {
+        const { color, label } = full.has(name) ? all : near.has(name) ? short : rest;
+        result[name] = { color, text: asked ? label : "" };
+      }
+      return result;
+    }
     for (const { name } of neighborhoods ?? []) {
       const figures = layer?.neighborhoods[name];
       result[name] =
@@ -318,7 +363,7 @@ export default function City({
                   : changeShade(kind ? figures?.by_kind[kind] : figures);
     }
     return result;
-  }, [neighborhoods, layer, trips, green, sights, shops, homes, measure, kind]);
+  }, [neighborhoods, layer, trips, green, sights, shops, homes, measure, kind, wants, asked, found]);
 
   /** What the list is sorted by, and what the first line names the highest of. */
   const figure = (name: string) => {
@@ -332,7 +377,7 @@ export default function City({
     return (kind ? figures?.by_kind[kind] : figures)?.change;
   };
 
-  const zoomedIn = view !== null && measure === "service_requests";
+  const zoomedIn = view !== null && measure === "service_requests" && !wants;
   useEffect(() => {
     if (!zoomedIn) {
       setBlocks(null);
@@ -378,6 +423,7 @@ export default function City({
   }, [focus]);
 
   function choose(next: Measure) {
+    if (wants) window.location.hash = "";
     if (next === measure) return;
     setMeasure(next);
     setKind(null);
@@ -385,6 +431,7 @@ export default function City({
 
   let problem: string | null = null;
   if (outlines && "error" in outlines) problem = outlines.error;
+  else if (wants) problem = null; // The finder says what it has to leave out.
   else if (measure === "transit" && transit && "error" in transit)
     problem = transit.error;
   else if (measure === "parks" && parks && "error" in parks) problem = parks.error;
@@ -425,12 +472,12 @@ export default function City({
             hot={hot}
             squares={squares}
             routes={
-              measure === "transit" && lines && "data" in lines
+              !wants && measure === "transit" && lines && "data" in lines
                 ? lines.data.routes
                 : null
             }
             stations={
-              measure === "fire_calls" && stations && "data" in stations
+              !wants && measure === "fire_calls" && stations && "data" in stations
                 ? stations.data.stations
                 : null
             }
@@ -447,7 +494,7 @@ export default function City({
             <button
               key={key}
               type="button"
-              aria-pressed={key === measure}
+              aria-pressed={!wants && key === measure}
               onClick={() => choose(key)}
             >
               <LayerIcon measure={key} />
@@ -455,7 +502,20 @@ export default function City({
             </button>
           ))}
         </div>
-        {neighborhoods && !problem && (
+        {neighborhoods && asked > 0 && (
+          <div className="legend-box">
+            <strong>Where you can find what you picked</strong>
+            <ul>
+              {foundColors(asked).map(({ color, label }) => (
+                <li key={label}>
+                  <span style={{ background: color }} aria-hidden="true" />
+                  {label}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {neighborhoods && !problem && !wants && (
           <Legend
             measure={measure}
             kind={kind}
@@ -491,8 +551,12 @@ export default function City({
         </button>
         {!selected && welcome}
         {selected && (
-          <button type="button" className="plain" onClick={() => openNeighborhood(null)}>
-            All of Seattle
+          <button
+            type="button"
+            className="plain"
+            onClick={() => (window.location.hash = back)}
+          >
+            {back ? "Back to what you picked" : "All of Seattle"}
           </button>
         )}
         <div className={selected ? "hero" : undefined}>
@@ -500,7 +564,9 @@ export default function City({
           <h2 ref={title} tabIndex={-1}>
             {selected
               ? breakable(selected.name)
-              : `${titleOf(measure, kind)} across Seattle`}
+              : wants
+                ? "Find your kind of place"
+                : `${titleOf(measure, kind)} across Seattle`}
           </h2>
           {selected && (
             <p>
@@ -511,7 +577,7 @@ export default function City({
           )}
         </div>
         {selected && actions}
-        {!selected && !problem && (
+        {!selected && !problem && !wants && (
           <Lead
             measure={measure}
             kind={kind}
@@ -534,13 +600,46 @@ export default function City({
           />
         )}
         {selected && <h3 className="part">What is changing</h3>}
-        {period}
+        {!wants && period}
         {problem && (
           <p className="warning" role="status">
             {problem.replace(/\.$/, "")}. You can still search for an address.
           </p>
         )}
-        {problem && !(selected && counts && transit && parks && !waiting) ? null : !neighborhoods ||
+        {wants && neighborhoods ? (
+          (["transit", "parks", "attractions", "businesses", "homes"] as const).some(
+            (key) => !data[key],
+          ) ? (
+            <p role="status">Loading…</p>
+          ) : (
+            <Finder
+              wants={wants}
+              by={by}
+              found={found}
+              onToggle={(want) =>
+                changePicks(
+                  wants.includes(want)
+                    ? wants.filter((one) => one !== want)
+                    : [...wants, want],
+                )
+              }
+              onOpen={(one) => openNeighborhood(one.name)}
+              onHot={setHot}
+              surprise={
+                <div className="actions">
+                  <button
+                    type="button"
+                    className="quiet-button surprise"
+                    onClick={() => openSurprise(found.full.map(({ one }) => one))}
+                  >
+                    <SurpriseIcon />
+                    Surprise me with one
+                  </button>
+                </div>
+              }
+            />
+          )
+        ) : problem && !(selected && counts && transit && parks && !waiting) ? null : !neighborhoods ||
           !counts ||
           !transit ||
           !parks ||
