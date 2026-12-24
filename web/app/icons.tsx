@@ -61,6 +61,22 @@ export const LAYER_ICONS = {
   building_permits: icon(<path d="M4 20h16M7 20V8m10 12V8M4 8h16M7 8l5-4 5 4M7 14h10" />),
 };
 
+/** One for each thing to look for. Those not here use their layer's. */
+export const WANT_ICONS = {
+  view: icon(<path d="m2.5 19 6.5-10 4 6 2.5-3.5L21.5 19zM17 6h.01" />),
+  parks: LAYER_ICONS.parks,
+  play: icon(<path d="M5 20 8 4h8l3 16M10 4v9m4-9v9M9 13h6" />),
+  coffee: LAYER_ICONS.businesses,
+  food: icon(<path d="M7 3v18M4.5 3v5a2.5 2.5 0 0 0 5 0V3M17 21V3c-2.5 1.5-3.5 4-3.5 8H17" />),
+  bars: icon(<path d="M5 4h14l-7 8zM12 12v8m-4 0h8" />),
+  groceries: icon(<path d="M5 8h14l-1 12H6zM9 8V7a3 3 0 0 1 6 0v1" />),
+  market: icon(<path d="M4 10 6 4h12l2 6zM5.5 10v10h13V10M10 20v-5h4v5" />),
+  museum: icon(<path d="M4 9l8-5 8 5zM6 9v8m4-8v8m4-8v8m4-8v8M4 20h16" />),
+  library: icon(<path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zm0 0v14" />),
+  transit: LAYER_ICONS.transit,
+  price: LAYER_ICONS.homes,
+};
+
 /** Mount Rainier over the Sound. */
 export function Mark() {
   return (

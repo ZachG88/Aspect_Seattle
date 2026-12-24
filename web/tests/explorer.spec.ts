@@ -4776,13 +4776,14 @@ test("says how many neighborhoods have less, and names an area once", async ({ p
           neighborhoods: Object.fromEntries(
             names.map((name, i) => [
               name,
-              { parks: 0, small_parks: 0, restrooms: 0, share: 0, play_areas: [4, 1, 0, 0, 0][i] },
+              { parks: 0, small_parks: 0, restrooms: 0, share: [0.1, 0.3, 0.2, 0.2, 0.4][i], play_areas: [4, 1, 0, 0, 0][i] },
             ]),
           ),
         },
       }),
   });
   await expect(standsOut(page).getByRole("listitem")).toHaveText([
+    "30% of it is park 3 of the other 4 neighborhoods have less",
     "1 park with a play area 3 of the other 4 neighborhoods have none",
   ]);
   await expect(panel(page)).toContainText("Part of the Central Area. 1.3 square miles.");
@@ -4822,4 +4823,95 @@ test("a surprise opens another neighborhood each time", async ({ page }) => {
     before = await heading.textContent();
     expect(["Ballard", "Broadway", "Madison Park"]).toContain(before);
   }
+});
+
+const wants = (page: Page) => panel(page).getByRole("list", { name: "What you want" });
+const matches = (page: Page) => panel(page).getByRole("list", { name: "Matches" });
+
+test("finds neighborhoods that have everything picked, and goes back to them", async ({ page }) => {
+  await open(page);
+  await panel(page).getByRole("link", { name: "Find your kind of place" }).click();
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Find your kind of place");
+  await wants(page).getByRole("button", { name: "A play area" }).click();
+  await expect(panel(page)).toContainText("2 neighborhoods have it.");
+  await expect(matches(page).getByRole("listitem")).toHaveText([
+    "Ballard 3 parks with a play area",
+    "Broadway 2 parks with a play area",
+  ]);
+  // The keyboard stays on what was picked, so more can be added.
+  await expect(wants(page).getByRole("button", { name: "A play area" })).toBeFocused();
+  await wants(page).getByRole("button", { name: "A view" }).click();
+  await expect(panel(page)).toContainText("1 neighborhood has both.");
+  await expect(matches(page).getByRole("listitem")).toHaveText([
+    "Ballard 2 viewpoints, 3 parks with a play area",
+  ]);
+  await expect(
+    panel(page).getByRole("list", { name: "Just one thing short" }).getByRole("listitem"),
+  ).toHaveText(["Broadway Missing a view: 0 viewpoints. 2 parks with a play area"]);
+  await expect(page.locator(".legend-box li")).toHaveText([
+    "Has it all",
+    "One thing short",
+    "More missing",
+  ]);
+  await expect(page).toHaveURL(/#find\/view\+play$/);
+
+  await matches(page).getByRole("button", { name: /^Ballard/ }).click();
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Ballard");
+  await panel(page).getByRole("button", { name: "Back to what you picked" }).click();
+  await expect(wants(page).getByRole("button", { pressed: true })).toHaveText(["A view", "A play area"]);
+
+  // A layer's tab leaves the finder.
+  await tab(page, "Parks").click();
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Parks across Seattle");
+});
+
+test("says what the finder leaves out when a layer fails", async ({ page }) => {
+  await open(page, {
+    path: "/#find/view+play",
+    hoodAttractions: (route) => route.fulfill({ status: 500, json: {} }),
+  });
+  await expect(panel(page)).toContainText("Not loaded, so left out: a view.");
+  await expect(panel(page)).toContainText("2 neighborhoods have it.");
+  await expect(wants(page).getByRole("button", { name: "A library" })).toBeDisabled();
+});
+
+test("does not call a place without a price a no", async ({ page }) => {
+  // The city's median is $640,000. Madison Park had 9 sales, too few for a price.
+  await open(page, { path: "/#find/price" });
+  await expect(matches(page).getByRole("listitem")).toHaveText([
+    "Ballard $540,000 median home price",
+  ]);
+  const why =
+    "1 neighborhood had too few sales to say about lower home prices, so it is left out.";
+  await expect(panel(page)).toContainText(why);
+  const key = page.locator(".legend-box");
+  await expect(key.getByRole("listitem")).toHaveText(["Has it", "Does not"]);
+  await expect(key).toContainText("Striped: too few sales to say.");
+  await wants(page).getByRole("button", { name: "A library" }).click();
+  await expect(panel(page)).toContainText(why);
+  await expect(
+    panel(page).getByRole("list", { name: "Just one thing short" }),
+  ).not.toContainText("Missing lower home prices: too few");
+  // Without that pick there is nothing left unsaid.
+  await wants(page).getByRole("button", { name: "Lower home prices" }).click();
+  await expect(panel(page)).not.toContainText("too few sales");
+  await expect(key).not.toContainText("Striped");
+});
+
+test("moves the keyboard to the finder's title, and back to the map's", async ({ page }) => {
+  await open(page);
+  await panel(page).getByRole("link", { name: "Find your kind of place" }).focus();
+  await page.keyboard.press("Enter");
+  const title = panel(page).getByRole("heading", { level: 2 });
+  await expect(title).toHaveText("Find your kind of place");
+  await expect(title).toBeFocused();
+  await panel(page).getByRole("link", { name: "All of Seattle" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(title).toHaveText("Street requests across Seattle");
+  await expect(title).toBeFocused();
+  // A tab that leaves the finder keeps the keyboard.
+  await panel(page).getByRole("link", { name: "Find your kind of place" }).click();
+  await tab(page, "Parks").click();
+  await expect(title).toHaveText("Parks across Seattle");
+  await expect(tab(page, "Parks")).toBeFocused();
 });
