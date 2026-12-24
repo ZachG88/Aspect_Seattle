@@ -519,8 +519,8 @@ Checked 2026-12-23. The card, the main map and the comparison count everyday pla
 
 - **Nearby:** licenses whose point is within half a mile of the address, in a straight line.
 - **Middle Seattle address:** the same 2,000 sampled addresses as the transit card. We count each kind, and all kinds together, near every one and take the middle value: 30 in all, and 12, 2, 1, 3 and 11 in the order above. Each middle can be a different address, so they do not add up.
-- **Edge of the city:** few places outside Seattle hold a city license (42 of the 5,189), so counts near the city limits are low.
-- **In a neighborhood:** licenses whose point is inside its outline, or outside every outline and nearest to it within 25 meters, the [same rule](#neighborhoods) as for permits. One on a shared border counts for the first name in the alphabet. On 2026-12-23 that placed 5,149 of the 5,189; the other 42 are outside the city.
+- **Edge of the city:** few places outside Seattle hold a city license (40 of the 5,189), so counts near the city limits are low.
+- **In a neighborhood:** licenses whose point is inside its outline, or outside every outline and nearest to it within 25 meters, the [same rule](#neighborhoods) as for permits. One on a shared border counts for the first name in the alphabet. On 2026-12-23 that placed 5,149 of the 5,189; the other 40 are more than 25 meters outside the city.
 - **Per square mile:** the map colors all kinds together for each square mile, rounded to a whole number, because neighborhoods differ so much in size. The area includes any lake inside the outline. The middle neighborhood has 29 in all and 36 per square mile. Pike-Market, which is tiny, has the most: 2,938.
 - **No past years:** the list shows licenses as they are now.
 
