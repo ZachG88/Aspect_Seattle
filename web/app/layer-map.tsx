@@ -70,11 +70,11 @@ type Props = {
 
 /** One is shown at a time, so the map stays easy to read. */
 const CHOICES = {
-  streets: "Street requests",
-  fire: "Fire and medical",
-  transit: "Transit",
   parks: "Parks",
+  transit: "Transit",
   places: "Places",
+  fire: "Fire and medical",
+  streets: "Street requests",
   permits: "Permits",
 };
 export type Shown = keyof typeof CHOICES;

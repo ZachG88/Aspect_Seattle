@@ -328,6 +328,17 @@ Checked 2026-12-23. This is a phase 2 layer. It gives the number of homes listed
 - **Two zip codes have no count:** 98134 (SoDo) and 98195 (the University of Washington), with about 2,100 addresses, or 1%. The card says that Zillow gives none.
 - **Zillow's own listings.** Homes sold without being listed there are not counted.
 
+## The order of topics
+
+Zach asked on 2026-12-24 for home prices first, and the rest by what people are interested in. The map of Seattle, a neighborhood's page, an address's page and the comparison share one order: home prices, shops and restaurants, parks, transit, places to visit, fire and medical, street requests, building permits. Homes for sale and rents follow home prices on an address's page.
+
+It rests on two surveys of renters across the country, checked 2026-12-24. Neither is about Seattle or home buyers.
+
+- [Apartments.com, May 2026](https://www.apartments.com/blog/renters-are-more-likely-to-search-for-apartments-near-grocery-stores-than-friends-and-family): what renters want nearby. Grocery stores 47%, parks 29%, restaurants and cafes 28%, public transportation 25%, entertainment such as museums 9%.
+- [Zillow, 2024](https://www.zillow.com/research/renters-housing-trends-report-2024-34387): what recent renters call very or extremely important. A walkable neighborhood 55%, close to shopping, services or leisure 53%, close to public transportation 33%.
+
+**Inference:** neither survey asked about fire calls, street requests or permits, so those come last, with permits after living conditions as before.
+
 ## What counts as unusual
 
 Zach approved this rule on 2026-12-22 (Pacific). It covers permits, street requests, and fire and medical calls, for the last 30, 60, 90 and 365 days. Transit has no past data. The code is in `api/changes.py` and `ingest/change_ranges.py`.
