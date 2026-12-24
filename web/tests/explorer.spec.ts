@@ -5028,6 +5028,39 @@ test("plays a guessing game, and says where to go next", async ({ page }) => {
   await expect(game.locator(".visited").getByRole("listitem")).toHaveCount(rounds);
   await game.getByRole("button", { name: "Play again" }).click();
   await expect(choices.first()).toBeEnabled();
+  await expect(game.getByRole("heading", { level: 3 })).toBeFocused();
+});
+
+test("shows each question from the top on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  // Enough places for all six questions.
+  const [first] = HOODS.neighborhoods;
+  const neighborhoods = Array.from({ length: 8 }, (_, i) => ({ ...first, name: `Place ${i}` }));
+  await open(page, {
+    path: "/",
+    outlines: (route) => route.fulfill({ json: { ...HOODS, neighborhoods } }),
+  });
+  const play = page.getByRole("link", { name: "Play" });
+  await play.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(300);
+  await play.click();
+  const game = page.locator(".play");
+  const bar = (await page.locator(".top").boundingBox())!.height;
+  const seen = async (part: string) => {
+    const box = (await game.locator(part).boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(bar);
+    expect(box.y + box.height).toBeLessThanOrEqual(667);
+  };
+  await expect(game.getByRole("heading", { level: 2 })).toBeFocused();
+  await seen("h2");
+  for (let round = 1; round <= 4; round++) {
+    await seen(".city-shape");
+    await seen("h3");
+    await game.locator(".choices button").first().click();
+    await game.getByRole("button", { name: "Next" }).click();
+    await expect(game.getByRole("heading", { level: 3 })).toBeFocused();
+  }
+  await seen(".city-shape");
 });
 
 test("says so when the game has no neighborhoods to ask about", async ({ page }) => {

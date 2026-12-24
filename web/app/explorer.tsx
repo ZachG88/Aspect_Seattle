@@ -327,6 +327,8 @@ export default function Explorer() {
   useEffect(() => {
     // An address has no title to go to until a search left behind is dropped.
     if (page === before.current || (view === "address" && !current)) return;
+    // The first page is long, and the next one would open as far down.
+    if (before.current === "home") scrollTo(0, 0);
     before.current = page;
     if (page === "map") setMapFocus((count) => count + 1);
     else title.current?.focus({ preventScroll: true });

@@ -51,6 +51,7 @@ export default function Play({
       ) : (
         <Rounds
           key={round}
+          again={round > 0}
           questions={questions}
           neighborhoods={neighborhoods}
           onAgain={() => setRound(round + 1)}
@@ -75,9 +76,12 @@ export default function Play({
 function Rounds({
   questions,
   neighborhoods,
+  again,
   onAgain,
 }: {
   questions: Question[];
+  /** Whether a game came before, so the keyboard goes to the new one. */
+  again: boolean;
   neighborhoods: Neighborhood[];
   onAgain: () => void;
 }) {
@@ -90,15 +94,20 @@ function Rounds({
   useEffect(() => {
     if (guess !== undefined) next.current?.focus();
   }, [guess]);
-  const first = useRef(true);
+  const top = useRef<HTMLElement>(null);
+  const started = useRef(again);
   useEffect(() => {
-    if (!first.current) ask.current?.focus();
-    first.current = false;
+    if (started.current) {
+      ask.current?.focus({ preventScroll: true });
+      // From the top, so a phone shows the map too.
+      top.current?.scrollIntoView();
+    }
+    started.current = true;
   }, [at]);
 
   if (at === questions.length)
     return (
-      <section className="card result" aria-labelledby="result-title">
+      <section ref={top} className="card result" aria-labelledby="result-title">
         <h3 id="result-title" ref={ask} tabIndex={-1}>
           You got {right} of {questions.length}
         </h3>
@@ -125,9 +134,9 @@ function Rounds({
   const { ask: text, shown, clue, choices, answer, because } = questions[at];
   const lit = shown ? [shown] : guess === undefined ? [] : [answer];
   return (
-    <section className="card round" aria-labelledby="question">
+    <section ref={top} className="card round" aria-labelledby="question">
       <div className="round-map">
-        <CityShape neighborhoods={neighborhoods} lit={lit} />
+        <CityShape neighborhoods={neighborhoods} lit={lit} ringed />
       </div>
       <div>
         <ol className="progress" aria-label="Rounds">
