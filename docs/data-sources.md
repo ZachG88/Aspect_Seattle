@@ -376,10 +376,11 @@ The short list at the top of a neighborhood's panel. Fixed rules in `web/app/cha
 | Lots of park | A larger share of its area is park than in the middle neighborhood |
 | Plenty of coffee, plenty to eat, a night out, groceries | More coffee shops and bakeries, restaurants, bars, or groceries than the middle neighborhood |
 | Lots of transit | More weekday trips near a typical address than the middle Seattle address has |
-| Lower home prices | A median price of all homes sold below the city's. A neighborhood with [too few sales](#home-sales) does not match, and the page says why |
+| Lower home prices | A median price of all homes sold below the city's. A neighborhood with [too few sales](#home-sales) is left out of the matches, but is not called a no |
 
 - Figures are compared as they are shown, so two that look equal are equal.
 - The page states the rule behind each pick, and the figure for each match.
+- Where there is no figure to go by, the map says "Too few sales to say", in stripes, and the page says how many neighborhoods that is.
 - If nothing or little matches, neighborhoods that lack just one thing are listed apart, with what they lack.
 - Counts are plain counts, so a large neighborhood matches more often.
 - Picks are kept in the page's address, so they can be shared. They never include a street address.

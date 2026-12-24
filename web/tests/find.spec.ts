@@ -48,7 +48,7 @@ const names = (wants: Want[]) => {
   const { full, near } = findPlaces(ALL, wants, rules(HERE));
   return [
     full.map(({ one }) => one.name),
-    near.map(({ one, missing }) => `${one.name} without ${missing}`),
+    near.map(({ one, missing, unknown }) => `${one.name} without ${[...missing, ...unknown]}`),
   ];
 };
 
@@ -75,7 +75,36 @@ test("needs everything picked, and lists what is one thing short", () => {
     [],
     ["Alder without coffee", "Birch without price", "Cedar without price"],
   ]);
-  expect(rules(HERE).price!.figure("Birch")).toBe("too few home sales");
+  expect(rules(HERE).price!.figure("Birch")).toBe("too few sales to say");
+});
+
+test("keeps no figure apart from no", () => {
+  const look = (wants: Want[]) => {
+    const { near, unsure, blank } = findPlaces(ALL, wants, rules(HERE));
+    return {
+      near: near.map(({ one, missing, unknown }) => [one.name, missing, unknown]),
+      unsure: unsure.map(({ one }) => one.name),
+      blank,
+    };
+  };
+  // Birch has no price. Cedar has one, and it is not lower.
+  expect(look(["price"])).toEqual({
+    near: [],
+    unsure: ["Birch"],
+    blank: [{ want: "price", places: 1 }],
+  });
+  expect(look(["price", "coffee"])).toEqual({
+    near: [
+      ["Alder", ["coffee"], []],
+      ["Birch", [], ["price"]],
+      ["Cedar", ["price"], []],
+    ],
+    unsure: ["Birch"],
+    blank: [{ want: "price", places: 1 }],
+  });
+  // Birch has no view and few trips, so it is two short whatever its prices.
+  expect(look(["price", "view", "transit"]).unsure).toEqual([]);
+  expect(look(["view", "coffee"]).blank).toEqual([]);
 });
 
 test("leaves out what is not loaded, and finds nothing until something is picked", () => {
@@ -88,15 +117,16 @@ test("leaves out what is not loaded, and finds nothing until something is picked
 test("states each rule with the figure it uses", () => {
   const found = rules(HERE);
   expect(found.view!.rule).toBe("At least one viewpoint");
-  expect(found.parks!.rule).toBe("More than 4.8% park, the middle neighborhood");
-  expect(found.coffee!.rule).toBe("More than 2 coffee shops and bakeries, the middle neighborhood");
-  expect(found.transit!.rule).toBe("More than 500 trips a weekday, the middle Seattle address");
+  expect(found.parks!.rule).toBe("More than the middle neighborhood, which is 4.8% park");
+  expect(found.coffee!.rule).toBe("More than the middle neighborhood, which has 2 coffee shops and bakeries");
+  expect(found.transit!.rule).toBe("More than the middle Seattle address, which has 500 trips a weekday");
   expect(found.price!.rule).toBe("Median home price below $800,000, the city's");
 });
 
 test("keeps the picks in the address bar", () => {
   expect(findHash(["view", "coffee"])).toBe("find/view+coffee");
   expect(wantsIn("find/coffee+view")).toEqual(["view", "coffee"]);
+  expect(wantsIn("find/view%2Bcoffee")).toEqual(["view", "coffee"]);
   expect(wantsIn("find/coffee+nonsense")).toEqual(["coffee"]);
   expect(wantsIn("find")).toEqual([]);
   expect(wantsIn("ballard")).toBeNull();
