@@ -808,7 +808,7 @@ async function open(page: Page, options: Options = {}) {
     options.fireRoute ??
       ((route) => route.fulfill({ json: { ...FIRE, ...options.fire } })),
   );
-  await page.goto(options.path ?? "/");
+  await page.goto(options.path ?? "/#map");
   return asked;
 }
 
@@ -2995,6 +2995,8 @@ test("moves the keyboard to the search box when the last address goes", async ({
   await expect(page.getByLabel("Add a Seattle address")).toBeFocused();
 });
 
+const welcomeTitle = (page: Page) =>
+  page.getByRole("heading", { name: "Get to know Seattle, one neighborhood at a time" });
 const panel = (page: Page) => page.getByRole("complementary", { name: "Figures" });
 const cityMap = (page: Page) =>
   page.getByRole("region", { name: /^Map of Seattle neighborhoods/ });
@@ -3546,6 +3548,7 @@ test("says how to begin in a line that can be closed", async ({ page }) => {
   // It stays closed after starting over.
   await search(page, "1 PINE ST");
   await page.getByRole("link", { name: "Aspect Seattle" }).click();
+  await page.getByRole("link", { name: "Map", exact: true }).click();
   await expect(panel(page)).toContainText("Street requests across Seattle");
   await expect(intro).toHaveCount(0);
 });
@@ -3703,11 +3706,44 @@ test("starts over from the site's name", async ({ page }) => {
   await compare(page, 2);
   await expect(page.getByRole("link", { name: "Compare 2 places" })).toBeVisible();
   await page.getByRole("link", { name: "Aspect Seattle" }).click();
+  await expect(welcomeTitle(page)).toBeFocused();
+  await expect(page.getByRole("link", { name: "Compare", exact: true })).toBeVisible();
+  expect(new URL(page.url()).hash).toBe("");
+  // The map has started over too.
+  await page.getByRole("link", { name: "Map", exact: true }).click();
   await expect(page.getByRole("region", { name: "About this site" })).toBeVisible();
   await expect(panel(page)).toContainText("Street requests across Seattle");
   await expect(page.getByLabel("90 days")).toBeChecked();
-  await expect(page.getByRole("link", { name: "Compare", exact: true })).toBeVisible();
-  expect(new URL(page.url()).hash).toBe("");
+});
+
+test("starting over forgets what was open and picked", async ({ page }) => {
+  await open(page, { path: "/" });
+  const mood = page.getByRole("link", { name: "Somewhere with a view" });
+  const ballard = page
+    .getByRole("region", { name: "Neighborhoods to wander" })
+    .getByRole("link", { name: "Ballard" });
+  const restart = page.getByRole("link", { name: "Aspect Seattle" });
+  const back = panel(page).getByRole("button", { name: "All of Seattle" });
+
+  await mood.click();
+  await expect(matches(page).getByRole("listitem")).toHaveCount(1);
+  await restart.click();
+  await ballard.click();
+  await expect(back).toBeVisible();
+
+  // The comparison does not lead back to it either.
+  await restart.click();
+  await expect(welcomeTitle(page)).toBeFocused();
+  await page.getByRole("link", { name: "Compare", exact: true }).click();
+  await expect(page.getByText("Back to the map of Seattle")).toBeVisible();
+
+  // The browser's own way back to the first page does the same.
+  await restart.click();
+  await mood.click();
+  await expect(matches(page).getByRole("listitem")).toHaveCount(1);
+  await page.goBack();
+  await ballard.click();
+  await expect(back).toBeVisible();
 });
 
 test("forgets the address when the page reloads, and shows the map", async ({ page }) => {
@@ -4023,6 +4059,7 @@ test("brings back a comparison that starting over cleared", async ({ page }) => 
   await expect(comparison(page).getByRole("heading", { name: "2 places, last 90 days" })).toBeFocused();
   // It is gone once something else has been opened.
   await restart.click();
+  await page.getByRole("link", { name: "Map", exact: true }).click();
   await panel(page).locator(".areas").getByRole("button", { name: "Ballard" }).click();
   await expect(undo).toHaveCount(0);
   // The comparison still offers it, which is where the back button leads.
@@ -4873,6 +4910,98 @@ test("says what the finder leaves out when a layer fails", async ({ page }) => {
   await expect(panel(page)).toContainText("Not loaded, so left out: a view.");
   await expect(panel(page)).toContainText("2 neighborhoods have it.");
   await expect(wants(page).getByRole("button", { name: "A library" })).toBeDisabled();
+});
+
+test("opens on a welcome page, with the map one click away", async ({ page }) => {
+  await open(page, { path: "/" });
+  await expect(welcomeTitle(page)).toBeVisible();
+  await expect(cityMap(page)).toHaveCount(0);
+  const moods = page.getByRole("region", { name: "What are you in the mood for?" });
+  // Only Ballard has a view. Ballard is the only place with a museum, and its
+  // trips (630) beat the middle address (537).
+  await expect(moods.getByRole("link", { name: "Somewhere with a view" })).toContainText(
+    "1 neighborhood",
+  );
+  await expect(moods.getByRole("link", { name: "Museums without the car" })).toContainText(
+    "1 neighborhood",
+  );
+  // Ballard has the only increase from an average of 20 or more.
+  const news = page.getByRole("region", { name: "What is changing" });
+  await expect(news.getByRole("listitem")).toContainText([
+    "Street requests are up most in Ballard, 25% above the 2024–2025 average.",
+  ]);
+  await expect(news).toContainText("Sep 23, 2026 to Dec 21, 2026");
+  // Fire and medical calls are not used to draw people in.
+  await expect(news).not.toContainText("medical");
+
+  await moods.getByRole("link", { name: "Somewhere with a view" }).click();
+  await expect(matches(page).getByRole("listitem")).toHaveText(["Ballard 2 viewpoints"]);
+  await page.goBack();
+  await expect(welcomeTitle(page)).toBeFocused();
+  await page.getByRole("link", { name: "Explore the map" }).click();
+  await expect(cityMap(page)).toBeVisible();
+});
+
+test("offers neighborhoods to wander from the welcome page", async ({ page }) => {
+  await open(page, { path: "/" });
+  const wander = page.getByRole("region", { name: "Neighborhoods to wander" });
+  await expect(wander.getByRole("listitem")).toHaveCount(3);
+  await expect(wander.getByRole("link", { name: "Ballard" })).toContainText(
+    "3 parks with a play area",
+  );
+  await expect(wander.getByRole("link", { name: "Madison Park" })).toContainText(
+    "Part of the Capitol Hill area",
+  );
+  await wander.getByRole("link", { name: "Ballard" }).click();
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Ballard");
+});
+
+test("keeps the neighborhoods to wander until asked for others", async ({ page }) => {
+  // Eight places, so there are four others to show.
+  const [first] = HOODS.neighborhoods;
+  const neighborhoods = Array.from({ length: 8 }, (_, i) => ({ ...first, name: `Place ${i}` }));
+  await open(page, {
+    path: "/",
+    outlines: (route) => route.fulfill({ json: { ...HOODS, neighborhoods } }),
+  });
+  const cards = page
+    .getByRole("region", { name: "Neighborhoods to wander" })
+    .getByRole("listitem")
+    .locator("strong");
+  await expect(cards).toHaveCount(4);
+  const before = await cards.allTextContents();
+  await page.getByRole("link", { name: "Map", exact: true }).click();
+  await expect(cityMap(page)).toBeVisible();
+  await page.goBack();
+  await expect(cards).toHaveText(before);
+  await page.getByRole("button", { name: "Show me others" }).click();
+  await expect(cards.first()).not.toHaveText(before[0]);
+  const after = await cards.allTextContents();
+  expect(after.filter((name) => before.includes(name))).toEqual([]);
+});
+
+test("searches from the welcome page", async ({ page }) => {
+  await open(page, { path: "/" });
+  await search(page);
+  await expect(card(page)).toBeVisible();
+});
+
+test("keeps the welcome page when figures fail, and fits a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 700 });
+  const down = (route: Route) => route.fulfill({ status: 500, json: {} });
+  await open(page, {
+    path: "/",
+    outlines: down,
+    hoodCounts: down,
+    hoodParks: down,
+    hoodBusinesses: down,
+    hoodAttractions: down,
+  });
+  await expect(welcomeTitle(page)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Kids in tow" })).toContainText("See where");
+  await expect(page.getByRole("region", { name: "What is changing" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Surprise me" })).toBeDisabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
 test("does not call a place without a price a no", async ({ page }) => {

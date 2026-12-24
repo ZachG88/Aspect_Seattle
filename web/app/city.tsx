@@ -50,7 +50,7 @@ import {
 } from "./api";
 import { BUSINESSES_CAVEAT } from "./businesses-card";
 import { NotLoaded, PlaceList, PLACES_CAVEAT, PlaceSources } from "./attractions-card";
-import { about, against, baseline, formatPeriod, sameDates, SourceNote, yearRule } from "./card-parts";
+import { about, against, baseline, breakable, formatPeriod, sameDates, SourceNote, yearRule } from "./card-parts";
 import {
   blockColors,
   arrange,
@@ -245,7 +245,7 @@ export const useHash = () =>
   );
 
 export const openNeighborhood = (name: string | null) => {
-  window.location.hash = name ? slug(name) : "";
+  window.location.hash = name ? slug(name) : "map";
 };
 
 /** Changing what is picked is one stop for the back button, not one for each. */
@@ -436,7 +436,7 @@ export default function City({
     if (wants) {
       // The keyboard stays on the tab pressed.
       opened.current = null;
-      window.location.hash = "";
+      openNeighborhood(null);
     }
     if (next === measure) return;
     setMeasure(next);
@@ -574,7 +574,7 @@ export default function City({
           <button
             type="button"
             className="plain"
-            onClick={() => (window.location.hash = back)}
+            onClick={() => (window.location.hash = back || "map")}
           >
             {back ? "Back to what you picked" : "All of Seattle"}
           </button>
@@ -743,19 +743,6 @@ export default function City({
     </div>
   );
 }
-
-/** Lets a long name such as "Harrison/Denny-Blaine" wrap after its slash. */
-const breakable = (name: string) =>
-  name.split("/").map((part, i) => (
-    <Fragment key={part}>
-      {i > 0 && (
-        <>
-          /<wbr />
-        </>
-      )}
-      {part}
-    </Fragment>
-  ));
 
 function LayerIcon({ measure }: { measure: Measure }) {
   const Icon = LAYER_ICONS[measure];
