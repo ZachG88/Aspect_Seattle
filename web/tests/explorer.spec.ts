@@ -2016,9 +2016,12 @@ test("a fire station on top of a square of calls answers the click", async ({ pa
   await search(page);
   await onMap(page, "Fire and medical").check();
   const popup = page.locator(".maplibregl-popup");
-  await clickAt(page, 0.2);
+  // The stations can be drawn a moment after the squares.
+  await expect(async () => {
+    await clickAt(page, 0.2);
+    await expect(popup).toContainText("Fire Station 18", { timeout: 500 });
+  }).toPass({ timeout: 15_000 });
   await expect(popup).toHaveCount(1);
-  await expect(popup).toContainText("Fire Station 18");
 });
 
 test("shows a fire station with its address and the age of the list", async ({ page }) => {
