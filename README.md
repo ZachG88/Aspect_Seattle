@@ -63,7 +63,7 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 
 ### Up next
 
-Making the site more fun to explore, as Zach asked on December 23, 2026: a welcome page with photos of real places in place of the map, a way to find places by what you like, and a short guessing game. The rest of the ideas are under [Also planned](#also-planned).
+Making the site more fun to explore, as Zach asked on December 23, 2026: a welcome page with a drawing of the city, so the site no longer opens on the map, then a short guessing game, then a friendlier address page. Photos of real places need pictures from Zach. The rest of the ideas are under [Also planned](#also-planned).
 
 ### Known gaps
 

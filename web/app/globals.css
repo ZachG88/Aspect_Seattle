@@ -1822,6 +1822,7 @@ main:has(.city) {
 }
 
 .surprise,
+.quiet-button.find,
 .next-door button {
   display: flex;
   align-items: center;
