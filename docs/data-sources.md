@@ -384,6 +384,15 @@ The short list at the top of a neighborhood's panel. Fixed rules in `web/app/cha
 - Counts are plain counts, so a large neighborhood matches more often.
 - Picks are kept in the page's address, so they can be shared. They never include a street address.
 
+## The guessing game
+
+Six questions made in the browser from figures the site already shows (`web/app/game.ts`). Answers are not stored or sent.
+
+- **Which neighborhood is lit up?** Any neighborhood, on a map without names. The other three choices are random. Screen readers get the names of the neighborhoods next to it.
+- **Where would you find a museum or sight?** From [our list](#places-to-visit), unless the name shares a word with its neighborhood or larger area.
+- **Which has more?** Restaurants, coffee shops and bakeries, bars, parks of a quarter acre or more, or weekday transit trips near a typical address. Two neighborhoods are only compared when neither has zero, and one has at least 1.5 times as many and at least 3 more. The answer gives both figures.
+- It never asks about street requests, fire and medical calls, permits or home prices.
+
 ## Neighborhoods
 
 Checked 2026-12-23. The main map counts permits, street requests, and fire and medical calls in each neighborhood. Zach approved this on 2026-12-22 (Pacific).

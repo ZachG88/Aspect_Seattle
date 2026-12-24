@@ -32,6 +32,7 @@ import { linesNear } from "./map-extras";
 import ParksCard from "./parks-card";
 import SearchBox from "./search-box";
 import StreetCard from "./street-card";
+import Play from "./play";
 import { summarizeAddress } from "./summary";
 import TransitCard from "./transit-card";
 import Welcome from "./welcome";
@@ -55,8 +56,11 @@ const PERIODS = [
 const ADDRESS = "address";
 const COMPARE = "compare";
 const MAP = "map";
+const PLAY = "play";
 /** The first page. */
 const HOME = "";
+/** Pages that are not about a place, so nothing goes back to them. */
+const ASIDE = [HOME, PLAY];
 
 /** Offered to someone who has not chosen a place yet. */
 const EXAMPLES = ["Ballard", "Broadway", "Columbia City"];
@@ -75,10 +79,10 @@ export default function Explorer() {
   const hash = useHash();
   /** The last thing looked at that was not the comparison. */
   const [base, setBase] = useState(MAP);
-  if (hash !== COMPARE && hash !== HOME && hash !== base) setBase(hash);
+  if (hash !== COMPARE && !ASIDE.includes(hash) && hash !== base) setBase(hash);
   /** The last thing looked at on the map. */
   const [mapHash, setMapHash] = useState(MAP);
-  if (hash !== COMPARE && hash !== HOME && hash !== ADDRESS && hash !== mapHash) setMapHash(hash);
+  if (hash !== COMPARE && !ASIDE.includes(hash) && hash !== ADDRESS && hash !== mapHash) setMapHash(hash);
   /** What was being looked for, to come back to from a neighborhood. */
   const wants = useMemo(() => wantsIn(mapHash), [mapHash]);
   const [picks, setPicks] = useState("");
@@ -134,7 +138,9 @@ export default function Explorer() {
         ? "address"
         : hash === HOME
           ? "home"
-          : "map";
+          : hash === PLAY
+            ? "play"
+            : "map";
   const comparing = view === "compare";
   /** What the page is about, which can be added to the comparison. */
   const open: Place | null = base === ADDRESS && place ? place : neighborhood;
@@ -614,6 +620,8 @@ export default function Explorer() {
       <main>
         {view === "home" ? (
           <Welcome city={city} title={title} />
+        ) : view === "play" ? (
+          <Play city={city} title={title} />
         ) : view === "map" ? (
           <City
             key={round}

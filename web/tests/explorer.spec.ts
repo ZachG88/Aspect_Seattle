@@ -4949,3 +4949,37 @@ test("keeps the welcome page when figures fail, and fits a phone", async ({ page
   await expect(page.getByRole("button", { name: "Surprise me" })).toBeDisabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
+
+test("plays a guessing game, and says where to go next", async ({ page }) => {
+  await open(page, { path: "/#play" });
+  const game = page.locator(".play");
+  const choices = game.locator(".choices").getByRole("button");
+  await expect(game.getByRole("heading", { level: 3 })).toHaveText("Which neighborhood is lit up?");
+  // In words too, for someone who cannot see the map.
+  await expect(game).toContainText("It is next to");
+  let rounds = 0;
+  while (await choices.count()) {
+    await choices.first().click();
+    await expect(game.getByRole("status")).not.toBeEmpty();
+    await expect(choices.first()).toBeDisabled();
+    const next = game.getByRole("button", { name: /^(Next|See how you did)$/ });
+    await expect(next).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(game.getByRole("heading", { level: 3 })).toBeFocused();
+    rounds++;
+  }
+  await expect(game.getByRole("heading", { level: 3 })).toHaveText(
+    new RegExp(`^You got \\d of ${rounds}$`),
+  );
+  await expect(game.locator(".visited").getByRole("listitem")).toHaveCount(rounds);
+  await game.getByRole("button", { name: "Play again" }).click();
+  await expect(choices.first()).toBeEnabled();
+});
+
+test("says so when the game has no neighborhoods to ask about", async ({ page }) => {
+  await open(page, {
+    path: "/#play",
+    outlines: (route) => route.fulfill({ status: 500, json: {} }),
+  });
+  await expect(page.locator(".play")).toContainText("they are not available right now");
+});
