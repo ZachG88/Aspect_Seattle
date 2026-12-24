@@ -4738,10 +4738,10 @@ test("says what a neighborhood has more of than the others", async ({ page }) =>
   await open(page, { path: "/#ballard" });
   // Ballard has the most of each of these. Its park area and trips are second of three.
   await expect(standsOut(page).getByRole("listitem")).toHaveText([
-    "3 parks with a play area More than 2 of the other 2 neighborhoods",
-    "1 museum or sight 2 of the other 2 neighborhoods have none",
-    "2 viewpoints More than 2 of the other 2 neighborhoods",
-    "86 restaurants More than 2 of the other 2 neighborhoods",
+    "3 parks with a play area The most of all 3 neighborhoods",
+    "1 museum or sight The most of all 3 neighborhoods",
+    "2 viewpoints The most of all 3 neighborhoods",
+    "86 restaurants The most of all 3 neighborhoods",
   ]);
   await page.goto("/#madison-park");
   await expect(standsOut(page)).toContainText(
@@ -4749,11 +4749,52 @@ test("says what a neighborhood has more of than the others", async ({ page }) =>
   );
 });
 
+test("says how many neighborhoods have less, and names an area once", async ({ page }) => {
+  // Five in all. Second has less than First, and more than the other three.
+  const names = ["First", "Second", "Third", "Fourth/Long-Name", "Fifth"];
+  // These layers have no figures for the made-up names.
+  const down = (route: Route) => route.fulfill({ status: 500, json: {} });
+  await open(page, {
+    hoodCounts: down,
+    hoodHomes: down,
+    path: "/#second",
+    outlines: (route) =>
+      route.fulfill({
+        json: {
+          ...HOODS,
+          neighborhoods: names.map((name) => ({
+            ...HOODS.neighborhoods[0],
+            name,
+            district: "Central Area",
+          })),
+        },
+      }),
+    hoodParks: (route) =>
+      route.fulfill({
+        json: {
+          ...HOOD_PARKS,
+          neighborhoods: Object.fromEntries(
+            names.map((name, i) => [
+              name,
+              { parks: 0, small_parks: 0, restrooms: 0, share: 0, play_areas: [4, 1, 0, 0, 0][i] },
+            ]),
+          ),
+        },
+      }),
+  });
+  await expect(standsOut(page).getByRole("listitem")).toHaveText([
+    "1 park with a play area 3 of the other 4 neighborhoods have none",
+  ]);
+  await expect(panel(page)).toContainText("Part of the Central Area. 1.3 square miles.");
+  await page.goto("/#fourth-long-name");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Fourth/Long-Name");
+});
+
 test("leaves layers that fail out of what stands out", async ({ page }) => {
   const down = (route: Route) => route.fulfill({ status: 500, json: {} });
   await open(page, { path: "/#ballard", hoodBusinesses: down, hoodAttractions: down });
   await expect(standsOut(page).getByRole("listitem")).toHaveText([
-    "3 parks with a play area More than 2 of the other 2 neighborhoods",
+    "3 parks with a play area The most of all 3 neighborhoods",
   ]);
 });
 

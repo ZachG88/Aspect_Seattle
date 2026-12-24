@@ -74,6 +74,7 @@ import {
   PRICE_COLORS,
   priceShade,
   type Shade,
+  areaName,
   slug,
   TRIP_COLORS,
   tripShade,
@@ -498,12 +499,12 @@ export default function City({
           {selected && <Shape of={selected} />}
           <h2 ref={title} tabIndex={-1}>
             {selected
-              ? selected.name
+              ? breakable(selected.name)
               : `${titleOf(measure, kind)} across Seattle`}
           </h2>
           {selected && (
             <p>
-              Part of the {selected.district} area.{" "}
+              Part of {areaName(selected)}.{" "}
               {number(Math.round(selected.square_miles * 10) / 10)} square{" "}
               {Math.round(selected.square_miles * 10) === 10 ? "mile" : "miles"}.
             </p>
@@ -624,6 +625,19 @@ export default function City({
   );
 }
 
+/** Lets a long name such as "Harrison/Denny-Blaine" wrap after its slash. */
+const breakable = (name: string) =>
+  name.split("/").map((part, i) => (
+    <Fragment key={part}>
+      {i > 0 && (
+        <>
+          /<wbr />
+        </>
+      )}
+      {part}
+    </Fragment>
+  ));
+
 function LayerIcon({ measure }: { measure: Measure }) {
   const Icon = LAYER_ICONS[measure];
   return <Icon />;
@@ -671,9 +685,9 @@ function Character({
                   <span>
                     <strong>{text}</strong>{" "}
                     <span className="meta">
-                      {only
-                        ? `${number(above)} of the other ${number(others)} neighborhoods have none`
-                        : `More than ${number(above)} of the other ${number(others)} neighborhoods`}
+                      {above === others
+                        ? `The most of ${others < all.length - 1 ? "the" : "all"} ${number(others + 1)} neighborhoods${others < all.length - 1 ? " with a figure" : ""}`
+                        : `${number(above)} of the other ${number(others)} neighborhoods have ${only ? "none" : "less"}`}
                     </span>
                   </span>
                 </li>

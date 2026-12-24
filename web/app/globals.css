@@ -1795,7 +1795,7 @@ main:has(.city) {
 
 .hero h2 {
   margin: 0;
-  max-width: 14rem;
+  max-width: 13rem;
   font-size: 2rem;
 }
 
