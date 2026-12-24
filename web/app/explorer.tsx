@@ -34,6 +34,7 @@ import SearchBox from "./search-box";
 import StreetCard from "./street-card";
 import { summarizeAddress } from "./summary";
 import TransitCard from "./transit-card";
+import Welcome from "./welcome";
 import WhatChanged from "./what-changed";
 
 // The map library needs a browser, so it is not rendered on the server.
@@ -53,6 +54,9 @@ const PERIODS = [
  */
 const ADDRESS = "address";
 const COMPARE = "compare";
+const MAP = "map";
+/** The first page. */
+const HOME = "";
 
 /** Offered to someone who has not chosen a place yet. */
 const EXAMPLES = ["Ballard", "Broadway", "Columbia City"];
@@ -70,19 +74,19 @@ export default function Explorer() {
     city.outlines && "data" in city.outlines ? city.outlines.data.neighborhoods : [];
   const hash = useHash();
   /** The last thing looked at that was not the comparison. */
-  const [base, setBase] = useState("");
-  if (hash !== COMPARE && hash !== base) setBase(hash);
+  const [base, setBase] = useState(MAP);
+  if (hash !== COMPARE && hash !== HOME && hash !== base) setBase(hash);
   /** The last thing looked at on the map. */
-  const [mapHash, setMapHash] = useState("");
-  if (hash !== COMPARE && hash !== ADDRESS && hash !== mapHash) setMapHash(hash);
+  const [mapHash, setMapHash] = useState(MAP);
+  if (hash !== COMPARE && hash !== HOME && hash !== ADDRESS && hash !== mapHash) setMapHash(hash);
   /** What was being looked for, to come back to from a neighborhood. */
   const wants = useMemo(() => wantsIn(mapHash), [mapHash]);
   const [picks, setPicks] = useState("");
   if (wants && mapHash !== picks) setPicks(mapHash);
-  else if (!mapHash && picks) setPicks("");
+  else if (mapHash === MAP && picks) setPicks("");
   /** Until something is opened, the page says how to begin. */
   const [started, setStarted] = useState(false);
-  if (hash && !started) setStarted(true);
+  if (hash && hash !== MAP && !started) setStarted(true);
   /** Closed by hand. Starting over does not bring it back, but a reload does. */
   const [dismissed, setDismissed] = useState(false);
   /** Goes up to start the map again. */
@@ -124,7 +128,13 @@ export default function Explorer() {
   const neighborhood = neighborhoods.find(({ name }) => slug(name) === mapHash) ?? null;
   // Reloading the page forgets the address, so there may be none to show.
   const view =
-    hash === COMPARE ? "compare" : hash === ADDRESS && place ? "address" : "map";
+    hash === COMPARE
+      ? "compare"
+      : hash === ADDRESS && place
+        ? "address"
+        : hash === HOME
+          ? "home"
+          : "map";
   const comparing = view === "compare";
   /** What the page is about, which can be added to the comparison. */
   const open: Place | null = base === ADDRESS && place ? place : neighborhood;
@@ -223,7 +233,7 @@ export default function Explorer() {
     if (compared.length || started) setCleared(compared);
     setCompared([]);
     setDays(90);
-    openNeighborhood(null);
+    window.location.hash = HOME;
     setStarted(false);
     setRound((count) => count + 1);
     scrollTo(0, 0);
@@ -384,7 +394,7 @@ export default function Explorer() {
         ? "found strip chosen"
         : failed
           ? "found strip"
-          : waiting && view === "map"
+          : waiting && view !== "address"
             ? "found over"
             : "found quiet";
 
@@ -583,7 +593,7 @@ export default function Explorer() {
         </h1>
         {!comparing && searchBox}
         <nav aria-label="Main">
-          <a href="#" aria-current={view === "map" ? "page" : undefined}>
+          <a href={`#${MAP}`} aria-current={view === "map" ? "page" : undefined}>
             <MapIcon />
             Map
           </a>
@@ -602,7 +612,9 @@ export default function Explorer() {
         </nav>
       </header>
       <main>
-        {view === "map" ? (
+        {view === "home" ? (
+          <Welcome city={city} title={title} />
+        ) : view === "map" ? (
           <City
             key={round}
             data={city}
@@ -624,7 +636,7 @@ export default function Explorer() {
                   </div>
                 )}
                 {wants && (
-                  <a className="back" href="#">
+                  <a className="back" href={`#${MAP}`}>
                     All of Seattle
                   </a>
                 )}

@@ -2034,3 +2034,270 @@ main:has(.city) {
     forced-color-adjust: none;
   }
 }
+
+/* The first page. */
+main:has(.welcome-page) {
+  max-width: none;
+  padding: 0 0 3rem;
+}
+
+.top-scene {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: min(36rem, 78vh);
+  overflow: hidden;
+  background: #1f6580;
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ferry {
+    animation: sail 60s ease-in-out infinite alternate;
+  }
+
+  @keyframes sail {
+    from {
+      transform: translateX(-140px);
+    }
+
+    to {
+      transform: translateX(260px);
+    }
+  }
+}
+
+.pitch {
+  position: relative;
+  width: min(36rem, 100% - 2rem);
+  margin: 1.5rem max(1rem, (100% - 74rem) / 2) 7rem;
+  padding: 1.5rem 1.75rem;
+  background: rgb(255 255 255 / 94%);
+  border-radius: 20px;
+  box-shadow: 0 16px 48px rgb(18 48 58 / 25%);
+}
+
+.pitch h2 {
+  font-size: clamp(1.8rem, 1.2rem + 2.4vw, 2.75rem);
+  letter-spacing: -0.02em;
+}
+
+.pitch p {
+  margin: 0 0 1rem;
+  font-size: 1.1rem;
+}
+
+.welcome-page h2:focus {
+  outline: 0;
+}
+
+.welcome-body {
+  display: grid;
+  gap: 3rem;
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 2.5rem 1rem 0;
+}
+
+.welcome-body h2 {
+  font-size: 1.6rem;
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.section-head h2 {
+  margin: 0;
+}
+
+.moods,
+.postcards,
+.news {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.moods {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr));
+  gap: 0.9rem;
+}
+
+.moods a {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0 1rem;
+  height: 100%;
+  padding: 1rem 1.1rem;
+  color: var(--ink);
+  background: var(--mood, var(--paper));
+  border-radius: 16px;
+  text-decoration: none;
+  transition: translate 0.15s, box-shadow 0.15s;
+}
+
+.moods li:nth-child(1) {
+  --mood: #dbe9df;
+}
+
+.moods li:nth-child(2) {
+  --mood: #f8e3d6;
+}
+
+.moods li:nth-child(3) {
+  --mood: #dbe8ee;
+}
+
+.moods li:nth-child(4) {
+  --mood: #f7ecc9;
+}
+
+.moods li:nth-child(5) {
+  --mood: #ebe1f2;
+}
+
+.moods li:nth-child(6) {
+  --mood: #d5e8e6;
+}
+
+:is(.moods, .postcards) a:hover {
+  box-shadow: 0 10px 24px rgb(18 48 58 / 16%);
+  translate: 0 -3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.moods, .postcards) a:hover {
+    translate: none;
+  }
+}
+
+.moods strong {
+  font-size: 1.1rem;
+  line-height: 1.3;
+}
+
+.welcome-body > footer {
+  margin: 0;
+}
+
+.moods a > :last-child {
+  grid-column: 2;
+}
+
+.mood-icons {
+  display: flex;
+  grid-row: 1 / span 2;
+}
+
+.mood-icons .icon {
+  box-sizing: content-box;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0.65rem;
+  background: rgb(255 255 255 / 85%);
+  border-radius: 50%;
+}
+
+.mood-icons .icon + .icon {
+  margin-left: -0.6rem;
+}
+
+.postcards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  gap: 0.9rem;
+}
+
+.postcards .hero {
+  min-height: 13rem;
+  height: 100%;
+  margin: 0;
+  color: var(--paper);
+  text-decoration: none;
+  transition: translate 0.15s, box-shadow 0.15s;
+}
+
+.postcards li:nth-child(4n + 2) .hero {
+  background: linear-gradient(160deg, #b5653f, #7a2f16);
+}
+
+.postcards li:nth-child(4n + 3) .hero {
+  background: linear-gradient(160deg, #2b7459, #0f4635);
+}
+
+.postcards li:nth-child(4n) .hero {
+  background: linear-gradient(160deg, #6a5a9a, #3a2f63);
+}
+
+.postcards .shape {
+  inset: 0.9rem 1rem auto auto;
+  width: 6.5rem;
+  height: 6.5rem;
+}
+
+.postcards strong {
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+
+.hero:focus-visible {
+  outline-color: var(--ink);
+  box-shadow: 0 0 0 6px var(--paper);
+}
+
+.news {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
+  gap: 0.9rem;
+}
+
+.news li {
+  display: flex;
+  gap: 0.9rem;
+  padding: 1rem 1.1rem;
+  background: var(--paper);
+  border-radius: 16px;
+}
+
+.news p {
+  margin: 0;
+}
+
+.news > li > .icon {
+  margin-top: 0.15rem;
+  color: var(--soft);
+}
+
+@media (max-width: 40rem) {
+  .pitch {
+    margin: 1rem 1rem 6rem;
+    padding: 1.1rem 1.25rem;
+  }
+
+  .postcards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .postcards .shape {
+    width: 5rem;
+    height: 5rem;
+  }
+
+  .postcards strong {
+    font-size: 1.1rem;
+  }
+}

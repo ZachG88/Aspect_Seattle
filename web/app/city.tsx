@@ -245,7 +245,7 @@ export const useHash = () =>
   );
 
 export const openNeighborhood = (name: string | null) => {
-  window.location.hash = name ? slug(name) : "";
+  window.location.hash = name ? slug(name) : "map";
 };
 
 /** Changing what is picked is one stop for the back button, not one for each. */
@@ -423,7 +423,7 @@ export default function City({
   }, [focus]);
 
   function choose(next: Measure) {
-    if (wants) window.location.hash = "";
+    if (wants) openNeighborhood(null);
     if (next === measure) return;
     setMeasure(next);
     setKind(null);
@@ -554,7 +554,7 @@ export default function City({
           <button
             type="button"
             className="plain"
-            onClick={() => (window.location.hash = back)}
+            onClick={() => (window.location.hash = back || "map")}
           >
             {back ? "Back to what you picked" : "All of Seattle"}
           </button>
