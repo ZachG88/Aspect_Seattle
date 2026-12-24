@@ -157,7 +157,7 @@ export const pickArea = (
   name: string,
   kind: string | null,
 ): Prices | undefined => {
-  const here = homes.neighborhoods[name] as HomePrices | undefined;
+  const here = homes.neighborhoods[name];
   return here && pick(here, kind);
 };
 
@@ -228,6 +228,7 @@ export function AreaHomes({
   onKind: (kind: string | null) => void;
 }) {
   const prices = data.neighborhoods[name];
+  if (!prices) return <p>No data for this neighborhood.</p>;
   const chosen = pick(prices, kind);
   return (
     <>

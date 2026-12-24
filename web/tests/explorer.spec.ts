@@ -2308,6 +2308,7 @@ test("leaves out charts that have no history to draw", async ({ page }) => {
 
 test("offers 60 days", async ({ page }) => {
   const asked = await open(page);
+  await tab(page, "Street requests").click();
   await page.getByLabel("60 days").check();
   await search(page);
   await expect.poll(() => asked.map((a) => a.days)).toEqual(["60"]);
@@ -3506,6 +3507,16 @@ test("compares neighborhoods, using only the figures the map has", async ({ page
   await open(page);
   await compareAreas(page, "Ballard", "Madison Park");
 
+  await expect(comparison(page).getByRole("heading", { level: 3 })).toHaveText([
+    "Home prices",
+    "Shops and restaurants",
+    "Parks",
+    "Transit",
+    "Places to visit",
+    "Fire and medical activity",
+    "Street requests",
+    "Building permits",
+  ]);
   const streets = row(page, "Street requests");
   await expect(streets.getByRole("listitem").nth(0)).toContainText(
     "ABallard25% more 100 requests, against a 2024–2025 average of about 8080 per square mile",
@@ -3809,6 +3820,7 @@ test("names the neighborhood under the pointer, and its part of the city", async
 
 test("starts over from the site's name", async ({ page }) => {
   await open(page, { address: findPlace });
+  await tab(page, "Street requests").click();
   await page.getByLabel("30 days").check();
   await tab(page, "Transit").click();
   await compare(page, 2);
@@ -3821,6 +3833,7 @@ test("starts over from the site's name", async ({ page }) => {
   await page.getByRole("link", { name: "Map", exact: true }).click();
   await expect(page.getByRole("region", { name: "About this site" })).toBeVisible();
   await expect(panel(page)).toContainText("Home prices across Seattle");
+  await tab(page, "Street requests").click();
   await expect(page.getByLabel("90 days")).toBeChecked();
 });
 
@@ -4647,6 +4660,27 @@ test("keeps the map's other layers when home prices are not loaded", async ({ pa
   await expect(panel(page)).toContainText("Home sales have not been loaded yet");
   await tab(page, "Street requests").click();
   await expect(panel(page)).toContainText("180 street requests citywide");
+});
+
+test("says so when the home prices leave out a neighborhood", async ({ page }) => {
+  const { Ballard: _, ...neighborhoods } = HOOD_HOMES.neighborhoods;
+  await open(page, {
+    path: "/#ballard",
+    hoodHomes: (route) => route.fulfill({ json: { ...HOOD_HOMES, neighborhoods } }),
+  });
+  await expect(topicCard(page, "Home prices")).toContainText("No data for this neighborhood.");
+  await expect(page.locator(".legend-box")).toContainText("No data");
+});
+
+test("offers a period only for topics it changes", async ({ page }) => {
+  await open(page);
+  await expect(panel(page)).toContainText("Home prices across Seattle");
+  await expect(page.getByLabel("30 days")).toHaveCount(0);
+  await tab(page, "Street requests").click();
+  await expect(page.getByLabel("30 days")).toBeVisible();
+  await tab(page, "Home prices").click();
+  await panel(page).locator(".areas").getByRole("button", { name: /^Ballard/ }).click();
+  await expect(page.getByLabel("30 days")).toBeVisible();
 });
 
 test("shows the map's other layers while home prices are still loading", async ({ page }) => {

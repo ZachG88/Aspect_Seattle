@@ -643,7 +643,8 @@ export default function City({
           />
         )}
         {selected && <h3 className="part">What is changing</h3>}
-        {!wants && period}
+        {/* The other topics look the same whatever the period. */}
+        {!wants && (selected || isDated(measure)) && period}
         {problem && (
           <p className="warning" role="status">
             {problem.replace(/\.$/, "")}. You can still search for an address.
@@ -1289,10 +1290,13 @@ function Dots({
   );
 }
 
-const homeFigure = ({ median_price, sales }: Sales): [string, string] =>
-  median_price === null
+function homeFigure(prices: Sales | undefined): [string, string] {
+  if (!prices) return ["", "No data"];
+  const { median_price, sales } = prices;
+  return median_price === null
     ? ["", "Too few sales"]
     : [dollars(median_price), `Median of ${number(sales)} homes sold in a year`];
+}
 
 function Card({
   measure,

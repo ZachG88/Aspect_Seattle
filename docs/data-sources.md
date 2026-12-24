@@ -337,6 +337,8 @@ It rests on two surveys of renters across the country, checked 2026-12-24. Neith
 - [Apartments.com, May 2026](https://www.apartments.com/blog/renters-are-more-likely-to-search-for-apartments-near-grocery-stores-than-friends-and-family): what renters want nearby. Grocery stores 47%, parks 29%, restaurants and cafes 28%, public transportation 25%, entertainment such as museums 9%.
 - [Zillow, 2024](https://www.zillow.com/research/renters-housing-trends-report-2024-34387): what recent renters call very or extremely important. A walkable neighborhood 55%, close to shopping, services or leisure 53%, close to public transportation 33%.
 
+Shops come before parks because our shops topic includes groceries. The two larger answers left out, work (54%) and friends or family (34%), have no topic here.
+
 **Inference:** neither survey asked about fire calls, street requests or permits, so those come last, with permits after living conditions as before.
 
 ## What counts as unusual

@@ -429,7 +429,8 @@ export type NeighborhoodHomeSales = {
   source: Source;
   period: Period;
   citywide: HomePrices;
-  neighborhoods: Record<string, HomePrices>;
+  /** One without a figure can be missing. */
+  neighborhoods: Record<string, HomePrices | undefined>;
 };
 
 export type LayerKey = "building_permits" | "service_requests" | "fire_calls";
