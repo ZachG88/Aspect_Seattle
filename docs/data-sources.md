@@ -355,6 +355,16 @@ A few sentences at the top of "What changed" near an address, and at the top of 
 - **Hidden fire and medical totals:** if a neighborhood's total is hidden, this year or in a past year, the summary leaves the layer out and says that some totals are hidden, not that they are small. If any call group is hidden, it does not say which rose or fell the most.
 - **Cautions:** a rise in street requests comes with a note that more people may be reporting. A rise in fire and medical calls comes with a note that more people may be in the area, and a drop with a note that part of it may be a [change in recording](#real-time-fire-911-calls).
 
+## What stands out
+
+The short list at the top of a neighborhood's panel. Fixed rules in `web/app/character.ts` put it together from figures the page already shows, so it adds no measure of its own. It is not a score: it never adds figures together or says that a place is good or bad.
+
+- **What it can name:** the share of the area that is park, parks with a play area, museums and sights, viewpoints, libraries, farmers markets, weekday transit trips near a typical address, restaurants, coffee shops and bakeries, bars, and groceries. It never uses street requests, fire and medical calls, permits or home prices.
+- **When it names one:** at least two thirds of the other neighborhoods with a figure have less. Figures are compared as they are shown, so two that look equal are equal. Having none never stands out.
+- **Order:** the figure that beats the largest share of the others first, up to four, with at most two kinds of business. Counts are plain counts, so a large neighborhood has more chance of a high one.
+- **Next door:** neighborhoods whose [outlines](#neighborhoods) come within 5 meters of each other, some of which meet only over water. The arrow points from one name to the other on the map.
+- **Surprise me:** any neighborhood, at random, apart from the ones seen most recently. Nothing is stored or sent.
+
 ## Neighborhoods
 
 Checked 2026-12-23. The main map counts permits, street requests, and fire and medical calls in each neighborhood. Zach approved this on 2026-12-22 (Pacific).

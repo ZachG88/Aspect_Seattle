@@ -1249,6 +1249,8 @@ main:has(.city) {
 }
 
 .panel {
+  /* Holds the words only screen readers get, or they would stretch the page. */
+  position: relative;
   padding: 1rem 1.25rem 2rem;
   overflow: auto;
   border-left: 1px solid var(--line);
@@ -1544,10 +1546,6 @@ main:has(.city) {
     font-size: 0.9rem;
   }
 
-  .city-map .maplibregl-ctrl-top-right {
-    top: 4rem;
-  }
-
   /* One line below the legend. */
   .city-map .maplibregl-ctrl-attrib {
     margin: 0;
@@ -1775,4 +1773,183 @@ main:has(.city) {
 
 .route-key.frequent {
   margin-left: 0.6rem;
+}
+
+/* The top of a neighborhood's panel: its name over its own shape. */
+.hero {
+  position: relative;
+  display: grid;
+  align-content: end;
+  min-height: 11rem;
+  margin: 0.25rem 0 0.75rem;
+  padding: 1rem 1.1rem;
+  overflow: hidden;
+  color: var(--paper);
+  background: linear-gradient(160deg, #1f6580, var(--accent) 55%, #0f4635);
+  border-radius: 14px;
+}
+
+.hero > :not(.shape) {
+  position: relative;
+}
+
+.hero h2 {
+  margin: 0;
+  max-width: 14rem;
+  font-size: 2rem;
+}
+
+.hero p {
+  margin: 0.25rem 0 0;
+  max-width: 14rem;
+  font-size: 0.9rem;
+}
+
+.hero .shape {
+  position: absolute;
+  inset: 0.75rem 0.9rem 0.75rem auto;
+  height: calc(100% - 1.5rem);
+  fill: rgb(255 255 255 / 16%);
+  stroke: rgb(255 255 255 / 75%);
+  stroke-width: 1.2px;
+  stroke-linejoin: round;
+}
+
+@media (forced-colors: active) {
+  .hero {
+    border: 1px solid CanvasText;
+  }
+}
+
+.surprise,
+.next-door button {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.surprise:hover .icon {
+  rotate: 20deg;
+}
+
+.panel .part {
+  margin: 1.25rem 0 0.35rem;
+  font-size: 1.15rem;
+}
+
+.traits,
+.next-door {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.traits {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.traits li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.traits li > .icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0.55rem;
+  color: #1d5a45;
+  background: #dbe9df;
+  border-radius: 50%;
+}
+
+.traits [data-layer="transit"] > .icon {
+  color: var(--link);
+  background: #dbe8ee;
+}
+
+.traits [data-layer="attractions"] > .icon {
+  color: #6a3d8f;
+  background: #ebe1f2;
+}
+
+.traits [data-layer="businesses"] > .icon {
+  color: #963816;
+  background: #f8e3d6;
+}
+
+.next-door {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.next-door button {
+  padding: 0.35rem 0.9rem 0.35rem 0.6rem;
+  border-radius: 999px;
+}
+
+.arrow {
+  display: flex;
+}
+
+.arrow .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.arrow[data-direction="northeast"] {
+  rotate: 45deg;
+}
+
+.arrow[data-direction="east"] {
+  rotate: 90deg;
+}
+
+.arrow[data-direction="southeast"] {
+  rotate: 135deg;
+}
+
+.arrow[data-direction="south"] {
+  rotate: 180deg;
+}
+
+.arrow[data-direction="southwest"] {
+  rotate: 225deg;
+}
+
+.arrow[data-direction="west"] {
+  rotate: 270deg;
+}
+
+.arrow[data-direction="northwest"] {
+  rotate: 315deg;
+}
+
+.tabs button {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding-inline: 0.65rem;
+}
+
+.tabs .icon {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+/* Clear of the tabs, which can reach the edge. */
+.city-map .maplibregl-ctrl-top-right {
+  top: 4rem;
+}
+
+.area-card h3 span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.area-card h3 .icon {
+  color: var(--soft);
 }

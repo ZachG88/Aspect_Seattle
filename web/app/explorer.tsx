@@ -17,7 +17,7 @@ import {
 import AttractionsCard from "./attractions-card";
 import { SourceNote } from "./card-parts";
 import ChangeCard from "./change-card";
-import City, { openNeighborhood, useCityData, useHash } from "./city";
+import City, { openNeighborhood, openSurprise, useCityData, useHash } from "./city";
 import { findNeighborhoods, neighborhoodAt, slug } from "./city-figures";
 import Comparison, { MAX_PLACES, PlaceList } from "./comparison";
 import FireCard from "./fire-card";
@@ -25,7 +25,7 @@ import BusinessesCard from "./businesses-card";
 import ForSaleCard from "./for-sale-card";
 import { HomeCard } from "./homes";
 import RentsCard from "./rents-card";
-import { CompareIcon, MapIcon, Mark } from "./icons";
+import { CompareIcon, MapIcon, Mark, SurpriseIcon } from "./icons";
 import type { Shown } from "./layer-map";
 import { linesNear } from "./map-extras";
 import ParksCard from "./parks-card";
@@ -475,6 +475,17 @@ export default function Explorer() {
     window.location.hash = COMPARE;
   }
 
+  const surpriseMe = neighborhoods.length > 1 && (
+    <button
+      type="button"
+      className="quiet-button surprise"
+      onClick={() => openSurprise(neighborhoods)}
+    >
+      <SurpriseIcon />
+      Surprise me
+    </button>
+  );
+
   const included = open !== null && compared.some((p) => nameOf(p) === nameOf(open));
   const actions = open && (
     <div className="actions">
@@ -508,6 +519,7 @@ export default function Explorer() {
           Compare with {around.name}
         </button>
       )}
+      {view === "map" && surpriseMe}
     </div>
   );
 
@@ -591,7 +603,12 @@ export default function Explorer() {
             selected={neighborhood}
             days={days}
             focus={mapFocus}
-            welcome={welcome}
+            welcome={
+              <>
+                {welcome}
+                {surpriseMe && <div className="actions">{surpriseMe}</div>}
+              </>
+            }
             actions={actions}
             period={period}
           />
