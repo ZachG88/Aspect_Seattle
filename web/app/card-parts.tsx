@@ -1,4 +1,5 @@
 import { LAYER_ICONS } from "./icons";
+import { Fragment } from "react";
 import { formatDay, formatTime, type Period, type Source } from "./api";
 
 /** A card's name beside its layer's icon, as on the main map. */
@@ -142,3 +143,16 @@ export function SourceNote({
     </>
   );
 }
+
+/** Lets a long name such as "Harrison/Denny-Blaine" wrap after its slash. */
+export const breakable = (name: string) =>
+  name.split("/").map((part, i) => (
+    <Fragment key={part}>
+      {i > 0 && (
+        <>
+          /<wbr />
+        </>
+      )}
+      {part}
+    </Fragment>
+  ));
