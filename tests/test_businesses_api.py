@@ -162,6 +162,11 @@ def test_counts_each_neighborhood(conn):
     assert [one["total"] for one in found.values()] == [4, 0, 1]
     # Each is 1,112 m by 752 m, or 0.323 square miles. 4 / 0.323 is 12.4.
     assert found["East"]["per_square_mile"] == pytest.approx(12.4, abs=0.1)
+    # Sent unrounded, so that the site rounds only once.
+    area = conn.execute(
+        "SELECT square_miles FROM neighborhood WHERE name = 'East'"
+    ).fetchone()["square_miles"]
+    assert found["East"]["per_square_mile"] == pytest.approx(4 / area, rel=1e-9)
     assert found["Far"]["per_square_mile"] == 0
     # The middle of 4, 0 and 1, and of each kind.
     assert body["middle"]["total"] == 1

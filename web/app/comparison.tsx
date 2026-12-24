@@ -631,7 +631,7 @@ function areaPlacesCell({ attractions }: CityData, name: string): Cell {
 function shopsCell({ businesses }: Figures): Cell {
   if ("error" in businesses) return { dates: null, body: <p>{businesses.error}</p> };
   const { nearby, kinds } = businesses.data;
-  return shopFigures(nearby, kinds, null);
+  return shopFigures(nearby, kinds, "within 0.5 miles");
 }
 
 function areaShopsCell({ businesses }: CityData, name: string): Cell {
@@ -639,19 +639,19 @@ function areaShopsCell({ businesses }: CityData, name: string): Cell {
   if ("error" in businesses) return { dates: null, body: <p>{businesses.error}</p> };
   const here = businesses.data.neighborhoods[name];
   if (!here) return { dates: null, body: <p>No data.</p> };
-  return shopFigures(here.total, here.kinds, businessShade(here).text);
+  return shopFigures(here.total, here.kinds, `in all, ${businessShade(here).text}`);
 }
 
 const shopFigures = (
   total: number,
   kinds: Record<BusinessKind, number>,
-  rate: string | null,
+  scope: string,
 ): Cell => ({
   dates: null,
   body: (
     <>
       <p>
-        <strong className="big">{number(total)}</strong> in all{rate && `, ${rate}`}.
+        <strong className="big">{number(total)}</strong> {scope}.
       </p>
       <p>
         {(Object.keys(BUSINESSES) as BusinessKind[])

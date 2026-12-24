@@ -164,7 +164,8 @@ def _areas(cur: psycopg.Cursor) -> dict[str, AreaCounts]:
         found[row["name"]] = AreaCounts(
             total=total,
             kinds=kinds,
-            per_square_mile=round(total / row["square_miles"], 1),
+            # Not rounded, because the site rounds it once to show it.
+            per_square_mile=total / row["square_miles"],
         )
     return found
 
