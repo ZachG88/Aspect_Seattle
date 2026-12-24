@@ -1955,12 +1955,6 @@ main:has(.city) {
   color: var(--soft);
 }
 
-.find {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-}
-
 .back {
   display: inline-block;
   padding: 0.25rem 0;
