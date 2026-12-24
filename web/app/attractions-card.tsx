@@ -1,3 +1,4 @@
+import { CardTitle } from "./card-parts";
 import {
   type AreaAttraction,
   type Attraction,
@@ -25,7 +26,7 @@ export default function AttractionsCard({ data }: { data: Attractions }) {
   const compared = kinds.some((kind) => kind.citywide_nearest_miles !== null);
   return (
     <section className="card" aria-labelledby="attractions-title">
-      <h2 id="attractions-title">Places to visit</h2>
+      <CardTitle id="attractions-title" layer="attractions">Places to visit</CardTitle>
       <p className="headline">
         <strong>{nearby}</strong> {nearby === 1 ? "place" : "places"} to visit
         within {data.radius_miles} miles

@@ -1860,24 +1860,33 @@ main:has(.city) {
   width: 2.5rem;
   height: 2.5rem;
   padding: 0.55rem;
-  color: #1d5a45;
-  background: #dbe9df;
   border-radius: 50%;
 }
 
-.traits [data-layer="transit"] > .icon {
+/* Each layer's icon has the same colors wherever it appears. */
+[data-layer="parks"] > .icon {
+  color: #1d5a45;
+  background: #dbe9df;
+}
+
+[data-layer="transit"] > .icon {
   color: var(--link);
   background: #dbe8ee;
 }
 
-.traits [data-layer="attractions"] > .icon {
+[data-layer="attractions"] > .icon {
   color: #6a3d8f;
   background: #ebe1f2;
 }
 
-.traits [data-layer="businesses"] > .icon {
+[data-layer="businesses"] > .icon {
   color: #963816;
   background: #f8e3d6;
+}
+
+[data-layer="homes"] > .icon {
+  color: #6b4e00;
+  background: #f7ecc9;
 }
 
 .next-door {
@@ -2503,5 +2512,50 @@ main:has(.play) {
     background: Highlight;
     color: HighlightText;
     forced-color-adjust: none;
+  }
+}
+
+/* The same face for an address: its name over its neighborhood's shape. */
+.page-head .hero h2 {
+  max-width: 20rem;
+  overflow-wrap: anywhere;
+}
+
+.hero p a {
+  color: inherit;
+  font-weight: 600;
+}
+
+/* The usual ring is too dark to see on the panel. */
+.hero p a:focus-visible {
+  outline-color: var(--paper);
+}
+
+.card {
+  border-radius: 16px;
+}
+
+.card-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+:where(.card-title) > .icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0.55rem;
+  color: var(--accent);
+  background: var(--tint);
+  border-radius: 50%;
+}
+
+@media (max-width: 40rem) {
+  .page-head .hero h2 {
+    font-size: 1.6rem;
+  }
+
+  .page-head .hero .shape {
+    opacity: 0.45;
   }
 }

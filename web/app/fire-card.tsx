@@ -4,7 +4,7 @@ import {
   type FireCalls,
   GROUPS,
 } from "./api";
-import { Comparison, formatPeriod, SourceNote } from "./card-parts";
+import { CardTitle, Comparison, formatPeriod, SourceNote } from "./card-parts";
 import Trends, { type History } from "./trends";
 
 const toHistory = ({ calls, past, past_average }: CallCounts): History => ({
@@ -25,7 +25,7 @@ export default function FireCard({
   const years = nearby.past.length;
   return (
     <section className="card" aria-labelledby="fire-title">
-      <h2 id="fire-title">Fire and medical activity</h2>
+      <CardTitle id="fire-title" layer="fire_calls">Fire and medical activity</CardTitle>
       <p className="headline">
         <strong>{nearby.calls.toLocaleString("en-US")}</strong> fire and medical{" "}
         {nearby.calls === 1 ? "call" : "calls"} within {radiusMiles} miles

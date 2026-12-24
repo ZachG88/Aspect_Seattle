@@ -4,7 +4,7 @@ import {
   type Topic,
   TOPICS,
 } from "./api";
-import { Comparison, formatPeriod, SourceNote } from "./card-parts";
+import { CardTitle, Comparison, formatPeriod, SourceNote } from "./card-parts";
 import Trends, { type History } from "./trends";
 import { REQUESTS_NOTE } from "./what-changed";
 
@@ -28,7 +28,7 @@ export default function StreetCard({
   );
   return (
     <section className="card" aria-labelledby="street-title">
-      <h2 id="street-title">Street requests</h2>
+      <CardTitle id="street-title" layer="service_requests">Street requests</CardTitle>
       <p className="headline">
         <strong>{nearby.requests.toLocaleString("en-US")}</strong>{" "}
         {nearby.requests === 1 ? "request" : "requests"} to the city about

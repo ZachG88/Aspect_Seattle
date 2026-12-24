@@ -1,5 +1,5 @@
 import type { ApartmentRents } from "./api";
-import { SourceNote } from "./card-parts";
+import { CardTitle, SourceNote } from "./card-parts";
 import { number } from "./what-changed";
 
 const dollars = (rent: number) => `$${number(rent)}`;
@@ -27,7 +27,7 @@ export default function RentsCard({ data }: { data: ApartmentRents }) {
   ];
   return (
     <section className="card" aria-labelledby="rents-title">
-      <h2 id="rents-title">Apartment rents</h2>
+      <CardTitle id="rents-title" layer="homes">Apartment rents</CardTitle>
       <p className="headline">
         {tract && here ? (
           <>

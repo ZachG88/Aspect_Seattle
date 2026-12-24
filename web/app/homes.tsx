@@ -8,7 +8,7 @@ import {
   type Period,
   type Prices,
 } from "./api";
-import { formatPeriod, SourceNote } from "./card-parts";
+import { CardTitle, formatPeriod, SourceNote } from "./card-parts";
 import { dollars } from "./city-figures";
 import { number } from "./what-changed";
 
@@ -159,7 +159,7 @@ export function HomeCard({ data }: { data: HomeSales }) {
   const most = highest(here, city);
   return (
     <section className="card" aria-labelledby="homes-title">
-      <h2 id="homes-title">Home prices</h2>
+      <CardTitle id="homes-title" layer="homes">Home prices</CardTitle>
       <p className="headline">
         {nearby.median_price === null ? (
           <>

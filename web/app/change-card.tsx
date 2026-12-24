@@ -5,7 +5,7 @@ import {
   KINDS,
   type Kind,
 } from "./api";
-import { Comparison, formatPeriod, SourceNote } from "./card-parts";
+import { CardTitle, Comparison, formatPeriod, SourceNote } from "./card-parts";
 import Trends, { type History } from "./trends";
 
 const SHOWN = 10;
@@ -26,7 +26,7 @@ export default function ChangeCard({
   const { nearby, citywide, period, source, permits } = data;
   return (
     <section className="card" aria-labelledby="change-title">
-      <h2 id="change-title">Building permits</h2>
+      <CardTitle id="change-title" layer="building_permits">Building permits</CardTitle>
       <p className="headline">
         <strong>{nearby.issued.toLocaleString("en-US")}</strong> building{" "}
         {nearby.issued === 1 ? "permit" : "permits"} issued within {radiusMiles}{" "}

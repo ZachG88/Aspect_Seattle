@@ -1,5 +1,5 @@
 import type { HomesForSale, MonthCount } from "./api";
-import { SourceNote } from "./card-parts";
+import { CardTitle, SourceNote } from "./card-parts";
 import { number } from "./what-changed";
 
 const nameOf = ({ year, month }: MonthCount) =>
@@ -16,7 +16,7 @@ export default function ForSaleCard({ data }: { data: HomesForSale }) {
   const here = zip?.months[0].homes ?? null;
   return (
     <section className="card" aria-labelledby="for-sale-title">
-      <h2 id="for-sale-title">Homes for sale</h2>
+      <CardTitle id="for-sale-title" layer="homes">Homes for sale</CardTitle>
       <p className="headline">
         {zip && here !== null ? (
           <>
