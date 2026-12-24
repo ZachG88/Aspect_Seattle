@@ -3,12 +3,11 @@
 import type * as GeoJSON from "geojson";
 import * as maplibregl from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
-import type { FireStation, Neighborhood, RouteLine, Square, View } from "./api";
+import type { FireStation, Neighborhood, RouteLine } from "./api";
 import { byDistrict, type Shade } from "./city-figures";
 import {
   INK,
   LOAD_TIMEOUT_MS,
-  outline,
   squareContent,
   STYLE_URL,
   stripes,
@@ -23,17 +22,25 @@ import {
   setStations,
   stationAt,
 } from "./map-extras";
+import {
+  addDots,
+  AROUND,
+  type Dot,
+  dotAt,
+  EDGE,
+  FAINT,
+  pale,
+  QUIET_INK,
+  quietable,
+  setDots,
+} from "./quiet-map";
 
 const NEUTRAL = "#e6e4dc";
 /** Grayer than the palest "fewer" blue, so a neighborhood never looks like a lake. */
 const WATER = "#c9d5d8";
-/** The largest view /v1/street-squares answers, in degrees. */
-const MAX_VIEW = { tall: 0.06, wide: 0.1 };
 /** Larger areas are named when zoomed out, and neighborhoods soon after. */
 const NAMES_FROM_ZOOM = 10.9;
 const AREA_INK = "#44545c";
-
-export type ColoredSquare = { square: Square; color: string };
 
 type Props = {
   neighborhoods: Neighborhood[];
@@ -41,14 +48,12 @@ type Props = {
   selected: string | null;
   /** Pointed at in the list, so the map can show where it is. */
   hot: string | null;
-  /** Null while neighborhoods are what is colored. */
-  squares: ColoredSquare[] | null;
+  /** The busiest blocks of the open neighborhood. Null while it is tinted instead. */
+  dots: Dot[] | null;
   /** Null while they are not part of what is shown. */
   routes: RouteLine[] | null;
   stations: FireStation[] | null;
   onSelect: (name: string) => void;
-  /** Null when the view is too large to show blocks. */
-  onView: (view: View | null) => void;
 };
 
 const collection = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({
@@ -98,7 +103,7 @@ function room(map: maplibregl.Map) {
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export default function CityMap(props: Props) {
-  const { neighborhoods, shades, selected, hot, squares, routes, stations } = props;
+  const { neighborhoods, shades, selected, hot, dots, routes, stations } = props;
   const container = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState<maplibregl.Map | null>(null);
   const [failed, setFailed] = useState(false);
@@ -106,6 +111,8 @@ export default function CityMap(props: Props) {
   const latest = useRef(props);
   latest.current = props;
   const popup = useRef<maplibregl.Popup | null>(null);
+  /** Switches the map between the whole city and one neighborhood. */
+  const quiet = useRef<(quiet: boolean) => void>(() => {});
 
   useEffect(() => {
     if (!container.current) return;
@@ -146,25 +153,9 @@ export default function CityMap(props: Props) {
     map.on("load", () => {
       loaded = true;
       setFailed(false);
-      addLayers(map, neighborhoods);
+      quiet.current = addLayers(map, neighborhoods);
       setReady(map);
     });
-
-    const reportView = () => {
-      const bounds = map.getBounds();
-      const view = {
-        south: bounds.getSouth(),
-        west: bounds.getWest(),
-        north: bounds.getNorth(),
-        east: bounds.getEast(),
-      };
-      const fits =
-        view.north - view.south < MAX_VIEW.tall &&
-        view.east - view.west < MAX_VIEW.wide;
-      latest.current.onView(fits ? view : null);
-    };
-    map.on("load", reportView);
-    map.on("moveend", reportView);
 
     const tip = new maplibregl.Popup({
       closeButton: false,
@@ -190,11 +181,9 @@ export default function CityMap(props: Props) {
       title.textContent = name;
       const { district } = neighborhoods.find((one) => one.name === name)!;
       root.append(title, district === name ? "" : ` in ${district}`);
-      if (!latest.current.squares) {
-        const text = document.createElement("div");
-        text.textContent = latest.current.shades[name]?.text ?? "";
-        root.append(text);
-      }
+      const figure = document.createElement("div");
+      figure.textContent = latest.current.shades[name]?.text ?? "";
+      root.append(figure);
       const { routes, stations } = latest.current;
       const station = stationAt(map, event.point, stations ?? []);
       const here = namesOf(routesAt(map, event.point, routes ?? []));
@@ -213,17 +202,17 @@ export default function CityMap(props: Props) {
     });
     map.on("click", (event) => {
       const name = nameAt(event);
-      const { selected, squares, onSelect } = latest.current;
-      if (name && name !== selected) return onSelect(name);
-      const index =
-        squares &&
-        map.queryRenderedFeatures(event.point, { layers: ["blocks"] })[0]?.properties
-          .index;
-      if (index === null || index === undefined) return;
+      const { selected, dots, onSelect } = latest.current;
+      // First, because a dot can reach over the neighborhood's edge.
+      const dot = dotAt(map, event.point, dots ?? []);
+      if (!dot) {
+        if (name && name !== selected) onSelect(name);
+        return;
+      }
       tip.remove();
       popup.current = new maplibregl.Popup({ maxWidth: "280px" })
         .setLngLat(event.lngLat)
-        .setDOMContent(squareContent(squares![index].square))
+        .setDOMContent(squareContent(dot.square))
         .addTo(map);
     });
     return () => {
@@ -233,35 +222,48 @@ export default function CityMap(props: Props) {
     };
   }, [neighborhoods]);
 
+  // The rest of the city stands back while a neighborhood is open.
   useEffect(() => {
     if (!ready) return;
     const names = Object.keys(shades);
-    const blank = names.filter((name) => !shades[name].color);
+    const colorOf = (name: string) => {
+      const color = shades[name].color ?? "#ffffff";
+      if (!selected) return color;
+      if (name !== selected) return AROUND;
+      return dots ? "#ffffff" : pale(color);
+    };
     for (const name of names)
-      ready.setFeatureState(
-        { source: "hoods", id: name },
-        { color: squares ? NEUTRAL : (shades[name].color ?? "#ffffff") },
-      );
+      ready.setFeatureState({ source: "hoods", id: name }, { color: colorOf(name) });
+    const blank = names.filter((name) => !shades[name].color);
     ready.setFilter("hoods-blank", [
       "in",
       ["get", "name"],
-      ["literal", squares ? [] : blank],
+      [
+        "literal",
+        selected ? blank.filter((name) => name === selected && !dots) : blank,
+      ],
     ]);
-  }, [ready, shades, squares]);
+  }, [ready, shades, selected, dots]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const open = selected !== null;
+    quiet.current(open);
+    ready.setPaintProperty("hoods-edge", "line-color", open ? EDGE : "#ffffff");
+    ready.setPaintProperty("hoods-edge", "line-width", open ? 1 : 1.5);
+    if (ready.getLayer("names"))
+      ready.setPaintProperty(
+        "names",
+        "text-color",
+        open ? ["case", ["==", ["get", "text"], selected], INK, FAINT] : INK,
+      );
+  }, [ready, selected]);
 
   useEffect(() => {
     if (!ready) return;
     popup.current?.remove();
-    ready.getSource<maplibregl.GeoJSONSource>("blocks")!.setData(
-      collection(
-        (squares ?? []).map(({ square, color }, index) => ({
-          type: "Feature",
-          properties: { index, color },
-          geometry: { type: "Polygon", coordinates: outline(square) },
-        })),
-      ),
-    );
-  }, [ready, squares]);
+    setDots(ready, dots ?? []);
+  }, [ready, dots]);
 
   useEffect(() => {
     if (ready) setRoutes(ready, routes ?? []);
@@ -317,7 +319,7 @@ function highlight(map: maplibregl.Map, name: string | null) {
 
 /**
  * Neighborhoods go under the water and streets, so lakes and shorelines show
- * even where an outline covers them.
+ * even where an outline covers them. Returns what switches the quiet on and off.
  */
 function addLayers(map: maplibregl.Map, neighborhoods: Neighborhood[]) {
   const { layers, glyphs } = map.getStyle();
@@ -335,6 +337,8 @@ function addLayers(map: maplibregl.Map, neighborhoods: Neighborhood[]) {
       map.setLayoutProperty(layer.id, "visibility", "none");
   }
 
+  const quiet = quietable(map);
+
   map.addSource("hoods", {
     type: "geojson",
     promoteId: "name",
@@ -346,7 +350,6 @@ function addLayers(map: maplibregl.Map, neighborhoods: Neighborhood[]) {
       })),
     ),
   });
-  map.addSource("blocks", { type: "geojson", data: collection([]) });
   map.addLayer(
     {
       id: "hoods",
@@ -372,15 +375,6 @@ function addLayers(map: maplibregl.Map, neighborhoods: Neighborhood[]) {
   );
   map.addLayer(
     {
-      id: "blocks",
-      type: "fill",
-      source: "blocks",
-      paint: { "fill-color": ["get", "color"], "fill-antialias": false },
-    },
-    above,
-  );
-  map.addLayer(
-    {
       id: "hoods-edge",
       type: "line",
       source: "hoods",
@@ -392,21 +386,22 @@ function addLayers(map: maplibregl.Map, neighborhoods: Neighborhood[]) {
     if (layer.type === "fill" && layer["source-layer"] === "water")
       map.moveLayer(layer.id, above);
   addRoutes(map, { wholeCity: true });
+  addDots(map);
   addStations(map);
-  for (const [id, width] of [
-    ["hoods-hot", 2],
-    ["hoods-selected", 3.5],
+  for (const [id, color, width] of [
+    ["hoods-hot", INK, 2],
+    ["hoods-selected", QUIET_INK, 2],
   ] as const)
     map.addLayer({
       id,
       type: "line",
       source: "hoods",
       filter: ["literal", false],
-      paint: { "line-color": INK, "line-width": width },
+      paint: { "line-color": color, "line-width": width },
     });
 
   // Names need the background's font.
-  if (!glyphs) return;
+  if (!glyphs) return quiet;
   const names = {
     districts: districtLabels(neighborhoods),
     names: neighborhoods.map((n) => point(n.name, n.label)),
@@ -436,4 +431,5 @@ function addLayers(map: maplibregl.Map, neighborhoods: Neighborhood[]) {
       },
     });
   }
+  return quiet;
 }

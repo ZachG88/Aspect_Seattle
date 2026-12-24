@@ -101,16 +101,7 @@ export default function Explorer() {
   const [mapFocus, setMapFocus] = useState(0);
   const [reports, setReports] = useState<Reports | null>(null);
   const [changes, setChanges] = useState<Loaded<Changes> | null>(null);
-  const [shown, setShown] = useState<Shown>({
-    permits: true,
-    squares: true,
-    calls: false,
-    stops: true,
-    routes: true,
-    stations: true,
-    parks: true,
-    places: true,
-  });
+  const [shown, setShown] = useState<Shown>("streets");
   const [error, setError] = useState<string | null>(null);
   /** Kept only in this page: a link to it would put addresses in a URL. */
   const [compared, setCompared] = useState<Place[]>([]);
@@ -788,7 +779,7 @@ export default function Explorer() {
                   longitude={current.longitude}
                   radiusMiles={RADIUS_MILES}
                   permits={permits?.permits ?? null}
-                  squares={streets?.squares ?? null}
+                  streets={streets}
                   calls={fire?.map ?? null}
                   stops={transit?.stops ?? null}
                   routes={routes}

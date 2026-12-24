@@ -2,7 +2,7 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 import * as maplibregl from "maplibre-gl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   type Attraction,
   ATTRACTIONS,
@@ -18,6 +18,7 @@ import {
   type Permit,
   type RouteLine,
   type Square,
+  type StreetConditions,
   type Stop,
   type Topic,
   type View,
@@ -36,6 +37,7 @@ import {
   STATION_LAYERS,
   stationContent,
 } from "./map-extras";
+import { addDots, AROUND, dotAt, dotsFor, QUIET_INK, quietable, setDots } from "./quiet-map";
 
 export const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
 // The bundler moves the library, so it cannot find its own worker file.
@@ -53,7 +55,7 @@ type Props = {
   radiusMiles: number;
   /** Null when the layer could not be loaded. */
   permits: Permit[] | null;
-  squares: Square[] | null;
+  streets: Pick<StreetConditions, "period" | "squares"> | null;
   calls: FireCalls["map"];
   stops: Stop[] | null;
   /** These two can arrive after the map is drawn. */
@@ -66,43 +68,42 @@ type Props = {
   onShownChange: (shown: Shown) => void;
 };
 
-const LAYERS = {
-  squares: "Street requests",
-  calls: "Fire and medical calls",
-  stations: "Fire stations",
-  routes: "Transit routes",
-  stops: "Transit stops",
+/** One is shown at a time, so the map stays easy to read. */
+const CHOICES = {
+  streets: "Street requests",
+  fire: "Fire and medical",
+  transit: "Transit",
   parks: "Parks",
-  places: "Places to visit",
-  permits: "Building permits",
+  places: "Places",
+  permits: "Permits",
 };
-type Layer = keyof typeof LAYERS;
+export type Shown = keyof typeof CHOICES;
 
-export type Shown = Record<Layer, boolean>;
+const LAYERS: Record<Shown, string[]> = {
+  streets: ["dots"],
+  fire: ["calls", "calls-blank", "calls-edge", ...STATION_LAYERS],
+  transit: [...ROUTE_LAYERS, "stops"],
+  parks: ["parks", "parks-edge"],
+  places: ["places"],
+  permits: ["permits"],
+};
+/** What the pointer shows can be selected. */
+const SELECTABLE = ["dots", "calls", "stations", "routes", "stops", "parks", "places", "permits"];
 
 // The map cannot read the page's color variables. This one is --ink.
 export const INK = "#12303a";
-const SQUARE_COLOR = "#0f4635";
 /** Violet, which no other layer uses. */
 const PLACE_COLOR = [91, 42, 134];
 const CALL_COLOR = "#9a3412";
 const PARK_COLOR = "#5f8f1f";
-/** How dark each range is, by its lowest count. */
+/** How dark each range is, by its lowest count. Pale, so streets still show. */
 const CALL_RANGES = [
-  { atLeast: 20, label: "20 to 49", opacity: 0.1 },
-  { atLeast: 50, label: "50 to 99", opacity: 0.24 },
-  { atLeast: 100, label: "100 to 199", opacity: 0.4 },
-  { atLeast: 200, label: "200 to 499", opacity: 0.58 },
-  { atLeast: 500, label: "500 or more", opacity: 0.76 },
+  { atLeast: 20, label: "20 to 49", opacity: 0.07 },
+  { atLeast: 50, label: "50 to 99", opacity: 0.15 },
+  { atLeast: 100, label: "100 to 199", opacity: 0.24 },
+  { atLeast: 200, label: "200 to 499", opacity: 0.34 },
+  { atLeast: 500, label: "500 or more", opacity: 0.45 },
 ];
-
-/** Both layers are shaded squares, so only one can be read at a time. */
-function toggle(shown: Shown, layer: Layer): Shown {
-  const next = { ...shown, [layer]: !shown[layer] };
-  if (next[layer] && layer === "squares") next.calls = false;
-  if (next[layer] && layer === "calls") next.squares = false;
-  return next;
-}
 
 /** Corners of a square, as the map library wants them. */
 export const outline = ({ south, west, north, east }: View) => [
@@ -157,7 +158,7 @@ function circle({ latitude, longitude, radiusMiles }: Pick<Props, "latitude" | "
 export function squareContent(square: Square) {
   const root = document.createElement("div");
   const title = document.createElement("strong");
-  title.textContent = `${square.requests.toLocaleString("en-US")} street ${square.requests === 1 ? "request" : "requests"} in this square`;
+  title.textContent = `${square.requests.toLocaleString("en-US")} street ${square.requests === 1 ? "request" : "requests"} around this block`;
   const list = document.createElement("ul");
   const topics = Object.entries(square.by_topic) as [Topic, number][];
   for (const [topic, requests] of topics.sort((a, b) => b[1] - a[1])) {
@@ -227,16 +228,40 @@ function parkContent(park: Park) {
 }
 
 export default function LayerMap(props: Props) {
-  const { latitude, longitude, radiusMiles, permits, squares, calls, stops, routes, stations, parks, places, shown } =
+  const { latitude, longitude, radiusMiles, permits, streets, calls, stops, routes, stations, parks, places } =
     props;
-  // The map's own listeners are added once, and read the latest props here.
-  const latest = useRef(props);
-  latest.current = props;
   const container = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState<maplibregl.Map | null>(null);
   const [failed, setFailed] = useState(false);
   const popup = useRef<maplibregl.Popup | null>(null);
-  const most = Math.max(0, ...(squares ?? []).map((square) => square.requests));
+  const days = streets
+    ? Math.round(
+        (Date.parse(streets.period.last_day) - Date.parse(streets.period.first_day)) /
+          86_400_000,
+      ) + 1
+    : 0;
+  const dots = useMemo(
+    () =>
+      dotsFor(
+        (streets?.squares ?? []).map((square) => ({ square, count: square.requests })),
+        days,
+      ),
+    [streets, days],
+  );
+  const has: Record<Shown, boolean> = {
+    streets: !!streets,
+    fire: !!(calls || stations),
+    transit: !!(stops || routes),
+    parks: !!parks,
+    places: !!places,
+    permits: !!permits,
+  };
+  const topics = (Object.keys(CHOICES) as Shown[]).filter((topic) => has[topic]);
+  // What was chosen can be missing after the period or the address changes.
+  const topic = has[props.shown] ? props.shown : topics[0];
+  // The map's own listeners are added once, and read the latest of these here.
+  const latest = useRef({ routes, stations, dots });
+  latest.current = { routes, stations, dots };
 
   useEffect(() => {
     if (!container.current) return;
@@ -274,14 +299,13 @@ export default function LayerMap(props: Props) {
       map.fitBounds(bounds, { padding: 16, animate: false });
       fitted = view();
     });
-    new maplibregl.Marker({ color: INK })
+    new maplibregl.Marker({ color: INK, scale: 0.8 })
       .setLngLat([longitude, latitude])
       .addTo(map);
 
-    /** Something drawn on top of a square or park opens instead of it. */
+    /** A station on top of a square opens instead of it. */
     const covered = (point: maplibregl.Point) =>
-      map.queryRenderedFeatures(point, { layers: ["permits", "stops", "stations", "places"] })
-        .length > 0 || routesAt(map, point, latest.current.routes ?? []).length > 0;
+      map.queryRenderedFeatures(point, { layers: ["stations"] }).length > 0;
     /** Darken these routes for as long as the popup about them is open. */
     const pick = (names: string[]) => {
       const about = popup.current;
@@ -301,7 +325,29 @@ export default function LayerMap(props: Props) {
     map.on("load", () => {
       loaded = true;
       setFailed(false);
-      // Under everything else.
+      quietable(map)(true);
+      // Fades what is outside the circle, under everything else.
+      const far = [
+        [longitude - 1, latitude - 1],
+        [longitude + 1, latitude - 1],
+        [longitude + 1, latitude + 1],
+        [longitude - 1, latitude + 1],
+        [longitude - 1, latitude - 1],
+      ];
+      map.addSource("around", {
+        type: "geojson",
+        data: {
+          type: "Feature",
+          properties: {},
+          geometry: { type: "Polygon", coordinates: [far, ring.toReversed()] },
+        },
+      });
+      map.addLayer({
+        id: "around",
+        type: "fill",
+        source: "around",
+        paint: { "fill-color": AROUND, "fill-opacity": 0.7 },
+      });
       map.addSource("parks", {
         type: "geojson",
         data: {
@@ -324,37 +370,6 @@ export default function LayerMap(props: Props) {
         type: "line",
         source: "parks",
         paint: { "line-color": PARK_COLOR, "line-width": 1.5 },
-      });
-      map.addSource("squares", {
-        type: "geojson",
-        data: {
-          type: "FeatureCollection",
-          features: (squares ?? []).map((square, index) => ({
-            type: "Feature",
-            properties: { index, share: square.requests / most },
-            geometry: {
-              type: "Polygon",
-              coordinates: outline(square),
-            },
-          })),
-        },
-      });
-      map.addLayer({
-        id: "squares",
-        type: "fill",
-        source: "squares",
-        paint: {
-          "fill-color": SQUARE_COLOR,
-          "fill-opacity": [
-            "interpolate",
-            ["linear"],
-            ["get", "share"],
-            0,
-            0.12,
-            1,
-            0.75,
-          ],
-        },
       });
       map.addImage("stripes", stripes());
       map.addSource("calls", {
@@ -393,7 +408,7 @@ export default function LayerMap(props: Props) {
         id: "calls-edge",
         type: "line",
         source: "calls",
-        paint: { "line-color": CALL_COLOR, "line-opacity": 0.35 },
+        paint: { "line-color": "#ffffff", "line-opacity": 0.8 },
       });
       map.addSource("area", {
         type: "geojson",
@@ -407,10 +422,9 @@ export default function LayerMap(props: Props) {
         id: "area",
         type: "line",
         source: "area",
-        paint: { "line-color": INK, "line-dasharray": [3, 2] },
+        paint: { "line-color": QUIET_INK, "line-width": 1.5 },
       });
       addRoutes(map, { wholeCity: false });
-      // Under the permits, and hollow, so that the two are easy to tell apart.
       map.addSource("stops", {
         type: "geojson",
         data: {
@@ -430,16 +444,13 @@ export default function LayerMap(props: Props) {
         type: "circle",
         source: "stops",
         paint: {
-          "circle-radius": 5,
+          "circle-radius": 4,
           "circle-color": "#ffffff",
           "circle-stroke-color": INK,
-          "circle-stroke-width": 2,
+          "circle-stroke-width": 1.5,
         },
       });
       map.on("click", "stops", (event) => {
-        // A permit or place drawn over the stop answers the click instead.
-        const above = { layers: ["permits", "places"] };
-        if (map.queryRenderedFeatures(event.point, above).length) return;
         const found = (event.features ?? []).map(
           (feature) => stops![feature.properties.index],
         );
@@ -451,9 +462,6 @@ export default function LayerMap(props: Props) {
       });
       addStations(map);
       map.on("click", "stations", (event) => {
-        // A permit, stop or place beside it can cover it.
-        const above = { layers: ["permits", "stops", "places"] };
-        if (map.queryRenderedFeatures(event.point, above).length) return;
         const index = event.features![0].properties.index;
         popup.current = new maplibregl.Popup({ maxWidth: "280px" })
           .setLngLat(event.lngLat)
@@ -462,7 +470,7 @@ export default function LayerMap(props: Props) {
       });
       // Not for one layer, because a thin line is hard to hit exactly.
       map.on("click", (event) => {
-        const above = { layers: ["permits", "stops", "stations", "places"] };
+        const above = { layers: ["stops"] };
         if (map.queryRenderedFeatures(event.point, above).length) return;
         const found = routesAt(map, event.point, latest.current.routes ?? []);
         if (!found.length) return;
@@ -492,7 +500,8 @@ export default function LayerMap(props: Props) {
         type: "circle",
         source: "permits",
         paint: {
-          "circle-radius": 7,
+          "circle-radius": 6,
+          "circle-opacity": 0.8,
           "circle-stroke-color": "#ffffff",
           "circle-stroke-width": 1.5,
           "circle-color": [
@@ -504,9 +513,6 @@ export default function LayerMap(props: Props) {
         },
       });
       map.on("click", "permits", (event) => {
-        // A place drawn over the permit answers the click instead.
-        if (map.queryRenderedFeatures(event.point, { layers: ["places"] }).length)
-          return;
         // Several permits often share one point.
         const found = (event.features ?? []).map(
           (feature) => permits![feature.properties.index],
@@ -548,14 +554,6 @@ export default function LayerMap(props: Props) {
           .setDOMContent(placeContent(found))
           .addTo(map);
       });
-      map.on("click", "squares", (event) => {
-        if (covered(event.point)) return;
-        const index = event.features![0].properties.index;
-        popup.current = new maplibregl.Popup({ maxWidth: "280px" })
-          .setLngLat(event.lngLat)
-          .setDOMContent(squareContent(squares![index]))
-          .addTo(map);
-      });
       map.on("click", "calls", (event) => {
         if (covered(event.point)) return;
         const index = event.features![0].properties.index;
@@ -565,17 +563,22 @@ export default function LayerMap(props: Props) {
           .addTo(map);
       });
       map.on("click", "parks", (event) => {
-        // Anything drawn on top of the park opens instead.
-        const squares = { layers: ["squares", "calls"] };
-        if (covered(event.point)) return;
-        if (map.queryRenderedFeatures(event.point, squares).length) return;
         const index = event.features![0].properties.index;
         popup.current = new maplibregl.Popup({ maxWidth: "280px" })
           .setLngLat(event.lngLat)
           .setDOMContent(parkContent(parks![index]))
           .addTo(map);
       });
-      for (const layer of Object.keys(LAYERS)) {
+      addDots(map);
+      map.on("click", (event) => {
+        const dot = dotAt(map, event.point, latest.current.dots);
+        if (!dot) return;
+        popup.current = new maplibregl.Popup({ maxWidth: "280px" })
+          .setLngLat(event.lngLat)
+          .setDOMContent(squareContent(dot.square))
+          .addTo(map);
+      });
+      for (const layer of SELECTABLE) {
         map.on("mouseenter", layer, () => {
           map.getCanvas().style.cursor = "pointer";
         });
@@ -590,7 +593,12 @@ export default function LayerMap(props: Props) {
       setReady(null);
       map.remove();
     };
-  }, [latitude, longitude, radiusMiles, permits, squares, calls, stops, parks, places, most]);
+  }, [latitude, longitude, radiusMiles, permits, calls, stops, parks, places]);
+
+  useEffect(() => {
+    popup.current?.remove();
+    if (ready) setDots(ready, dots);
+  }, [ready, dots]);
 
   useEffect(() => {
     if (ready) setRoutes(ready, routes ?? []);
@@ -604,32 +612,25 @@ export default function LayerMap(props: Props) {
     // It may describe a layer that is now hidden.
     popup.current?.remove();
     if (!ready) return;
-    const more: Partial<Record<Layer, string[]>> = {
-      calls: ["calls", "calls-blank", "calls-edge"],
-      routes: ROUTE_LAYERS,
-      stations: STATION_LAYERS,
-      parks: ["parks", "parks-edge"],
-    };
-    for (const layer of Object.keys(LAYERS) as Layer[])
-      show(ready, more[layer] ?? [layer], shown[layer]);
-  }, [ready, shown]);
+    for (const [one, layers] of Object.entries(LAYERS))
+      show(ready, layers, one === topic);
+  }, [ready, topic]);
 
   return (
     <>
-      <fieldset>
+      <fieldset className="pills">
         <legend>On the map</legend>
-        {(Object.keys(LAYERS) as Layer[])
-          .filter((layer) => props[layer])
-          .map((layer) => (
-            <label key={layer}>
-              <input
-                type="checkbox"
-                checked={shown[layer]}
-                onChange={() => props.onShownChange(toggle(shown, layer))}
-              />
-              {LAYERS[layer]}
-            </label>
-          ))}
+        {topics.map((one) => (
+          <label key={one}>
+            <input
+              type="radio"
+              name="on-the-map"
+              checked={one === topic}
+              onChange={() => props.onShownChange(one)}
+            />
+            {CHOICES[one]}
+          </label>
+        ))}
       </fieldset>
       <div className="map-frame">
         <div
@@ -644,25 +645,20 @@ export default function LayerMap(props: Props) {
           </p>
         )}
       </div>
-      {most > 0 && shown.squares && !failed && (
+      {topic === "streets" && !failed && (
         <p className="hint">
-          <span
-            className="swatch"
-            style={{ background: SQUARE_COLOR }}
-            aria-hidden="true"
-          />
-          Each square is about one block. Darker squares have more street
-          requests, up to {most.toLocaleString("en-US")}. Select one for its
-          total. Only requests inside the dashed circle count.
+          {dots.length
+            ? "Dots mark the blocks with the most street requests, ten at most. A bigger dot means more. Select one for its count. Only requests inside the circle count."
+            : "No block stands out for street requests in this period."}
         </p>
       )}
-      {routes && shown.routes && !failed && (
+      {topic === "transit" && routes && !failed && (
         <p className="hint">
-          Lines are the routes you can board within the dashed circle. Thicker ones
+          Lines are the routes you can board within the circle. Thicker ones
           are rail or frequent nearby. Select a line or a stop to follow its routes.
         </p>
       )}
-      {(parks?.length ?? 0) > 0 && shown.parks && !failed && (
+      {topic === "parks" && (parks?.length ?? 0) > 0 && !failed && (
         <p className="hint">
           <span
             className="swatch"
@@ -672,12 +668,14 @@ export default function LayerMap(props: Props) {
             }}
             aria-hidden="true"
           />
-          Parks and green spaces with any part inside the dashed circle. A shore
+          Parks and green spaces with any part inside the circle. A shore
           park&rsquo;s outline can include water. Select one to see what it has.
-          If squares cover it, turn them off first.
         </p>
       )}
-      {calls && shown.calls && !failed && (
+      {topic === "fire" && stations && !failed && (
+        <p className="hint">Small houses mark fire stations.</p>
+      )}
+      {topic === "fire" && calls && !failed && (
         <div className="hint">
           <ul className="key" aria-label="Fire and medical calls in each square">
             {CALL_RANGES.map((range) => (
@@ -699,7 +697,7 @@ export default function LayerMap(props: Props) {
             </li>
           </ul>
           Each square is about a quarter mile wide and counts all of its calls,
-          including any outside the dashed circle, from{" "}
+          including any outside the circle, from{" "}
           {formatMonth(calls.period.first_day)} to{" "}
           {formatMonth(calls.period.last_day)}. The period you choose does not
           change them. Darker often means more people live in or pass through a

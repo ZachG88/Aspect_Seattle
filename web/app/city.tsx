@@ -46,13 +46,11 @@ import {
   type Source,
   type StreetSquares,
   type Topic,
-  type View,
 } from "./api";
 import { BUSINESSES_CAVEAT } from "./businesses-card";
 import { NotLoaded, PlaceList, PLACES_CAVEAT, PlaceSources } from "./attractions-card";
 import { about, against, baseline, breakable, formatPeriod, sameDates, SourceNote, yearRule } from "./card-parts";
 import {
-  blockColors,
   arrange,
   CHANGE_COLORS,
   changeColor,
@@ -85,6 +83,7 @@ import { ArrowIcon, LAYER_ICONS, SurpriseIcon } from "./icons";
 import { PARK_ROWS, PARKS_CAVEAT } from "./parks-card";
 import Finder from "./finder";
 import { findHash, findPlaces, type Match, rules, type Want } from "./find";
+import { type Dot, dotsFor, isInside, middleOf, viewOf } from "./quiet-map";
 import Shape from "./shape";
 import { summarizeNeighborhood } from "./summary";
 import {
@@ -155,6 +154,9 @@ const MEASURES: Record<
   },
 };
 const KEYS = Object.keys(MEASURES) as Measure[];
+
+/** While they load, so the neighborhood is not tinted first. */
+const NO_DOTS: Dot[] = [];
 
 /** What to call the figures on show: the kind picked, or the whole measure. */
 function titleOf(measure: Measure, kind: string | null) {
@@ -308,9 +310,8 @@ export default function City({
   const [measure, setMeasure] = useState<Measure>("service_requests");
   const [kind, setKind] = useState<string | null>(null);
   const [hot, setHot] = useState<string | null>(null);
-  const [view, setView] = useState<View | null>(null);
   const [blocks, setBlocks] = useState<
-    { days: number; found: Loaded<StreetSquares> } | null
+    { name: string; days: number; found: Loaded<StreetSquares> } | null
   >(null);
   const [expanded, setExpanded] = useState(false);
   const title = useRef<HTMLHeadingElement>(null);
@@ -386,28 +387,32 @@ export default function City({
     return (kind ? figures?.by_kind[kind] : figures)?.change;
   };
 
-  const zoomedIn = view !== null && measure === "service_requests" && !wants;
+  // All of the neighborhood's blocks, however much of it the map shows.
+  const dotted = measure === "service_requests" && !wants ? selected : null;
   useEffect(() => {
-    if (!zoomedIn) {
+    if (!dotted) {
       setBlocks(null);
       return;
     }
     const controller = new AbortController();
-    getStreetSquares(view, days, controller.signal).then((found) => {
-      if (!controller.signal.aborted) setBlocks({ days, found });
+    getStreetSquares(viewOf(dotted.outline), days, controller.signal).then((found) => {
+      if (!controller.signal.aborted) setBlocks({ name: dotted.name, days, found });
     });
     return () => controller.abort();
-  }, [zoomedIn, view, days]);
+  }, [dotted, days]);
 
-  const squares = useMemo(() => {
-    if (!zoomedIn || !blocks || !("data" in blocks.found)) return null;
-    const steps = blockColors(blocks.days);
-    return blocks.found.data.squares.flatMap((square) => {
-      const count = kind ? (square.by_topic[kind as Topic] ?? 0) : square.requests;
-      const step = steps.findLast(({ atLeast }) => count >= atLeast);
-      return step ? [{ square, color: step.color }] : [];
-    });
-  }, [zoomedIn, blocks, kind]);
+  /** Null while they load, too. */
+  const blocksHere = dotted && blocks?.name === dotted.name ? blocks : null;
+  const dots = useMemo(() => {
+    if (!dotted || !blocksHere || !("data" in blocksHere.found)) return null;
+    const counted = blocksHere.found.data.squares
+      .filter((square) => isInside(middleOf(square), dotted.outline))
+      .map((square) => ({
+        square,
+        count: kind ? (square.by_topic[kind as Topic] ?? 0) : square.requests,
+      }));
+    return dotsFor(counted, blocksHere.days);
+  }, [dotted, blocksHere, kind]);
 
   // Opening or closing a neighborhood or the finder moves the keyboard to its title.
   const name = selected?.name ?? null;
@@ -484,7 +489,7 @@ export default function City({
             shades={shades}
             selected={name}
             hot={hot}
-            squares={squares}
+            dots={dots ?? (dotted && !blocksHere ? NO_DOTS : null)}
             routes={
               !wants && measure === "transit" && lines && "data" in lines
                 ? lines.data.routes
@@ -496,7 +501,6 @@ export default function City({
                 : null
             }
             onSelect={openNeighborhood}
-            onView={setView}
           />
         ) : (
           <p className="map-failed">
@@ -540,12 +544,12 @@ export default function City({
             measure={measure}
             kind={kind}
             years={layer && baseline(layer.period, layer.past_periods.length)}
-            blockDays={squares && blocks ? blocks.days : null}
+            open={name ? shades[name] : null}
+            dots={dots}
           >
-            {zoomedIn &&
-              blocks &&
-              "error" in blocks.found &&
-              `Blocks: ${blocks.found.error}`}
+            {blocksHere &&
+              "error" in blocksHere.found &&
+              `Busiest blocks: ${blocksHere.found.error}`}
             {measure === "transit" &&
               lines &&
               ("error" in lines
@@ -853,21 +857,37 @@ function Legend({
   measure,
   kind,
   years,
-  blockDays,
+  open,
+  dots,
   children,
 }: {
   measure: Measure;
   kind: string | null;
   /** What the changes are against. Missing until they load. */
   years: string | undefined;
-  /** The period of the blocks on the map. Null while there are none. */
-  blockDays: number | null;
+  /** What the open neighborhood's color stands for. Null while none is open. */
+  open: Shade | null;
+  /** Null while there are none to explain. */
+  dots: Dot[] | null;
   children: ReactNode;
 }) {
   const what = titleOf(measure, kind);
-  const [title, keys] = blockDays
-    ? [`${what}: requests per block`, blockColors(blockDays)]
-    : measure === "transit"
+  if (open)
+    return (
+      <div className="legend-box">
+        <strong>{dots ? `${what}: busiest blocks` : what}</strong>
+        <p>
+          {!dots
+            ? open.text
+            : dots.length
+              ? "A bigger dot means more requests. Select one for its count."
+              : "No block stands out in this period."}
+        </p>
+        {children && <p>{children}</p>}
+      </div>
+    );
+  const [title, keys] =
+    measure === "transit"
       ? ["Weekday trips near a typical address", TRIP_COLORS]
       : measure === "parks"
         ? ["Share of the area that is park", PARK_COLORS]
@@ -889,15 +909,11 @@ function Legend({
           </li>
         ))}
       </ul>
-      {blockDays ? (
-        <p>Zoom out to compare neighborhoods.</p>
-      ) : (
-        <p>
-          Each shape is a neighborhood. <span className="hover">Hover or zoom</span>
-          <span className="touch">Zoom</span> in for names.
-        </p>
-      )}
-      {!blockDays && (isDated(measure) || measure === "homes") && (
+      <p>
+        Each shape is a neighborhood. <span className="hover">Hover or zoom</span>
+        <span className="touch">Zoom</span> in for names.
+      </p>
+      {(isDated(measure) || measure === "homes") && (
         <p>
           <span className="swatch striped" aria-hidden="true" />
           Striped: {measure === "homes" ? "under 10 sales" : "too few to judge"}
