@@ -74,12 +74,16 @@ import {
   PRICE_COLORS,
   priceShade,
   type Shade,
+  areaName,
   slug,
   TRIP_COLORS,
   tripShade,
 } from "./city-figures";
+import { nextDoor, standsOut, surprise } from "./character";
 import { AreaHomes, HOMES_LEFT_OUT, HOMES_NOTE, KindChoice, pick } from "./homes";
+import { ArrowIcon, LAYER_ICONS } from "./icons";
 import { PARK_ROWS, PARKS_CAVEAT } from "./parks-card";
+import Shape from "./shape";
 import { summarizeNeighborhood } from "./summary";
 import {
   CALLS_CAVEAT,
@@ -242,6 +246,14 @@ export const openNeighborhood = (name: string | null) => {
   window.location.hash = name ? slug(name) : "";
 };
 
+/** Neighborhoods already seen, so a surprise is one. Forgotten on reload. */
+const seen: string[] = [];
+
+export function openSurprise(all: Neighborhood[]) {
+  const next = surprise(all, seen);
+  if (next) openNeighborhood(next.name);
+}
+
 /** A map of the whole city, and a panel with the figures behind its colors. */
 export default function City({
   data,
@@ -358,6 +370,10 @@ export default function City({
   }, [neighborhoods, name]);
 
   useEffect(() => {
+    if (name) seen.push(name);
+  }, [name]);
+
+  useEffect(() => {
     if (focus) title.current?.focus({ preventScroll: true });
   }, [focus]);
 
@@ -434,6 +450,7 @@ export default function City({
               aria-pressed={key === measure}
               onClick={() => choose(key)}
             >
+              <LayerIcon measure={key} />
               {MEASURES[key].tab}
             </button>
           ))}
@@ -478,11 +495,21 @@ export default function City({
             All of Seattle
           </button>
         )}
-        <h2 ref={title} tabIndex={-1}>
-          {selected
-            ? selected.name
-            : `${titleOf(measure, kind)} across Seattle`}
-        </h2>
+        <div className={selected ? "hero" : undefined}>
+          {selected && <Shape of={selected} />}
+          <h2 ref={title} tabIndex={-1}>
+            {selected
+              ? breakable(selected.name)
+              : `${titleOf(measure, kind)} across Seattle`}
+          </h2>
+          {selected && (
+            <p>
+              Part of {areaName(selected)}.{" "}
+              {number(Math.round(selected.square_miles * 10) / 10)} square{" "}
+              {Math.round(selected.square_miles * 10) === 10 ? "mile" : "miles"}.
+            </p>
+          )}
+        </div>
         {selected && actions}
         {!selected && !problem && (
           <Lead
@@ -494,6 +521,19 @@ export default function City({
             onHot={setHot}
           />
         )}
+        {selected && neighborhoods && (
+          <Character
+            all={neighborhoods}
+            selected={selected}
+            transit={trips}
+            parks={green}
+            attractions={sights}
+            businesses={shops}
+            loading={!transit || !parks || !attractions || !data.businesses}
+            onHot={setHot}
+          />
+        )}
+        {selected && <h3 className="part">What is changing</h3>}
         {period}
         {problem && (
           <p className="warning" role="status">
@@ -508,10 +548,6 @@ export default function City({
           <p role="status">Loading…</p>
         ) : selected ? (
           <>
-            <p className="meta">
-              Part of the {selected.district} area. {number(Math.round(selected.square_miles * 10) / 10)}{" "}
-              square miles.
-            </p>
             <Summary
               paragraphs={summarizeNeighborhood(layers, selected.name)}
               note={`${data.countedDays === 365 ? "The last year" : `The last ${data.countedDays} days`}, compared with the same dates in the years named.${yearRule(layers.map(({ period }) => period))}`}
@@ -586,6 +622,113 @@ export default function City({
         </footer>
       </aside>
     </div>
+  );
+}
+
+/** Lets a long name such as "Harrison/Denny-Blaine" wrap after its slash. */
+const breakable = (name: string) =>
+  name.split("/").map((part, i) => (
+    <Fragment key={part}>
+      {i > 0 && (
+        <>
+          /<wbr />
+        </>
+      )}
+      {part}
+    </Fragment>
+  ));
+
+function LayerIcon({ measure }: { measure: Measure }) {
+  const Icon = LAYER_ICONS[measure];
+  return <Icon />;
+}
+
+/** What makes a neighborhood itself, and where to wander from it. */
+function Character({
+  all,
+  selected,
+  transit,
+  parks,
+  attractions,
+  businesses,
+  loading,
+  onHot,
+}: {
+  all: Neighborhood[];
+  selected: Neighborhood;
+  transit: NeighborhoodTransit | null;
+  parks: NeighborhoodParks | null;
+  attractions: NeighborhoodAttractions | null;
+  businesses: NeighborhoodBusinesses | null;
+  loading: boolean;
+  onHot: (name: string | null) => void;
+}) {
+  const traits = useMemo(
+    () => standsOut(all, selected.name, { transit, parks, attractions, businesses }),
+    [all, selected, transit, parks, attractions, businesses],
+  );
+  const around = useMemo(() => nextDoor(all, selected), [all, selected]);
+  const some = transit || parks || attractions || businesses;
+  return (
+    <>
+      {/* All at once, or the list would reorder itself as layers arrive. */}
+      {!loading && some && (
+        <section aria-labelledby="stands-out-title">
+          <h3 className="part" id="stands-out-title">
+            What stands out
+          </h3>
+          {traits.length ? (
+            <ul className="traits">
+              {traits.map(({ key, icon, text, above, others, only }) => (
+                <li key={key} data-layer={icon}>
+                  <LayerIcon measure={icon} />
+                  <span>
+                    <strong>{text}</strong>{" "}
+                    <span className="meta">
+                      {above === others
+                        ? `The most of ${others < all.length - 1 ? "the" : "all"} ${number(others + 1)} neighborhoods${others < all.length - 1 ? " with a figure" : ""}`
+                        : `${number(above)} of the other ${number(others)} neighborhoods have ${only ? "none" : "less"}`}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>
+              Nothing we count here is well above the rest of the city. Its
+              figures are below.
+            </p>
+          )}
+        </section>
+      )}
+      {around.length > 0 && (
+        <section aria-labelledby="next-door-title">
+          <h3 className="part" id="next-door-title">
+            Wander next door
+          </h3>
+          <ul className="next-door" onPointerLeave={() => onHot(null)}>
+            {around.map(({ to, direction }) => (
+              <li key={to.name}>
+                <button
+                  type="button"
+                  className="quiet-button"
+                  onClick={() => openNeighborhood(to.name)}
+                  onPointerEnter={() => onHot(to.name)}
+                  onFocus={() => onHot(to.name)}
+                  onBlur={() => onHot(null)}
+                >
+                  <span className="arrow" data-direction={direction}>
+                    <ArrowIcon />
+                  </span>
+                  {to.name}
+                  <span className="unseen">, {direction}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
   );
 }
 
@@ -1074,7 +1217,11 @@ function Card({
     <section className="area-card" aria-label={title}>
       <h3>
         <button type="button" aria-expanded={open} onClick={onOpen}>
-          <span>{title}</span> <span>{figure}</span>{" "}
+          <span>
+            <LayerIcon measure={measure} />
+            {title}
+          </span>{" "}
+          <span>{figure}</span>{" "}
           <span className="meta">{text}</span>
         </button>
       </h3>

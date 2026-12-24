@@ -174,6 +174,10 @@ export const slug = (name: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
+/** "the Ballard area", but "the Central Area", which already says so. */
+export const areaName = ({ district }: Neighborhood) =>
+  /\barea$/i.test(district) ? `the ${district}` : `the ${district} area`;
+
 /** Each larger area with its neighborhoods, in the order given. */
 export function byDistrict(all: Neighborhood[]) {
   const districts = new Map<string, Neighborhood[]>();

@@ -3048,7 +3048,12 @@ test("opens a neighborhood from the list by keyboard, and closes it", async ({ p
   await expect(page).toHaveURL(/#ballard$/);
   await expect(panel(page).getByRole("heading", { name: "Ballard" })).toBeFocused();
   await expect(panel(page)).toContainText("Part of the Ballard area. 1.3 square miles.");
-  await expect(panel(page).getByRole("heading", { level: 3 })).toHaveText([
+  await expect(panel(page).locator("h3.part")).toHaveText([
+    "What stands out",
+    "Wander next door",
+    "What is changing",
+  ]);
+  await expect(panel(page).locator(".area-card h3")).toHaveText([
     "Street requests 100 25% more than average",
     "Fire and medical activity 150 About the same as average",
     "Transit 630 Trips a weekday near a typical address here",
@@ -4722,4 +4727,99 @@ test("sums up a neighborhood in plain English, without its hidden totals", async
   ]);
   await panel(page).getByRole("button", { name: "All of Seattle" }).click();
   await expect(summary).toHaveCount(0);
+});
+
+const standsOut = (page: Page) =>
+  panel(page).getByRole("region", { name: "What stands out" });
+const nextDoor = (page: Page) =>
+  panel(page).getByRole("region", { name: "Wander next door" });
+
+test("says what a neighborhood has more of than the others", async ({ page }) => {
+  await open(page, { path: "/#ballard" });
+  // Ballard has the most of each of these. Its park area and trips are second of three.
+  await expect(standsOut(page).getByRole("listitem")).toHaveText([
+    "3 parks with a play area The most of all 3 neighborhoods",
+    "1 museum or sight The most of all 3 neighborhoods",
+    "2 viewpoints The most of all 3 neighborhoods",
+    "86 restaurants The most of all 3 neighborhoods",
+  ]);
+  await page.goto("/#madison-park");
+  await expect(standsOut(page)).toContainText(
+    "Nothing we count here is well above the rest of the city.",
+  );
+});
+
+test("says how many neighborhoods have less, and names an area once", async ({ page }) => {
+  // Five in all. Second has less than First, and more than the other three.
+  const names = ["First", "Second", "Third", "Fourth/Long-Name", "Fifth"];
+  // These layers have no figures for the made-up names.
+  const down = (route: Route) => route.fulfill({ status: 500, json: {} });
+  await open(page, {
+    hoodCounts: down,
+    hoodHomes: down,
+    path: "/#second",
+    outlines: (route) =>
+      route.fulfill({
+        json: {
+          ...HOODS,
+          neighborhoods: names.map((name) => ({
+            ...HOODS.neighborhoods[0],
+            name,
+            district: "Central Area",
+          })),
+        },
+      }),
+    hoodParks: (route) =>
+      route.fulfill({
+        json: {
+          ...HOOD_PARKS,
+          neighborhoods: Object.fromEntries(
+            names.map((name, i) => [
+              name,
+              { parks: 0, small_parks: 0, restrooms: 0, share: 0, play_areas: [4, 1, 0, 0, 0][i] },
+            ]),
+          ),
+        },
+      }),
+  });
+  await expect(standsOut(page).getByRole("listitem")).toHaveText([
+    "1 park with a play area 3 of the other 4 neighborhoods have none",
+  ]);
+  await expect(panel(page)).toContainText("Part of the Central Area. 1.3 square miles.");
+  await page.goto("/#fourth-long-name");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Fourth/Long-Name");
+});
+
+test("leaves layers that fail out of what stands out", async ({ page }) => {
+  const down = (route: Route) => route.fulfill({ status: 500, json: {} });
+  await open(page, { path: "/#ballard", hoodBusinesses: down, hoodAttractions: down });
+  await expect(standsOut(page).getByRole("listitem")).toHaveText([
+    "3 parks with a play area The most of all 3 neighborhoods",
+  ]);
+});
+
+test("wanders to the neighborhood next door, by keyboard", async ({ page }) => {
+  await open(page, { path: "/#broadway" });
+  await expect(nextDoor(page).getByRole("button")).toHaveText([
+    "Madison Park, east",
+    "Ballard, west",
+  ]);
+  await nextDoor(page).getByRole("button", { name: "Madison Park" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#madison-park$/);
+  await expect(panel(page).getByRole("heading", { name: "Madison Park" })).toBeFocused();
+  await expect(nextDoor(page).getByRole("button")).toHaveText(["Broadway, west"]);
+});
+
+test("a surprise opens another neighborhood each time", async ({ page }) => {
+  await open(page);
+  const button = panel(page).getByRole("button", { name: "Surprise me" });
+  const heading = panel(page).getByRole("heading", { level: 2 });
+  let before = await heading.textContent();
+  for (let i = 0; i < 6; i++) {
+    await button.click();
+    await expect(heading).not.toHaveText(before!);
+    before = await heading.textContent();
+    expect(["Ballard", "Broadway", "Madison Park"]).toContain(before);
+  }
 });
