@@ -165,7 +165,7 @@ def test_counts_each_neighborhood(conn):
     # Sent unrounded, so that the site rounds only once.
     area = conn.execute(
         "SELECT square_miles FROM neighborhood WHERE name = 'East'"
-    ).fetchone()["square_miles"]
+    ).fetchone()[0]
     assert found["East"]["per_square_mile"] == pytest.approx(4 / area, rel=1e-9)
     assert found["Far"]["per_square_mile"] == 0
     # The middle of 4, 0 and 1, and of each kind.
