@@ -216,14 +216,44 @@ export default function Comparison({
         citywide={addresses.length > 0}
       />
 
-      <Row title="Street requests" places={places} cells={layer("service_requests")}>
-        {REQUESTS_NOTE}
+      <Row
+        title="Home prices"
+        places={places}
+        cells={cells(homeCell, (name) => areaHomeCell(city, name))}
+      >
+        {unique(homes.map((data) => data.citywide)).map((all) => (
+          <span key={JSON.stringify(all)}>
+            Citywide, the median is {homeList(all)}.{" "}
+          </span>
+        ))}
+        {HOMES_NOTE} {HOMES_LEFT_OUT} Compare one kind of home at a time.
       </Row>
-      <Row title="Fire and medical activity" places={places} cells={layer("fire_calls")}>
-        Area totals only, never a single call. Most calls are medical. More calls
-        can mean more people in the area, not more danger. {CALLS_CAVEAT}
-        {areas > 0 &&
-          " Small neighborhood totals are hidden, and so are any that would give one away."}
+      <Row
+        title="Shops and restaurants"
+        places={places}
+        cells={cells(shopsCell, (name) => areaShopsCell(city, name))}
+      >
+        {unique(nearShops.flatMap((data) => data.citywide ?? [])).map((middle) => (
+          <span key={JSON.stringify(middle)}>
+            The middle Seattle address has {number(middle.nearby)} within 0.5
+            miles.{" "}
+          </span>
+        ))}
+        {areaShops &&
+          `The middle neighborhood has ${number(Math.round(areaShops.middle.per_square_mile))} per square mile. `}
+        {BUSINESSES_CAVEAT} There is no past to compare with.
+      </Row>
+      <Row title="Parks" places={places} cells={cells(parksCell, (name) => areaParksCell(city, name))}>
+        {unique(nearParks.flatMap((data) => data.citywide ?? [])).map((middle) => (
+          <span key={JSON.stringify(middle)}>
+            The middle Seattle address has {number(middle.parks)} parks within 0.5
+            miles, and the nearest is {miles(middle.nearest_miles)} away.{" "}
+          </span>
+        ))}
+        {areaParks &&
+          `The middle neighborhood has ${number(areaParks.middle.parks)} parks, and ${parkShare(areaParks.middle.share)} of its area is park. `}
+        Parks here are a quarter acre or more. Play areas and restrooms count at
+        any size. {PARKS_CAVEAT} There is no past to compare with.
       </Row>
       <Row title="Transit" places={places} cells={cells(transitCell, (name) => areaTransitCell(city, name))}>
         {unique(transit.map((data) => data.citywide)).map((middle) => (
@@ -237,18 +267,6 @@ export default function Comparison({
         These are planned trips, whatever period you choose, and schedules have
         no past to compare with. A frequent route averages a departure every 15
         minutes or better from 6 AM to 7 PM on a weekday.
-      </Row>
-      <Row title="Parks" places={places} cells={cells(parksCell, (name) => areaParksCell(city, name))}>
-        {unique(nearParks.flatMap((data) => data.citywide ?? [])).map((middle) => (
-          <span key={JSON.stringify(middle)}>
-            The middle Seattle address has {number(middle.parks)} parks within 0.5
-            miles, and the nearest is {miles(middle.nearest_miles)} away.{" "}
-          </span>
-        ))}
-        {areaParks &&
-          `The middle neighborhood has ${number(areaParks.middle.parks)} parks, and ${parkShare(areaParks.middle.share)} of its area is park. `}
-        Parks here are a quarter acre or more. Play areas and restrooms count at
-        any size. {PARKS_CAVEAT} There is no past to compare with.
       </Row>
       <Row title="Places to visit" places={places} cells={cells(placesCell, (name) => areaPlacesCell(city, name))}>
         {unique(nearPlaces.flatMap((data) => data.citywide ?? [])).map((middle) => (
@@ -266,33 +284,14 @@ export default function Comparison({
         {PLACES_CAVEAT} There is no past to compare with.
       </Row>
       <NotLoaded kinds={unique(lists.flatMap((data) => data.not_loaded))} />
-
-      <Row
-        title="Shops and restaurants"
-        places={places}
-        cells={cells(shopsCell, (name) => areaShopsCell(city, name))}
-      >
-        {unique(nearShops.flatMap((data) => data.citywide ?? [])).map((middle) => (
-          <span key={JSON.stringify(middle)}>
-            The middle Seattle address has {number(middle.nearby)} within 0.5
-            miles.{" "}
-          </span>
-        ))}
-        {areaShops &&
-          `The middle neighborhood has ${number(Math.round(areaShops.middle.per_square_mile))} per square mile. `}
-        {BUSINESSES_CAVEAT} There is no past to compare with.
+      <Row title="Fire and medical activity" places={places} cells={layer("fire_calls")}>
+        Area totals only, never a single call. Most calls are medical. More calls
+        can mean more people in the area, not more danger. {CALLS_CAVEAT}
+        {areas > 0 &&
+          " Small neighborhood totals are hidden, and so are any that would give one away."}
       </Row>
-      <Row
-        title="Home prices"
-        places={places}
-        cells={cells(homeCell, (name) => areaHomeCell(city, name))}
-      >
-        {unique(homes.map((data) => data.citywide)).map((all) => (
-          <span key={JSON.stringify(all)}>
-            Citywide, the median is {homeList(all)}.{" "}
-          </span>
-        ))}
-        {HOMES_NOTE} {HOMES_LEFT_OUT} Compare one kind of home at a time.
+      <Row title="Street requests" places={places} cells={layer("service_requests")}>
+        {REQUESTS_NOTE}
       </Row>
       <Row title="Building permits" places={places} cells={layer("building_permits")}>
         A permit means the city approved the work, not that it has started.

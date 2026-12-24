@@ -78,7 +78,7 @@ import {
   tripShade,
 } from "./city-figures";
 import { nextDoor, standsOut, surprise } from "./character";
-import { AreaHomes, HOMES_LEFT_OUT, HOMES_NOTE, KindChoice, pick } from "./homes";
+import { AreaHomes, HOMES_LEFT_OUT, HOMES_NOTE, KindChoice, pick, pickArea } from "./homes";
 import { ArrowIcon, LAYER_ICONS, SurpriseIcon } from "./icons";
 import { PARK_ROWS, PARKS_CAVEAT } from "./parks-card";
 import Finder from "./finder";
@@ -153,7 +153,20 @@ const MEASURES: Record<
     note: "A permit means the city approved the work, not that it has started.",
   },
 };
-const KEYS = Object.keys(MEASURES) as Measure[];
+/**
+ * What people ask about a place first. Homes lead, as Zach chose. Surveys of
+ * renters set the rest down to places to visit. docs/data-sources.md has them.
+ */
+const KEYS: Measure[] = [
+  "homes",
+  "businesses",
+  "parks",
+  "transit",
+  "attractions",
+  "fire_calls",
+  "service_requests",
+  "building_permits",
+];
 
 /** While they load, so the neighborhood is not tinted first. */
 const NO_DOTS: Dot[] = [];
@@ -307,7 +320,7 @@ export default function City({
   /** Chooses the days. */
   period: ReactNode;
 }) {
-  const [measure, setMeasure] = useState<Measure>("service_requests");
+  const [chosen, setMeasure] = useState<Measure | null>(null);
   const [kind, setKind] = useState<string | null>(null);
   const [hot, setHot] = useState<string | null>(null);
   const [blocks, setBlocks] = useState<
@@ -318,6 +331,12 @@ export default function City({
   const panel = useRef<HTMLElement>(null);
 
   const { outlines, counts, transit, lines, stations, parks, attractions } = data;
+  // Opens on the first topic, or the next one while that cannot be loaded.
+  const failed = (key: Measure) => {
+    const found = isDated(key) ? counts : data[key];
+    return found !== null && "error" in found;
+  };
+  const measure = chosen ?? KEYS.find((key) => !failed(key)) ?? KEYS[0];
   const homes = data.homes && "data" in data.homes ? data.homes.data : null;
   const neighborhoods =
     outlines && "data" in outlines ? outlines.data.neighborhoods : null;
@@ -369,7 +388,7 @@ export default function City({
               : measure === "businesses"
                 ? businessShade(shops?.neighborhoods[name])
                 : measure === "homes"
-                  ? priceShade(homes ? pick(homes.neighborhoods[name], kind) : undefined)
+                  ? priceShade(homes ? pickArea(homes, name, kind) : undefined)
                   : changeShade(kind ? figures?.by_kind[kind] : figures);
     }
     return result;
@@ -382,7 +401,7 @@ export default function City({
     if (measure === "attractions") return sights?.neighborhoods[name]?.length;
     if (measure === "businesses") return shops?.neighborhoods[name]?.per_square_mile;
     if (measure === "homes")
-      return homes && pick(homes.neighborhoods[name], kind).median_price;
+      return homes && pickArea(homes, name, kind)?.median_price;
     const figures = layer?.neighborhoods[name];
     return (kind ? figures?.by_kind[kind] : figures)?.change;
   };
@@ -624,7 +643,8 @@ export default function City({
           />
         )}
         {selected && <h3 className="part">What is changing</h3>}
-        {!wants && period}
+        {/* The other topics look the same whatever the period. */}
+        {!wants && (selected || isDated(measure)) && period}
         {problem && (
           <p className="warning" role="status">
             {problem.replace(/\.$/, "")}. You can still search for an address.
@@ -1270,10 +1290,13 @@ function Dots({
   );
 }
 
-const homeFigure = ({ median_price, sales }: Sales): [string, string] =>
-  median_price === null
+function homeFigure(prices: Sales | undefined): [string, string] {
+  if (!prices) return ["", "No data"];
+  const { median_price, sales } = prices;
+  return median_price === null
     ? ["", "Too few sales"]
     : [dollars(median_price), `Median of ${number(sales)} homes sold in a year`];
+}
 
 function Card({
   measure,

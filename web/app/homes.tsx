@@ -151,6 +151,16 @@ export function KindChoice({
 export const pick = (prices: HomePrices, kind: string | null): Prices =>
   kind ? prices.by_home[kind as Home] : prices;
 
+/** Nothing for a neighborhood the sales do not name, rather than an error. */
+export const pickArea = (
+  homes: NeighborhoodHomeSales,
+  name: string,
+  kind: string | null,
+): Prices | undefined => {
+  const here = homes.neighborhoods[name];
+  return here && pick(here, kind);
+};
+
 /** Medians only. Single sales are never listed or put on the map. */
 export function HomeCard({ data }: { data: HomeSales }) {
   const [kind, setKind] = useState<string | null>(null);
@@ -218,6 +228,7 @@ export function AreaHomes({
   onKind: (kind: string | null) => void;
 }) {
   const prices = data.neighborhoods[name];
+  if (!prices) return <p>No data for this neighborhood.</p>;
   const chosen = pick(prices, kind);
   return (
     <>

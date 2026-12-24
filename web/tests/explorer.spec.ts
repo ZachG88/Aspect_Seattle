@@ -1208,7 +1208,7 @@ test("keeps the permits when street requests fail", async ({ page }) => {
   await expect(onMap(page, "Permits")).toBeVisible();
   await expect(onMap(page, "Street requests")).toHaveCount(0);
   // The next topic takes its place.
-  await expect(onMap(page, "Fire and medical")).toBeChecked();
+  await expect(onMap(page, "Parks")).toBeChecked();
 });
 
 test("shows fire and medical totals with their comparison and limits", async ({
@@ -1302,30 +1302,30 @@ test("keeps the other cards when fire and medical calls fail", async ({ page }) 
   await expect(mapOf(page)).toBeVisible();
 });
 
-test("puts living conditions before building permits", async ({ page }) => {
+test("puts home prices first, and permits last", async ({ page }) => {
   await open(page, { fire: { map: CALL_MAP } });
   await search(page);
   await expect(card(page)).toBeVisible();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([
     PINE.address,
     /^What changed near/,
-    "Street requests",
-    "Fire and medical activity",
-    "Transit",
-    "Parks",
-    "Places to visit",
-    "Shops and restaurants",
     "Home prices",
     "Homes for sale",
     "Apartment rents",
+    "Shops and restaurants",
+    "Parks",
+    "Transit",
+    "Places to visit",
+    "Fire and medical activity",
+    "Street requests",
     "Building permits",
   ]);
   await expect(page.locator(".pills label")).toHaveText([
-    "Street requests",
-    "Fire and medical",
-    "Transit",
     "Parks",
+    "Transit",
     "Places",
+    "Fire and medical",
+    "Street requests",
     "Permits",
   ]);
 });
@@ -2016,9 +2016,12 @@ test("a fire station on top of a square of calls answers the click", async ({ pa
   await search(page);
   await onMap(page, "Fire and medical").check();
   const popup = page.locator(".maplibregl-popup");
-  await clickAt(page, 0.2);
+  // The stations can be drawn a moment after the squares.
+  await expect(async () => {
+    await clickAt(page, 0.2);
+    await expect(popup).toContainText("Fire Station 18", { timeout: 500 });
+  }).toPass({ timeout: 15_000 });
   await expect(popup).toHaveCount(1);
-  await expect(popup).toContainText("Fire Station 18");
 });
 
 test("shows a fire station with its address and the age of the list", async ({ page }) => {
@@ -2305,6 +2308,7 @@ test("leaves out charts that have no history to draw", async ({ page }) => {
 
 test("offers 60 days", async ({ page }) => {
   const asked = await open(page);
+  await tab(page, "Street requests").click();
   await page.getByLabel("60 days").check();
   await search(page);
   await expect.poll(() => asked.map((a) => a.days)).toEqual(["60"]);
@@ -3065,6 +3069,7 @@ const topicCard = (page: Page, name: string) =>
 
 test("starts from the whole city, with no address needed", async ({ page }) => {
   const asked = await open(page);
+  await tab(page, "Street requests").click();
   await expect(cityMap(page)).toBeVisible();
   await expect(panel(page)).toContainText(
     "180 street requests citywide, 20% more than the 2024–2025 average of about 150.",
@@ -3114,16 +3119,17 @@ test("opens a neighborhood from the list by keyboard, and closes it", async ({ p
     "What is changing",
   ]);
   await expect(panel(page).locator(".area-card h3")).toHaveText([
-    "Street requests 100 25% more than average",
-    "Fire and medical activity 150 About the same as average",
-    "Transit 630 Trips a weekday near a typical address here",
-    "Parks 14 2.9% of its area is park",
-    "Places to visit 3 Museums and sights: 1. Viewpoints: 2",
-    "Shops and restaurants 1,211 150 per square mile",
     "Home prices $540,000 Median of 163 homes sold in a year",
+    "Shops and restaurants 1,211 150 per square mile",
+    "Parks 14 2.9% of its area is park",
+    "Transit 630 Trips a weekday near a typical address here",
+    "Places to visit 3 Museums and sights: 1. Viewpoints: 2",
+    "Fire and medical activity 150 About the same as average",
+    "Street requests 100 25% more than average",
     "Building permits Not loaded",
   ]);
   const streets = topicCard(page, "Street requests");
+  await streets.getByRole("heading", { level: 3 }).getByRole("button").click();
   await expect(streets).toContainText("The 2024–2025 average is about 80. This period has 80 per square mile.");
   await expect(streets.getByRole("group").getByRole("listitem")).toHaveText([
     "2026100",
@@ -3230,6 +3236,7 @@ test("asks for the chosen period, and keeps the old dates until it arrives", asy
       await route.fulfill({ json: { ...HOOD_COUNTS, layers } });
     },
   });
+  await tab(page, "Street requests").click();
   await expect(panel(page)).toContainText("Sep 23, 2026 to Dec 21, 2026");
   await page.getByLabel("30 days").check();
   await expect.poll(() => asked).toEqual(["90", "30"]);
@@ -3349,6 +3356,7 @@ test("opens a neighborhood from the map, then shows its busiest blocks", async (
       });
     },
   });
+  await tab(page, "Street requests").click();
   const legend = page.locator(".legend-box");
   await expect(legend).toContainText("against the 2024–2025 average");
   const heading = panel(page).getByRole("heading", { level: 2 });
@@ -3412,6 +3420,7 @@ test("says so when a neighborhood's blocks cannot be loaded", async ({ page }) =
     path: "/#broadway",
     blocks: (route) => route.fulfill({ status: 503, json: { detail: "Database unavailable" } }),
   });
+  await tab(page, "Street requests").click();
   await expect(page.locator(".legend-box")).toContainText(
     "Busiest blocks: Database unavailable",
   );
@@ -3443,6 +3452,7 @@ test("keeps a neighborhood's other layers when one is not loaded", async ({ page
 test("shows which tab and topic are picked in high contrast mode", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
   await open(page, { path: "/#ballard" });
+  await tab(page, "Street requests").click();
   const graffiti = panel(page).getByRole("button", { name: /^Graffiti/ });
   await graffiti.click();
   const color = (button: Locator) =>
@@ -3497,6 +3507,16 @@ test("compares neighborhoods, using only the figures the map has", async ({ page
   await open(page);
   await compareAreas(page, "Ballard", "Madison Park");
 
+  await expect(comparison(page).getByRole("heading", { level: 3 })).toHaveText([
+    "Home prices",
+    "Shops and restaurants",
+    "Parks",
+    "Transit",
+    "Places to visit",
+    "Fire and medical activity",
+    "Street requests",
+    "Building permits",
+  ]);
   const streets = row(page, "Street requests");
   await expect(streets.getByRole("listitem").nth(0)).toContainText(
     "ABallard25% more 100 requests, against a 2024–2025 average of about 8080 per square mile",
@@ -3642,7 +3662,7 @@ test("says how to begin in a line that can be closed", async ({ page }) => {
   await search(page, "1 PINE ST");
   await page.getByRole("link", { name: "Aspect Seattle" }).click();
   await page.getByRole("link", { name: "Map", exact: true }).click();
-  await expect(panel(page)).toContainText("Street requests across Seattle");
+  await expect(panel(page)).toContainText("Home prices across Seattle");
   await expect(intro).toHaveCount(0);
 });
 
@@ -3652,7 +3672,7 @@ test("makes room for the figures once someone has looked around", async ({ page 
   await page.getByRole("link", { name: "Compare", exact: true }).click();
   await expect(comparison(page)).toContainText("Add two places with the search box.");
   await page.goBack();
-  await expect(panel(page)).toContainText("Street requests across Seattle");
+  await expect(panel(page)).toContainText("Home prices across Seattle");
   await expect(page.getByRole("region", { name: "About this site" })).toHaveCount(0);
 });
 
@@ -3660,6 +3680,7 @@ test("leads with the biggest increases, and never with a hidden or small one", a
   page,
 }) => {
   await open(page);
+  await tab(page, "Street requests").click();
   const lead = panel(page).locator(".lead");
   await expect(lead).toHaveText("Biggest increases: Ballard (up 25%).");
   // Graffiti fell in Ballard. Madison Park has too few to judge.
@@ -3691,6 +3712,7 @@ test("leaves small averages out of the biggest increases, and says so", async ({
       "Madison Park": { ...area(50, [60, 60], 60, -0.1667), ...rest },
     }),
   });
+  await tab(page, "Street requests").click();
   await expect(panel(page).locator(".lead")).toHaveText(
     "Biggest increases: Broadway (up 10%).Leaves out neighborhoods that average under 20.",
   );
@@ -3710,6 +3732,7 @@ test("says so when no neighborhood is up", async ({ page }) => {
         },
       }),
   });
+  await tab(page, "Street requests").click();
   await expect(panel(page).locator(".lead")).toHaveText(
     "No neighborhood with enough to judge is above its average.",
   );
@@ -3727,6 +3750,7 @@ test("says so when only neighborhoods with a small average are up", async ({ pag
     hoodCounts: (route) =>
       route.fulfill({ json: { layers: [{ ...streets, neighborhoods }, ...others] } }),
   });
+  await tab(page, "Street requests").click();
   await expect(panel(page).locator(".lead")).toHaveText(
     "The only increases are in neighborhoods that average under 20.",
   );
@@ -3746,6 +3770,7 @@ test("names years by the year they end in when a period crosses New Year", async
         },
       }),
   });
+  await tab(page, "Street requests").click();
   await expect(panel(page)).toContainText("the 2024–2025 average of about 150");
   await expect(panel(page)).toContainText("named by the year they end in");
 });
@@ -3781,6 +3806,7 @@ test("says how years are named near an address and in the comparison", async ({ 
 
 test("names the neighborhood under the pointer, and its part of the city", async ({ page }) => {
   await open(page);
+  await tab(page, "Street requests").click();
   await expect(panel(page)).toContainText("All neighborhoods");
   const box = (await cityMap(page).boundingBox())!;
   const tip = page.locator(".tip");
@@ -3794,6 +3820,7 @@ test("names the neighborhood under the pointer, and its part of the city", async
 
 test("starts over from the site's name", async ({ page }) => {
   await open(page, { address: findPlace });
+  await tab(page, "Street requests").click();
   await page.getByLabel("30 days").check();
   await tab(page, "Transit").click();
   await compare(page, 2);
@@ -3805,7 +3832,8 @@ test("starts over from the site's name", async ({ page }) => {
   // The map has started over too.
   await page.getByRole("link", { name: "Map", exact: true }).click();
   await expect(page.getByRole("region", { name: "About this site" })).toBeVisible();
-  await expect(panel(page)).toContainText("Street requests across Seattle");
+  await expect(panel(page)).toContainText("Home prices across Seattle");
+  await tab(page, "Street requests").click();
   await expect(page.getByLabel("90 days")).toBeChecked();
 });
 
@@ -3843,7 +3871,7 @@ test("forgets the address when the page reloads, and shows the map", async ({ pa
   await open(page, { path: "/#address" });
   await expect(cityMap(page)).toBeVisible();
   await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText(
-    "Street requests across Seattle",
+    "Home prices across Seattle",
   );
 });
 
@@ -3880,6 +3908,7 @@ test("suggests neighborhoods while typing, and sends nothing", async ({ page }) 
 
 test("sorts the neighborhoods, with those that have no figure last", async ({ page }) => {
   await open(page);
+  await tab(page, "Street requests").click();
   const names = panel(page).locator(".areas").getByRole("button");
   await panel(page).getByLabel("Sort by").selectOption("Most below average");
   await expect(names).toHaveText([/^Broadway 35% fewer/, /^Ballard 25% more/, /^Madison Park/]);
@@ -4024,15 +4053,15 @@ test("keeps the map beside an address's figures, and jumps between them", async 
   const jump = page.getByRole("navigation", { name: "On this page" });
   await expect(jump.getByRole("button")).toHaveText([
     "What changed",
-    "Street requests",
-    "Fire and medical",
-    "Transit",
-    "Parks",
-    "Places to visit",
-    "Shops and restaurants",
     "Home prices",
     "Homes for sale",
     "Apartment rents",
+    "Shops and restaurants",
+    "Parks",
+    "Transit",
+    "Places to visit",
+    "Fire and medical",
+    "Street requests",
     "Permits",
   ]);
   await jump.getByRole("button", { name: "Permits" }).click();
@@ -4377,6 +4406,7 @@ test("keeps the map's other layers when parks are not loaded", async ({ page }) 
   await open(page, {
     hoodParks: (route) => route.fulfill({ status: 503, json: { detail: "Parks have not been loaded yet" } }),
   });
+  await tab(page, "Street requests").click();
   await expect(panel(page)).toContainText("street requests citywide");
   await page.getByRole("group", { name: "Show on the map" }).getByRole("button", { name: "Parks" }).click();
   await expect(panel(page)).toContainText("Parks have not been loaded yet. You can still search");
@@ -4438,6 +4468,7 @@ test("keeps the main map's other layers when places to visit fail", async ({ pag
         json: { detail: "Places to visit have not been loaded yet" },
       }),
   });
+  await tab(page, "Street requests").click();
   await expect(panel(page)).toContainText("street requests citywide");
   await tab(page, "Places").click();
   await expect(panel(page)).toContainText(
@@ -4454,6 +4485,7 @@ test("shows the map's other layers while places to visit are still loading", asy
       await route.fulfill({ json: HOOD_ATTRACTIONS });
     },
   });
+  await tab(page, "Street requests").click();
   await expect(panel(page)).toContainText("180 street requests citywide");
   await panel(page).locator(".areas").getByRole("button", { name: "Ballard" }).click();
   await expect(topicCard(page, "Places to visit")).toContainText("Loading…");
@@ -4622,11 +4654,33 @@ test("keeps the map's other layers when home prices are not loaded", async ({ pa
     hoodHomes: (route) =>
       route.fulfill({ status: 503, json: { detail: "Home sales have not been loaded yet" } }),
   });
-  await expect(panel(page)).toContainText("180 street requests citywide");
+  // The map opens on the next topic instead.
+  await expect(panel(page)).toContainText("Shops and restaurants across Seattle");
   await tab(page, "Home prices").click();
   await expect(panel(page)).toContainText("Home sales have not been loaded yet");
   await tab(page, "Street requests").click();
   await expect(panel(page)).toContainText("180 street requests citywide");
+});
+
+test("says so when the home prices leave out a neighborhood", async ({ page }) => {
+  const { Ballard: _, ...neighborhoods } = HOOD_HOMES.neighborhoods;
+  await open(page, {
+    path: "/#ballard",
+    hoodHomes: (route) => route.fulfill({ json: { ...HOOD_HOMES, neighborhoods } }),
+  });
+  await expect(topicCard(page, "Home prices")).toContainText("No data for this neighborhood.");
+  await expect(page.locator(".legend-box")).toContainText("No data");
+});
+
+test("offers a period only for topics it changes", async ({ page }) => {
+  await open(page);
+  await expect(panel(page)).toContainText("Home prices across Seattle");
+  await expect(page.getByLabel("30 days")).toHaveCount(0);
+  await tab(page, "Street requests").click();
+  await expect(page.getByLabel("30 days")).toBeVisible();
+  await tab(page, "Home prices").click();
+  await panel(page).locator(".areas").getByRole("button", { name: /^Ballard/ }).click();
+  await expect(page.getByLabel("30 days")).toBeVisible();
 });
 
 test("shows the map's other layers while home prices are still loading", async ({ page }) => {
@@ -4638,6 +4692,7 @@ test("shows the map's other layers while home prices are still loading", async (
       await route.fulfill({ json: HOOD_HOMES });
     },
   });
+  await tab(page, "Street requests").click();
   await expect(panel(page)).toContainText("180 street requests citywide");
   await panel(page).locator(".areas").getByRole("button", { name: "Ballard" }).click();
   await expect(topicCard(page, "Home prices")).toContainText("Loading…");
@@ -4798,6 +4853,7 @@ test("keeps the main map's other layers when shops and restaurants fail", async 
         json: { detail: "Shops and restaurants have not been loaded yet" },
       }),
   });
+  await tab(page, "Street requests").click();
   await expect(panel(page)).toContainText("street requests citywide");
   await tab(page, "Shops").click();
   await expect(panel(page)).toContainText(
@@ -4816,6 +4872,7 @@ test("shows the map's other layers while shops and restaurants are still loading
       await route.fulfill({ json: HOOD_BUSINESSES });
     },
   });
+  await tab(page, "Street requests").click();
   await expect(panel(page)).toContainText("180 street requests citywide");
   await panel(page).locator(".areas").getByRole("button", { name: "Ballard" }).click();
   await expect(topicCard(page, "Shops and restaurants")).toContainText("Loading…");
@@ -5214,7 +5271,7 @@ test("moves the keyboard to the finder's title, and back to the map's", async ({
   await expect(title).toBeFocused();
   await panel(page).getByRole("link", { name: "All of Seattle" }).focus();
   await page.keyboard.press("Enter");
-  await expect(title).toHaveText("Street requests across Seattle");
+  await expect(title).toHaveText("Home prices across Seattle");
   await expect(title).toBeFocused();
   // A tab that leaves the finder keeps the keyboard.
   await panel(page).getByRole("link", { name: "Find your kind of place" }).click();

@@ -543,15 +543,15 @@ export default function Explorer() {
 
   const sections = [
     changes && "data" in changes && ["what-changed-title", "What changed"],
-    streets && ["street-title", "Street requests"],
-    fire && ["fire-title", "Fire and medical"],
-    transit && ["transit-title", "Transit"],
-    parks && ["parks-title", "Parks"],
-    attractions && ["attractions-title", "Places to visit"],
-    businesses && ["businesses-title", "Shops and restaurants"],
     homes && ["homes-title", "Home prices"],
     forSale && ["for-sale-title", "Homes for sale"],
     rents && ["rents-title", "Apartment rents"],
+    businesses && ["businesses-title", "Shops and restaurants"],
+    parks && ["parks-title", "Parks"],
+    transit && ["transit-title", "Transit"],
+    attractions && ["attractions-title", "Places to visit"],
+    fire && ["fire-title", "Fire and medical"],
+    streets && ["street-title", "Street requests"],
     permits && ["change-title", "Permits"],
   ].filter((one) => Array.isArray(one));
 
@@ -791,15 +791,15 @@ export default function Explorer() {
                 />
               </div>
             )}
-            {current && streets && <StreetCard data={streets} radiusMiles={RADIUS_MILES} />}
-            {current && fire && <FireCard data={fire} radiusMiles={RADIUS_MILES} />}
-            {current && transit && <TransitCard data={transit} />}
-            {current && parks && <ParksCard data={parks} />}
-            {current && attractions && <AttractionsCard data={attractions} />}
-            {current && businesses && <BusinessesCard data={businesses} />}
             {current && homes && <HomeCard data={homes} />}
             {current && forSale && <ForSaleCard data={forSale} />}
             {current && rents && <RentsCard data={rents} />}
+            {current && businesses && <BusinessesCard data={businesses} />}
+            {current && parks && <ParksCard data={parks} />}
+            {current && transit && <TransitCard data={transit} />}
+            {current && attractions && <AttractionsCard data={attractions} />}
+            {current && fire && <FireCard data={fire} radiusMiles={RADIUS_MILES} />}
+            {current && streets && <StreetCard data={streets} radiusMiles={RADIUS_MILES} />}
             {current && permits && <ChangeCard data={permits} radiusMiles={RADIUS_MILES} />}
             <footer>
               {stations && <SourceNote source={stations.source} />}
