@@ -1,4 +1,24 @@
+import { LAYER_ICONS } from "./icons";
 import { formatDay, formatTime, type Period, type Source } from "./api";
+
+/** A card's name beside its layer's icon, as on the main map. */
+export function CardTitle({
+  id,
+  layer,
+  children,
+}: {
+  id: string;
+  layer: keyof typeof LAYER_ICONS;
+  children: string;
+}) {
+  const Icon = LAYER_ICONS[layer];
+  return (
+    <h2 id={id} className="card-title" data-layer={layer}>
+      <Icon />
+      {children}
+    </h2>
+  );
+}
 
 type Figures = { now: number; past_average: number | null };
 

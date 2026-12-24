@@ -1,5 +1,5 @@
 import { describePark, type Park, type ParkMeasures, type Parks } from "./api";
-import { SourceNote } from "./card-parts";
+import { CardTitle, SourceNote } from "./card-parts";
 import { number } from "./what-changed";
 
 const SHOWN = 6;
@@ -23,7 +23,7 @@ export default function ParksCard({ data }: { data: Parks }) {
   const small = parks.filter((park) => park.small);
   return (
     <section className="card" aria-labelledby="parks-title">
-      <h2 id="parks-title">Parks</h2>
+      <CardTitle id="parks-title" layer="parks">Parks</CardTitle>
       <p className="headline">
         <strong>{number(nearby.parks)}</strong>{" "}
         {nearby.parks === 1 ? "park or green space" : "parks and green spaces"} of

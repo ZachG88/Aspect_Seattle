@@ -1,5 +1,5 @@
 import { formatDay, type Transit, type TransitMeasures } from "./api";
-import { formatPeriod, SourceNote } from "./card-parts";
+import { CardTitle, formatPeriod, SourceNote } from "./card-parts";
 import TransitCharts from "./transit-charts";
 
 const SHOWN = 10;
@@ -17,7 +17,7 @@ export default function TransitCard({ data }: { data: Transit }) {
   const { nearby, citywide, typical_days: days, schedule, source, routes } = data;
   return (
     <section className="card" aria-labelledby="transit-title">
-      <h2 id="transit-title">Transit</h2>
+      <CardTitle id="transit-title" layer="transit">Transit</CardTitle>
       <p className="headline">
         <strong>{count(nearby.weekday)}</strong> scheduled{" "}
         {nearby.weekday === 1 ? "trip" : "trips"} you can board within{" "}

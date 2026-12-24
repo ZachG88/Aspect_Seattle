@@ -31,6 +31,7 @@ import type { Shown } from "./layer-map";
 import { linesNear } from "./map-extras";
 import ParksCard from "./parks-card";
 import SearchBox from "./search-box";
+import Shape from "./shape";
 import StreetCard from "./street-card";
 import Play from "./play";
 import { summarizeAddress } from "./summary";
@@ -733,17 +734,20 @@ export default function Explorer() {
               </button>
               {current && (
                 <>
-                  <h2 ref={title} tabIndex={-1}>
-                    {current.address}
-                  </h2>
-                  <p className="meta">
-                    {around && (
-                      <>
-                        In <a href={`#${slug(around.name)}`}>{around.name}</a>.{" "}
-                      </>
-                    )}
-                    The figures cover half a mile around it.
-                  </p>
+                  <div className="hero">
+                    {around && <Shape of={around} />}
+                    <h2 ref={title} tabIndex={-1}>
+                      {current.address}
+                    </h2>
+                    <p>
+                      {around && (
+                        <>
+                          In <a href={`#${slug(around.name)}`}>{around.name}</a>.{" "}
+                        </>
+                      )}
+                      The figures cover half a mile around it.
+                    </p>
+                  </div>
                   {actions}
                   {period}
                   {sections.length > 1 && (

@@ -1,5 +1,5 @@
 import { BUSINESSES, type BusinessKind, type Businesses } from "./api";
-import { SourceNote } from "./card-parts";
+import { CardTitle, SourceNote } from "./card-parts";
 import { number } from "./what-changed";
 
 /** What to know about the counts, wherever they are shown. */
@@ -10,7 +10,7 @@ export default function BusinessesCard({ data }: { data: Businesses }) {
   const { nearby, kinds, citywide, source } = data;
   return (
     <section className="card" aria-labelledby="businesses-title">
-      <h2 id="businesses-title">Shops and restaurants</h2>
+      <CardTitle id="businesses-title" layer="businesses">Shops and restaurants</CardTitle>
       <p className="headline">
         <strong>{number(nearby)}</strong>{" "}
         {nearby === 1 ? "shop, restaurant or bar" : "shops, restaurants and bars"}{" "}
