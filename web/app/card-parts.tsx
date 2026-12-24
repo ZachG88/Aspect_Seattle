@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { formatDay, formatTime, type Period, type Source } from "./api";
 
 type Figures = { now: number; past_average: number | null };
@@ -122,3 +123,16 @@ export function SourceNote({
     </>
   );
 }
+
+/** Lets a long name such as "Harrison/Denny-Blaine" wrap after its slash. */
+export const breakable = (name: string) =>
+  name.split("/").map((part, i) => (
+    <Fragment key={part}>
+      {i > 0 && (
+        <>
+          /<wbr />
+        </>
+      )}
+      {part}
+    </Fragment>
+  ));

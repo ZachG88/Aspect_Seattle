@@ -2059,16 +2059,12 @@ main:has(.welcome-page) {
 
 @media (prefers-reduced-motion: no-preference) {
   .ferry {
-    animation: sail 60s ease-in-out infinite alternate;
+    animation: sail 4.5s ease-out;
   }
 
   @keyframes sail {
     from {
       transform: translateX(-140px);
-    }
-
-    to {
-      transform: translateX(260px);
     }
   }
 }
@@ -2290,6 +2286,11 @@ main:has(.welcome-page) {
 
   .postcards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Keeps long text below the shape. */
+  .postcards .hero {
+    padding-top: 6.25rem;
   }
 
   .postcards .shape {

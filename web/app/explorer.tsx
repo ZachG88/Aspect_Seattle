@@ -73,12 +73,14 @@ export default function Explorer() {
   const neighborhoods =
     city.outlines && "data" in city.outlines ? city.outlines.data.neighborhoods : [];
   const hash = useHash();
+  /** The first page starts everything over, as if the map had just opened. */
+  const at = hash === HOME ? MAP : hash;
   /** The last thing looked at that was not the comparison. */
   const [base, setBase] = useState(MAP);
-  if (hash !== COMPARE && hash !== HOME && hash !== base) setBase(hash);
+  if (at !== COMPARE && at !== base) setBase(at);
   /** The last thing looked at on the map. */
   const [mapHash, setMapHash] = useState(MAP);
-  if (hash !== COMPARE && hash !== HOME && hash !== ADDRESS && hash !== mapHash) setMapHash(hash);
+  if (at !== COMPARE && at !== ADDRESS && at !== mapHash) setMapHash(at);
   /** What was being looked for, to come back to from a neighborhood. */
   const wants = useMemo(() => wantsIn(mapHash), [mapHash]);
   const [picks, setPicks] = useState("");
