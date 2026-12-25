@@ -85,6 +85,8 @@ export default function Explorer() {
   const [areas, setAreas] = useState<Neighborhood[]>([]);
   /** A name that no neighborhood has. */
   const [unknown, setUnknown] = useState<string | null>(null);
+  /** A name was searched before the neighborhoods had loaded. */
+  const [held, setHeld] = useState(false);
   const [place, setPlace] = useState<Address | null>(null);
   const [days, setDays] = useState(90);
   const city = useCityData(days);
@@ -163,7 +165,7 @@ export default function Explorer() {
   const comparing = view === "compare";
   /** What the page is about, which can be added to the comparison. */
   const open: Place | null = base === ADDRESS && place ? place : neighborhood;
-  const waiting = search !== null;
+  const waiting = search !== null || held;
   /** Hidden during a search, and back if it finds nothing. */
   const current = view === "address" && !waiting ? place : null;
 
@@ -229,6 +231,7 @@ export default function Explorer() {
     setMatches([]);
     setAreas([]);
     setUnknown(null);
+    setHeld(false);
     setAdded(null);
     setError(null);
     setText("");
@@ -284,8 +287,14 @@ export default function Explorer() {
     }
     let found = findNeighborhoods(neighborhoods, text);
     // An address starts with its number, so without one it can only be a name.
-    if (!found.length && neighborhoods.length && !/\d/.test(text)) {
-      found = suggestNeighborhoods(neighborhoods, text);
+    const isName = !/\d/.test(text);
+    if (isName && !city.outlines) {
+      setError(null);
+      setHeld(true);
+      return;
+    }
+    if (!found.length && neighborhoods.length && isName) {
+      found = suggestNeighborhoods(neighborhoods, text, Infinity);
       if (!found.length) {
         const typed = text.trim();
         clearSearch();
@@ -306,6 +315,12 @@ export default function Explorer() {
     if (found.length > 1) setAreas(found);
     else pick(found[0]);
   }
+
+  useEffect(() => {
+    if (!held || !city.outlines) return;
+    setHeld(false);
+    submit();
+  }, [held, city.outlines]);
 
   function pick(found: Neighborhood) {
     if (!comparing) choosePlace(found);
@@ -410,13 +425,19 @@ export default function Explorer() {
   const forgotten = hash === ADDRESS && !place && !waiting && !error && !choosing;
   const canUndo =
     cleared.length > 0 && (!started || comparing) && !error && !choosing && !waiting;
+  // Someone who asks for Capitol Hill may not know the names of its parts.
+  const [first] = areas;
+  const sharedArea =
+    first && areas.every(({ district }) => district === first.district)
+      ? ` in ${first.district}`
+      : "";
   let status = "";
   if (error) status = error;
   else if (unknown !== null)
     status = areas.length
-      ? `No neighborhood is called “${unknown}”. Did you mean ${areas.length === 1 ? "this one" : "one of these"}?`
+      ? `No neighborhood is called “${unknown}”. Did you mean ${areas.length === 1 ? "this one" : `one of these${sharedArea}`}?`
       : `No neighborhood is called “${unknown}”. Check the spelling, or search for a street address with its number.`;
-  else if (areas.length) status = "More than one neighborhood matches. Choose yours.";
+  else if (areas.length) status = `More than one neighborhood matches${sharedArea}. Choose yours.`;
   else if (choosing) status = "More than one address matches. Choose yours.";
   else if (waiting) status = "Loading…";
   else if (forgotten)
@@ -475,7 +496,10 @@ export default function Explorer() {
         }
         button={comparing ? "Add" : "Search"}
         text={text}
-        onText={setText}
+        onText={(typed) => {
+          setText(typed);
+          setHeld(false);
+        }}
         neighborhoods={neighborhoods}
         onPick={pick}
         onSubmit={submit}

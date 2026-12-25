@@ -6210,3 +6210,41 @@ test("keeps what the Tab key reaches out from under two places' names", async ({
   }
   expect(seen).toBeGreaterThan(5);
 });
+
+test("holds a name searched before the neighborhoods have loaded", async ({ page }) => {
+  let answer = () => {};
+  const ready = new Promise<void>((resolve) => (answer = resolve));
+  const sent: string[] = [];
+  await open(page, {
+    outlines: async (route) => {
+      await ready;
+      await route.fulfill({ json: HOODS });
+    },
+    address: (route) => {
+      sent.push(route.request().url());
+      return route.fulfill({ status: 404, json: { detail: "Address not found" } });
+    },
+  });
+  await search(page, "Ballard");
+  await expect(message(page)).toHaveText("Loading…");
+  answer();
+  await expect(panel(page).getByRole("heading", { name: "Ballard", level: 2 })).toBeVisible();
+  await expect(message(page)).toHaveText("");
+  expect(sent).toEqual([]);
+});
+
+test("keeps an open address when a name is unknown, and names the area of its guesses", async ({
+  page,
+}) => {
+  await open(page);
+  await search(page);
+  await expect(card(page)).toBeVisible();
+  await search(page, "Capital Hill");
+  await expect(message(page)).toHaveText(
+    "No neighborhood is called “Capital Hill”. Did you mean one of these in Capitol Hill?",
+  );
+  await expect(card(page)).toBeVisible();
+  await search(page, "Space Needle");
+  await expect(message(page)).toContainText("No neighborhood is called “Space Needle”.");
+  await expect(card(page)).toBeVisible();
+});

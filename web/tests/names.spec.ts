@@ -37,6 +37,7 @@ for (const [typed, expected] of [
   // Seattle is part of these names.
   ["West Seattle", ["Alki"]],
   ["West Seattle, WA", ["Alki"]],
+  ["W Seattle", ["Alki"]],
   ["University of Washington", ["University of Washington"]],
   ["Green", []],
 ] as [string, string[]][])
@@ -57,4 +58,14 @@ test("offers names a letter or two away, and larger areas only without one", () 
   // Two in a word of six letters are too many, and so is one in a word of four.
   expect(names(similarNeighborhoods(ALL, "Balart"))).toEqual([]);
   expect(names(similarNeighborhoods(ALL, "Alky"))).toEqual([]);
+});
+
+test("suggests six names while someone types, and every one when asked", () => {
+  const parks = Array.from({ length: 8 }, (_, i) => ({
+    name: `Park ${i}`,
+    district: "Parks",
+    other_names: [],
+  })) as unknown as Neighborhood[];
+  expect(suggestNeighborhoods(parks, "Park")).toHaveLength(6);
+  expect(suggestNeighborhoods(parks, "Park", Infinity)).toHaveLength(8);
 });
