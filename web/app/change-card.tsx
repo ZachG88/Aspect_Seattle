@@ -26,7 +26,7 @@ export default function ChangeCard({
   const { nearby, citywide, period, source, permits } = data;
   return (
     <section className="card" aria-labelledby="change-title">
-      <h2 id="change-title">Change</h2>
+      <h2 id="change-title">Building permits</h2>
       <p className="headline">
         <strong>{nearby.issued.toLocaleString("en-US")}</strong> building{" "}
         {nearby.issued === 1 ? "permit" : "permits"} issued within {radiusMiles}{" "}
@@ -37,6 +37,7 @@ export default function ChangeCard({
       <Comparison
         caption="Is that unusual?"
         heading="Area"
+        period={period}
         years={nearby.past.length}
         rows={[
           ["Nearby", { ...nearby, now: nearby.issued }],

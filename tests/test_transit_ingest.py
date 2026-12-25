@@ -16,6 +16,7 @@ import pytest
 from ingest import transit
 from ingest.refresh import Record, refresh
 from ingest.transit import FERRIES, Feed, run, typical_days
+from tests.test_neighborhoods import load_one_outline
 
 MONDAY = date(2027, 1, 4)
 STOPS = {"near": 47.6070, "middle": 47.6072, "edge": 47.6075, "far": 47.9}
@@ -260,6 +261,112 @@ def test_stores_what_the_feed_says_about_a_trip(conn, load):
     ]
 
 
+def shape(shape_id, *points):
+    """A path through these points, given as latitude and longitude."""
+    return [
+        {
+            "shape_id": shape_id,
+            "shape_pt_lat": latitude,
+            "shape_pt_lon": longitude,
+            "shape_pt_sequence": n,
+        }
+        for n, (latitude, longitude) in enumerate(points, 1)
+    ]
+
+
+def drawn(conn):
+    """Each route's length in meters, and how many separate lines it has."""
+    rows = conn.execute(
+        "SELECT feed, route_name, ST_Length(line), ST_NumGeometries(line::geometry)"
+        " FROM transit_route"
+    )
+    return {(feed, name): (length, parts) for feed, name, length, parts in rows}
+
+
+def with_shape(shape_id, *args, **kwargs):
+    return trip(*args, **kwargs) | {"shape_id": shape_id}
+
+
+SOUTH, MIDDLE, NORTH = (47.60, -122.33), (47.61, -122.33), (47.62, -122.33)
+WEST = (47.61, -122.34)
+
+
+def test_draws_a_route_from_every_path_its_trips_take_once(conn, load):
+    # 0.01 degrees is 1,112 m of latitude, and 751 m of longitude here.
+    load(
+        Bus=feed(
+            with_shape("up", "1", "near 09:00:00", "far 10:00:00"),
+            # The same street the other way.
+            with_shape("down", "2", "near 09:00:00", "far 10:00:00", direction="1"),
+            # A branch that shares the first half.
+            with_shape("branch", "3", "near 09:00:00", "far 10:00:00"),
+            # Neither of these has a trip someone can board near an address.
+            with_shape("away", "4", "far 09:00:00", "near 10:00:00"),
+            with_shape("away", "5", "far 09:00:00", "near 10:00:00", route="20"),
+            extra={
+                "shapes": shape("up", SOUTH, MIDDLE, NORTH)
+                + shape("down", NORTH, MIDDLE, SOUTH)
+                + shape("branch", SOUTH, MIDDLE, WEST)
+                + shape("away", NORTH, (47.9, -122.33))
+            },
+        )
+    )
+    [(route, (length, parts))] = drawn(conn).items()
+    assert route == ("Bus", "10")
+    assert length == pytest.approx(1112 + 1112 + 751, abs=5)
+    # Three lines meet at the middle point.
+    assert parts == 3
+
+
+def test_reads_the_points_of_a_line_in_their_order(conn, load):
+    points = shape("up", SOUTH, MIDDLE, NORTH)
+    load(
+        Bus=feed(
+            with_shape("up", "1", "near 09:00:00", "far 10:00:00"),
+            extra={"shapes": [points[2], points[0], points[1]]},
+        )
+    )
+    length, parts = drawn(conn)["Bus", "10"]
+    assert length == pytest.approx(2224, abs=5)
+    assert parts == 1
+
+
+def test_marks_the_lines_of_frequent_routes(conn, load):
+    load(
+        Bus=feed(
+            *(
+                t | {"shape_id": "up"}
+                for t in [
+                    *every_15_minutes("yes", 52, route="frequent"),
+                    *every_15_minutes("no", 51, route="almost"),
+                ]
+            ),
+            extra={"shapes": shape("up", SOUTH, NORTH)},
+        )
+    )
+    rows = conn.execute("SELECT route_name, frequent, agency, mode FROM transit_route")
+    assert sorted(rows) == [
+        ("almost", False, "Test Agency", "bus"),
+        ("frequent", True, "Test Agency", "bus"),
+    ]
+
+
+def test_a_feed_without_lines_still_loads(conn, load, capsys):
+    with_line = feed(
+        with_shape("up", "1", "near 09:00:00", "far 10:00:00"),
+        with_shape("", "2", "near 09:00:00", "far 10:00:00", route="20"),
+        extra={"shapes": shape("up", SOUTH, NORTH)},
+    )
+    assert load(Bus=with_line, Boat=feed(ONE)) == 3
+    assert list(drawn(conn)) == [("Bus", "10")]
+    errors = capsys.readouterr().err
+    assert "Bus gives no line for 1 routes." in errors
+    assert "Boat gives no line for 1 routes." in errors
+    # The next refresh replaces the lines.
+    load(Bus=feed(ONE), Boat=feed(ONE))
+    assert drawn(conn) == {}
+
+
 def ready(content, name="Bus"):
     result = Feed(name, content)
     result.read_departures({"near"})
@@ -359,7 +466,7 @@ def test_covers_only_the_days_that_every_feed_covers(conn, load):
 
 
 def everything(conn):
-    return departures(conn), measures(conn)
+    return departures(conn), measures(conn), drawn(conn)
 
 
 def test_rerun_replaces_the_old_schedule(conn, load):
@@ -390,10 +497,15 @@ def test_rerun_replaces_the_old_schedule(conn, load):
 def test_bad_schedules_keep_the_old_ones(conn, load, broken, problem):
     load(
         Bus=feed(
-            *(trip(str(n), f"near 0{n}:00:00", "far 10:00:00") for n in range(1, 4))
+            *(
+                with_shape("up", str(n), f"near 0{n}:00:00", "far 10:00:00")
+                for n in range(1, 4)
+            ),
+            extra={"shapes": shape("up", SOUTH, NORTH)},
         )
     )
     before = everything(conn)
+    assert before[2]
     with pytest.raises(Exception, match=problem):
         load(**broken)
     assert everything(conn) == before
@@ -408,6 +520,14 @@ def test_needs_the_addresses_first(conn, monkeypatch):
         run(lambda url: feed(ONE), MONDAY)
 
 
+def test_counts_the_addresses_before_searching_them(conn, load):
+    """Without a fresh count, Postgres searches every address for every stop."""
+    known = "SELECT reltuples FROM pg_class WHERE relname = 'source_record'"
+    assert conn.execute(known).fetchone() == (-1,)  # Never counted.
+    load(Bus=feed(ONE))
+    assert conn.execute(known).fetchone() == (2,)
+
+
 def test_shows_progress(load, monkeypatch, capsys):
     monkeypatch.setattr(transit, "PROGRESS_EVERY", 1)
     load(One=feed(ONE), Two=feed(ONE))
@@ -418,3 +538,20 @@ def test_shows_progress(load, monkeypatch, capsys):
         "Measured 1 of 2 sample addresses.",
         "Measured 2 of 2 sample addresses.",
     ]
+
+
+def test_a_refresh_measures_transit_in_each_neighborhood(conn, load):
+    load_one_outline(conn)
+    # NORTH reaches both stops and HOME only the first: 3 trips and 1. Of two
+    # addresses, the lower counts as the middle.
+    load(
+        Bus=feed(
+            trip("a", "near 09:00:00", "far 10:00:00"),
+            trip("b", "edge 09:00:00", "far 10:00:00"),
+            trip("c", "edge 19:00:00", "far 20:00:00"),
+            trip("sat", "near 09:00:00", "far 10:00:00", service="sat"),
+        )
+    )
+    rows = conn.execute("SELECT * FROM neighborhood_transit").fetchall()
+    # Weekday, evening, weekend, frequent routes, addresses.
+    assert rows == [("Around", 1, 0, 0.5, 0, 2)]

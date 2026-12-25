@@ -11,6 +11,13 @@ This records what each version 1 source contains and allows. "Last 12 months" me
 | [Building Permits](#building-permits) | 41, confirmed | Street address and point | Daily | Allowed (public domain) | Not required by the dataset; credit City of Seattle |
 | [Customer Service Requests](#customer-service-requests) | 16, confirmed | Street address and point | Daily | Allowed (public domain) | Same |
 | [Real Time Fire 911 Calls](#real-time-fire-911-calls) | 7, confirmed | Street address or intersection, and point | Every 5 minutes | Allowed (public domain) | Same |
+| [Home sales](#home-sales) | 24, confirmed | Joined by parcel number | Weekly, it seems | **Needs King County's permission** | Asked, no answer yet |
+| [Apartment rents and vacancy](#apartment-rents-and-vacancy) (2 lists) | Used ones confirmed 2026-12-23 | Census tract | Yearly, it seems | Allowed (public domain) | Not required; the city names CoStar Group as its source |
+| [Homes for sale](#homes-for-sale) (2 files) | Confirmed 2026-12-23 | Zip code and city | Monthly | **Unconfirmed:** Zillow's full terms are unread | Credit Zillow |
+| [Neighborhood outlines](#neighborhoods) | 3 used, confirmed | Outlines | Rarely | Allowed (public domain) | Not required; the city calls them unofficial |
+| [Fire stations](#fire-stations) | 2 used, confirmed | Points | Rarely; last edited in November 2023 | **Gap:** no license stated | None stated |
+| [Parks](#parks) (5 lists) | Used ones confirmed 2026-12-23 | Outlines and points | Edited December 2026; the city says weekly for some | **Gap:** no license stated | None stated; credit Seattle Parks and Recreation |
+| [Places to visit](#places-to-visit) (3 city lists and our own) | Confirmed 2026-12-23 | Points | City lists: from weekly to yearly. Ours: by hand | No license stated; confirm before launch | The city names itself as the source |
 | [Transit agency feeds](#replacement-feeds) (7) | Confirmed 2026-12-23 | Stop coordinates | Each agency's own schedule | Not excluded, but conditions apply | Pierce Transit asks for a credit line; agency names and marks restricted |
 | [Consolidated GTFS](#puget-sound-consolidated-gtfs-schedule) | 13 files, confirmed | Stop coordinates | **Retires at the end of 2026** | Same | None required; agency names and marks restricted |
 
@@ -86,7 +93,7 @@ ID `5ngg-rpne` · [dataset](https://data.seattle.gov/d/5ngg-rpne) · [metadata](
 - "Abandoned Vehicle" requests nearly stopped from April 2020 until the renamed type began on 2021-10-14.
 - Duplicate statuses are added later, so recent requests have fewer of them. Leaving duplicates out would make recent periods look busier than past ones.
 
-**What we store:** requests made since 2021-11-01 by the public, not staff, for the street conditions topics below. For each: its number, type, date and point. We do not download `location`, because of the personal details above. Zach approved the topics and counting rules on 2026-12-22 (Pacific).
+**What we store:** requests made since 2021-11-01 by the public, not staff, for the street request topics below. For each: its number, type, date and point. We do not download `location`, because of the personal details above. Zach approved the topics and counting rules on 2026-12-22 (Pacific).
 
 | Topic | Request types |
 |---|---|
@@ -137,6 +144,15 @@ ID `kzjm-xkqj` · [dataset](https://data.seattle.gov/d/kzjm-xkqj) · [metadata](
 - **Left out:** the two test types.
 
 Small totals are shown exactly, so someone who compares many overlapping searches could work out where a single call was. Zach accepted this on 2026-12-22, because the city already publishes every call.
+
+**On the map:** shaded squares, each with one range for all types of call. Zach approved these rules on 2026-12-22.
+
+- The squares are fixed for the whole city, 1/250 of a degree north and 1/168.75 east, which is about 444 meters or a quarter mile. Everyone sees the same squares, and each counts all of its calls, so moving the search point reveals nothing more.
+- They always cover the last 12 full months, whatever period is chosen. Otherwise, someone could subtract one period from another.
+- A square shows a range (20 to 49, 50 to 99, 100 to 199, 200 to 499, or 500 or more), never its exact count and never how many calls were medical.
+- A square is blank if it has fewer than 20 calls, 10 places or 50 addresses, if one place has over a third of all its calls or of its medical calls, or if the calls within 100 meters of one point are over half. A place is every call within 40 meters of a point, because one building can have several points. Blank squares do not say why. **Limit:** the address list is public, and comparing the card's totals can show that a square has 20 or more calls. Then the reason left is that its calls are concentrated, but not in which building.
+
+These limits come from the calls of December 2025 to November 2026. In over 90% of block-sized squares, most calls came from one spot, so squares like the street request ones would point to single buildings. At a quarter mile, 373 of the 1,213 squares with calls pass, holding 45% of the calls with a location. **Limit:** the ranges cannot be subtracted from the card's exact totals, but those totals still have the weakness described above.
 
 ## Puget Sound Consolidated GTFS Schedule
 
@@ -219,12 +235,239 @@ Dates come from `feed_info`, except Washington State Ferries, which has no `feed
 
 **Downloading:** Kitsap Transit's server refuses Python's default name for itself (error 406), so the loader calls itself `transit-schedule-loader`.
 
+**Route lines on the map** (`transit_route`, read from each feed's `shapes` file)
+
+- All seven feeds have `shapes`, and every trip has a `shape_id` (checked 2026-12-23). The columns used are `shape_id`, `shape_pt_lat`, `shape_pt_lon` and `shape_pt_sequence`.
+- A route's line joins every path its stored trips take on the three typical days, in both directions. A path used by a single trip is drawn like any other. In the 2026-12-23 load that made 110 lines, one for every route.
+- Lines are drawn with fewer points than published: points are rounded to a meter and bends under about 5 meters are dropped. No figure is computed from them.
+- On an address's map, only routes with a stop within half a mile are drawn, and "frequent" is the card's own answer for the stops nearby. On the city map, a route is frequent if any stop within reach of a Seattle address meets the same rule, so parts of its line may have less service.
+- If a feed has no line for a route, the route is left off the map and the refresh says so. The figures do not change.
+- **Terms:** this passes on more of the agencies' data than the figures do, in a simplified form. Include it in the question to Sound Transit about "not change the Data as published" before launch.
+
 **What schedules cannot show**
 
 - Lateness, cancellations or crowding. These are planned times.
 - The past. Each feed holds only current and coming service, so a comparison with earlier years is not possible from this source.
 
 **Terms.** The [terms above](#puget-sound-consolidated-gtfs-schedule) cover data offered through Sound Transit's portal, which links to all seven feeds. Pierce Transit's feed adds its own `license.txt`: copying and use in applications are allowed if the source is credited, it suggests the words "Transit data provided by Pierce Transit via GTFS.", and we may not imply its endorsement. The other six feeds contain no license file. **Gap:** Kitsap Transit, the monorail and Washington State Ferries may publish separate terms on their own sites; these were not checked.
+
+## Home sales
+
+Checked 2026-12-23. This is a phase 2 layer. It gives the median price of homes sold near an address and in each neighborhood.
+
+**Not to be published yet.** The county's [sales search page](https://info.kingcounty.gov/assessor/esales/Residential.aspx) says visitors may not "publish, display, distribute or commercially exploit any of the Web content" without written permission. Whether that covers the downloadable file is unclear. Zach asked the county on 2026-12-23 and chose to build with the file in the meantime, on a site only Zach runs. Until the county agrees, do not put the site online with these figures, and do not put rows or prices from the file in this repository.
+
+- **Prices:** [Real Property Sales](https://info.kingcounty.gov/assessor/DataDownload/default.aspx) from the King County Department of Assessments, a 150 MB zip file with one row per parcel sold. It has 2,456,135 rows and 24 columns. We use `ExciseTaxNbr`, `Major`, `Minor`, `DocumentDate`, `SalePrice`, `PropertyType`, `PrincipalUse`, `PropertyClass`, `SaleInstrument`, `SaleReason` and `SaleWarning`. The meaning of each code is in the county's own `EXTR_LookUp.csv`, in its Lookup download.
+- **Places:** [King County Tax Parcel Centroids with select City of Seattle geographic overlays](https://data-seattlecitygis.opendata.arcgis.com/datasets/f068ed28bace4d00bd0d91a1c4626068), from the City of Seattle. It has the center point and land use of all 189,290 parcels in the city, and is public domain ([PDDL 1.0](https://opendatacommons.org/licenses/pddl/1-0/)). A sale counts as in Seattle if its parcel is here. A condo unit takes the point of its building.
+- **Privacy:** the file names every buyer and seller. We never store those columns, the parcel number or the address. For each home sale we keep the county's sale number, day, point, price, kind of home and neighborhood. The API returns only counts and medians, and no median of fewer than 10 sales.
+
+**What counts as a home sale** (the code is in `ingest/home_sales.py`)
+
+- **Houses:** improved residential property on a parcel the city calls single family. **Townhouses:** the same, on a parcel it calls a townhouse plat. **Condos:** residential condominium units, including some backyard cottages sold as condos. Buildings of two or more homes are left out.
+- **Market prices only:** a sale is left out if the county's codes say that the price was not for one whole home on the open market, such as a sale between relatives, a part share, a gift, a forced sale, a price-restricted home or a home sold to be torn down. The full list is in the code. In the year to 2026-11-19 this removes about 14% of the home sales that have a price. Transfers with a price of $0 are left out as well.
+- **Several parcels at once:** left out, because each row repeats the whole price.
+- **Under $100,000:** left out. There were about 10 in that year, all condos. *Inference:* they are parking, storage or shares of a home.
+
+**The measures** (the code is in `api/home_sales.py`)
+
+- **Median price:** half of the homes sold for more and half for less. It is not adjusted for inflation, and is not an estimate of what any home is worth.
+- **Always a full year:** a shorter period has too few sales. Within half a mile of 400 random homes, all had at least 10 sales in a year, but only 99% had 10 house sales, 68% had 10 condo sales and 45% had 10 townhouse sales.
+- **Comparison:** the same dates in each of the past five years, and the whole city.
+- **By kind of home:** the median of all homes also moves when more condos or more houses sell. So compare one kind at a time, between places or years.
+- **Neighborhoods:** a sale counts in one by the same rules as other records, [below](#neighborhoods). 87 of 94 have at least 10 sales in the year.
+
+**Limits**
+
+- **The last four weeks are left out.** Sales reach the file over several weeks: the last week before the file was made had a quarter of the usual number or less, and the fourth week back about two thirds. We treat it as complete up to 28 days before it was made. The fifth week back was still about a fifth below usual, which is well under 1% of a year's sales. *Inference* from one file, so check again with a later one.
+- **Warnings are added later.** About 11% of the latest sales have one, against 16 to 28% of older ones. So the newest months include a few sales that will later be left out.
+- **A few whole buildings may count as one condo.** *Inference* from a few very high prices each year. They barely move a median.
+- **Homes replaced since they sold are missing or misfiled,** because the city's map has only today's parcels. An old house whose lot now holds townhouses may be absent, or count as a townhouse. In parts of the county's numbering that lie in Seattle, about 1 to 3% of past house sales have no parcel on the map.
+- **Homes for sale** are not here. The file has only finished sales.
+
+## Apartment rents and vacancy
+
+Checked 2026-12-23. This is a phase 2 layer. It gives the rent and vacancy of apartments in the census tract around an address.
+
+- **Source:** two lists from the City of Seattle's Office of Planning and Community Development, [Apartment Market Rent Prices by Census Tract](https://data-seattlecitygis.opendata.arcgis.com/datasets/d4e6fde8b2684a4cb9d9fda25014a76c) and [Apartment Market Vacancy by Census Tract](https://data-seattlecitygis.opendata.arcgis.com/datasets/51f542fa322a49289ec193750f0c22d6). Both are made from CoStar Group's list of apartment buildings. The license of each is public domain ([PDDL](https://opendatacommons.org/licenses/pddl/1-0/)).
+- **Columns used:** `GEOID`, `TRACT_NAME`, `YEAR`, `PRICE_NOM` (rent per apartment), `PRICE_SQFT` (rent per square foot), `VACANCY_RATE`, `UNIT_COUNT` and `PROPERTIES`.
+- **Coverage:** 180 census tracts in every year from 2001 to 2025, on the same outlines throughout. Of 20,000 random Seattle addresses, 20 are in no tract.
+- **Which apartments:** buildings with 5 or more, at market rent or with some income-restricted homes. The city leaves out student, senior, corporate and military housing. Rented houses, condos and smaller buildings are not here.
+- **No figures:** the city writes zeros for rent, vacancy, apartments and buildings together. In 2025 that is 20 tracts, holding about 11% of addresses. We return null, never zero. No tract with figures has fewer than 2 buildings.
+
+**The measures** (the code is in `api/rents.py`)
+
+- **Rent:** the tract's figure as the city gives it, for the latest year and five before. It is not adjusted for inflation. **Vacancy:** the share of apartments that are empty.
+- **Comparison:** the middle value among the tracts with figures in the same year. Each measure has its own middle. With an even number of tracts, it is the lower of the two in the middle. It is not the citywide median rent, which cannot be worked out from tract figures.
+- **No distance:** a tract is one figure, so it cannot be measured within half a mile. An address near a tract's edge can be close to a different figure.
+
+**Limits**
+
+- **Median or average is unclear.** The column names say "median", and the list's description says "average". **Gap:** ask the city which it is. The card says so too.
+- **The vacancy list's labels name a larger area.** Its column is called "Community Reporting Area Vacancy Rate". But tracts in the same reporting area have different rates, and each rate times the tract's apartments gives a whole number of homes, so the figures are by tract. *Inference.* Ask the city to confirm.
+- **The time of year is not stated.** The lists say only the year. The 2025 figures were last edited on 2026-02-04.
+- **Advertised or paid is unclear.** The column name says "contract rent", which usually means the rent in the lease. The lists do not say how it is collected.
+- **New buildings raise vacancy** while they fill up, and change the mix of rents, so a jump in one tract may be one building. In 2025 the highest vacancy is 33%, in a tract with 416 apartments. *Inference.*
+- **Neighborhoods have no figure yet.** Tract lines and neighborhood lines differ, and medians cannot be combined.
+
+## Homes for sale
+
+Checked 2026-12-23. This is a phase 2 layer. It gives the number of homes listed for sale in an address's zip code and in Seattle, by month.
+
+**Not to be published yet.** Zillow says its data is ["free for public use"](https://zillowgroup.com/developers/api/public-data/real-estate-metrics) under its [terms of use](https://www.zillow.com/z/corp/terms/), with "proper and clear attribution". We could not open the full terms, so whether they allow a site that may later carry sponsors is unknown. On 2026-12-23 Zach chose to build with the counts in the meantime, on a site only Zach runs. Confirm the terms before launch.
+
+- **Source:** Zillow's For-Sale Inventory, raw monthly counts for houses and condos, in one file for [cities](https://files.zillowstatic.com/research/public_csvs/invt_fs/City_invt_fs_uc_sfrcondo_month.csv) and one for [zip codes](https://files.zillowstatic.com/research/public_csvs/invt_fs/Zip_invt_fs_uc_sfrcondo_month.csv).
+- **What it counts:** "the count of unique listings that were active at any time in a given month" ([Zillow](https://www.zillow.com/research/data/)). So it is higher than the number for sale on any one day.
+- **Coverage:** every month from January 2018 to November 2026. Zillow says it updates the counts monthly.
+- **Comparison:** the same month in each of the past five years, because sales are seasonal, and the whole city.
+
+**Limits**
+
+- **The files could disappear.** Zillow's download page offers this measure for metro areas only. The city and zip code files are at matching addresses that the page does not list.
+- **Zip codes are not distances.** We use the zip code of the nearest Seattle address. Some reach into the next city, and their count covers all of it. So zip codes do not add up to the city.
+- **Two zip codes have no count:** 98134 (SoDo) and 98195 (the University of Washington), with about 2,100 addresses, or 1%. The card says that Zillow gives none.
+- **Zillow's own listings.** Homes sold without being listed there are not counted.
+
+## What counts as unusual
+
+Zach approved this rule on 2026-12-22 (Pacific). It covers permits, street requests, and fire and medical calls, for the last 30, 60, 90 and 365 days. Transit has no past data. The code is in `api/changes.py` and `ingest/change_ranges.py`.
+
+A count within half a mile is called an unusual rise or drop only if all three are true:
+
+1. It is higher, or lower, than on the same dates in every past year the source covers, up to five.
+2. Its percent change from the past average is at or beyond the point that 1 in 10 compared Seattle addresses reach in that direction.
+3. The past average is at least 10. Otherwise the site says "Too few to judge".
+
+- **Compared addresses:** the same 2,000 as for transit, leaving out those whose own past average is under 10. If fewer than 1 in 10 are left, there is no citywide comparison. In the 2026-12-22 load that happened only for permits over 30 days, where only 55 addresses were left, mostly in and near downtown.
+- **How often it happens:** over 90 days in that load, 13% of the 2,000 addresses had an unusual permit count, 18% an unusual street request count and 16% an unusual call count. 40% had at least one. Quieter areas get the label more often, because small counts swing more.
+- **What it cannot say:** why a count changed, or whether that is good or bad. Being unusual for one layer says nothing about the others, so the site never adds them up.
+- **Changes in recording:** comparing with other addresses cancels out a change that affects the whole city equally. It does not cancel one that affects some areas more, such as the two types of medical call that stop on 2025-05-31.
+- **When it is measured:** in each dataset's refresh, so the ranges and the counts always cover the same dates. The addresses must be loaded first.
+- **Biggest difference:** the type of permit, request topic or call group whose count is furthest from its own past average, in number of records. It is not judged as unusual or typical.
+
+## Neighborhoods
+
+Checked 2026-12-23. The main map counts permits, street requests, and fire and medical calls in each neighborhood. Zach approved this on 2026-12-22 (Pacific).
+
+- **Source:** [Neighborhood Map Atlas Neighborhoods](https://data-seattlecitygis.opendata.arcgis.com/datasets/b4a142f592e94d39a3bf787f3c112c1d), from the city's Office of Planning and Community Development. It has 94 areas, each with a unique name (`S_HOOD`), one of 20 larger areas (`L_HOOD`) and other names (`S_HOOD_ALT_NAMES`). Its data was last edited 2025-03-04.
+- **Terms:** public domain ([PDDL 1.0](https://opendatacommons.org/licenses/pddl/1-0/)), so commercial use is allowed and no credit is required.
+- **Not official:** the areas come from the City Clerk's index for filing legislation and photographs. The city says they "are not intended to represent any 'official' City of Seattle neighborhood map". Say so wherever they appear. Some names may surprise people: there is no neighborhood called Capitol Hill, which is a larger area made of Broadway, Stevens, Montlake, Portage Bay and Madison Park.
+- **What they cover:** 83.6 square miles without overlaps, from Pike-Market (0.08) up. They follow the shoreline, so places over the water, such as the houseboats on Portage Bay, are in no neighborhood, and neither are some shoreline streets. Records there count if they are within 25 meters, as explained below. Lakes inside the city, such as Green Lake, do count toward an area's size, which lowers its figures per square mile.
+- **Left out of every neighborhood:** records more than 25 meters outside every outline, and those without a location. In the last 12 months the first kind were 0.1% of permits (9 of 6,325), 0.2% of street requests (352 of 146,559) and 0.1% of fire and medical calls (112 of 113,147). So neighborhoods add up to slightly less than the city.
+
+**How the figures are counted** (the code is in `ingest/neighborhoods.py`)
+
+- **Periods:** the last 30, 60, 90 and 365 days that the dataset covers, and the same dates in up to five past years, as on the cards. Each dataset's refresh replaces its own counts, so they always match its dates.
+- **Which neighborhood:** the published outline that contains the record's point. A point exactly on a shared border counts once, for the first name in the alphabet.
+- **Just outside the edge:** a record outside every outline counts in the nearest neighborhood if it is within 25 meters. Zach approved this on 2026-12-22 (Pacific), because the outlines miss some shoreline streets. It adds 655 records in the last 12 months: 466 street requests, 183 fire and medical calls and 6 permits. Most of the difference is in South Lake Union, whose street requests go from 3,182 to 3,573, largely abandoned vehicle reports at one spot 6 meters outside its outline. It also adds calls on streets along the city limits, such as 52 to Olympic Hills. Nearly all of those are on the border street itself, within centimeters of the line. Across the city, 11 added calls are more than 5 meters outside Seattle.
+- **Kinds:** the same permit kinds, street topics and call groups as on the cards.
+- **Transit:** the [transit measures](#replacement-feeds) at 15 addresses per neighborhood, picked by a hash of the address ID so they stay the same, then the middle value of each measure. Addresses on one edge can have far more or less service than the middle one.
+- **On the map:** a copy of the outlines with fewer points and no gaps. It strays up to 22 meters from the original, except on the Matthews Beach outline (53 meters). Nothing is counted with it.
+
+**Small fire and medical totals are hidden** (the code is in `api/hiding.py`). Zach approved hiding totals under 20. The other rules here stop someone from working those out by subtracting:
+
+- A total under 20 is hidden, for all calls together and for each call group, in this year and past years.
+- If one call group is hidden, so is the next smallest, because the total less the other two would give it. If the hidden groups add up to under 20, the third is hidden too. When the total is hidden, all three groups are.
+- In the same way, if one neighborhood is hidden, so is the next smallest, because the city's total less the others would nearly give it. The hidden ones must add up to at least 20.
+- When a longer period has fewer than 20 calls more than a shorter one, the shorter is hidden, because the difference would count the days between.
+- An average or change that uses a hidden total is hidden too.
+
+In the 2026-12-22 load this hides the total for 9 of 94 neighborhoods over 30 days, 3 over 60, 2 over 90 and none over 365. It hides the fire group and everything else in 77, 76, 41 and 2.
+
+We tested this on that load for this year and all five past years, by working out every value each hidden total could have, given everything shown and assuming the calls outside all neighborhoods were known. None could be narrowed to fewer than 7 values. The map's quarter-mile squares give only ranges, over different dates, so they cannot be subtracted from these totals.
+
+**Limits:** the fire and medical card still gives exact totals within half a mile of any point, as Zach chose, so someone could use it to work out a hidden total exactly where one circle holds all of a neighborhood's calls and no others. Harbor Island is one such place. Comparing these totals from one day to the next can also show how many calls a single day had. And while each figure is protected between periods, two call groups together are not: the total less the medical calls can show that a neighborhood had, say, 4 fire and other calls in the 30 days between two periods, though not how many of each. This happens in 24 to 37 cases a year in the 2026-12-22 load, always for fire and everything else together, never for medical calls.
+
+**Street requests on the map:** the block squares are the same as on the street requests card, but each counts all of its requests, whatever part of the map is in view.
+
+## Fire stations
+
+Checked 2026-12-23. The maps mark each station with its number and address. They are places only: no figure uses them, and a station's position says nothing about how fast help arrives.
+
+- **Source:** [Fire Stations](https://data.seattle.gov/dataset/Fire-Stations/jt4j-einu), from the city's ArcGIS server. It has 36 rows. The columns used are `STNID`, `ADDRESS` and the point.
+- **Left out:** the department's headquarters (`SFD HQ`), which the city says is not an active station, and Harborview Medical Center (`HMC`). That leaves 34 stations.
+- **Age:** the city last edited it on 2023-11-30 (UTC). The site shows that date. All 34 station numbers match the Fire Department's [own list](https://seattle.gov/fire/about-us/fire-stations), read from a stored copy, and so do the addresses except Station 32's, which the page gives as 4700 38th Ave SW and the dataset as 3715 SW Alaska St.
+- **Station 31** is listed at its interim address, 10503 Interlake Ave N, which appears to be right as of 2026-12-23. The city's permit record [7174697-CN](https://data.seattle.gov/resource/76t5-zqzr.json?permitnum=7174697-CN) asks to keep the interim station there for 24 more months while the new one is built. The record has no date, but neighboring numbers are from December 2026. The Fire Department has not confirmed it. The point will be wrong once the new building at 11302 Meridian Ave N opens, unless the city updates the list.
+- **Terms:** the dataset disclaims accuracy and states no license. *Inference:* the city's Open Data Policy covers it. Confirm before launch, together with the address list.
+
+## Parks
+
+Checked 2026-12-23. The API counts parks within half a mile of an address and in each neighborhood. All five lists come from Seattle Parks and Recreation, are free and need no key.
+
+| List | Rows | What we use |
+|---|---|---|
+| [Park Boundaries, outlines](https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services/Park_Boundaries/FeatureServer/1) | 512 | `NAME`, `PMA` (management area), outline |
+| [Park Boundaries, parks not run by the department](https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services/Park_Boundaries/FeatureServer/3) | 81 | `NAME`, outline |
+| [Park Features](https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services/Park_Features_PT_VW/FeatureServer/0) | 505 | `NAME`, `PMA`, `PMA_Name`, and 23 yes or no columns |
+| [Play Area](https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services/Play_Area/FeatureServer/0) | 158 | `PROPNAME`, `PMAID`, point |
+| [Park Restrooms](https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services/Parks_Restrooms/FeatureServer/0) | 157 | `PARK`, `PMAID`, `LIFECYCLESTATUSTXT`, `OPENTOPUBLIC`, point |
+
+**Terms:** the lists carry an accuracy disclaimer but state no license. A related table, [Park Features by PMAID](https://data.seattle.gov/d/xrnu-8eiq), is marked public domain. *Inference:* the city's Open Data Policy covers these too. Ask the city before launch.
+
+**How parks are counted** (the code is in `ingest/parks.py` and `api/parks.py`)
+
+- **What counts:** every park and green space on the two outline lists, including boulevards, greenbelts, golf courses and community gardens. Pieces with the same name are one park. The 2026-12-23 load has 488.
+- **Left out:** 33 names that are not an outdoor place to visit: work yards, buildings such as pools and community centers, marinas, the zoo, homes that become parks later, and water beside a park, such as Green Lake itself. The list is in `ingest/parks.py`. A refresh prints any of these names that the city no longer uses, because a renamed one would start to count.
+- **Small ones apart:** 93 of the 488 are under a quarter acre, and many of those are traffic triangles. They are listed and counted separately, as "small". The size is that of the whole outline.
+- **Near an address:** any part of the outline within half a mile, in a straight line. The walk can be longer, and an outline's edge is not always an entrance.
+- **Nearest park:** the straight-line distance to the edge of the nearest one of at least a quarter acre.
+- **Play areas and restrooms:** the number of parks, of any size, with at least one. They come from their own lists, because Park Features disagrees with both. By management area, it misses 11 with a play area and 12 with an open restroom, and names 4 and 2 that those lists do not have. Only restrooms marked active and open to the public count. Some close in winter or for repairs, and we do not show that.
+- **Citywide comparison:** the middle value among the same 2,000 addresses as for transit. In the 2026-12-23 load that is 4 parks, 1 small one, 2 with a play area, 1 with restrooms, and 0.13 miles to the nearest.
+- **In a neighborhood:** a park counts in every neighborhood that holds at least a quarter acre of it, so a large one can count in several. One with no such neighborhood counts where most of it is, or in the nearest within 25 meters. A park farther out than that, such as Salmon Cove Park, counts in none.
+- **Share of a neighborhood that is park:** the park area inside its outline over its whole area. Both can include water: a neighborhood's outline can hold a lake, and a shore park's outline can hold tidelands. Together, 9.7% of the neighborhoods' area is park.
+
+**Date shown:** the oldest of the five lists' last edits, so no figure looks newer than its source. In the 2026-12-23 load that is the restrooms list, edited December 8.
+
+**What the lists cannot show**
+
+- Whether a park is open, developed, safe, crowded or in good condition. Some are land the city has bought but not yet built on.
+- What is in the parks not run by the department, such as Seattle Center and the Olympic Sculpture Park. They count, but the features list does not cover them, so their play areas and restrooms are missing. 30 parks have no features listed.
+- Exactly where a feature is when several parks share a management area. The city then gives each park the same answers, so Foster Island is listed with everything the Arboretum has. Play areas and restrooms have points, so this does not affect them.
+- The past. The lists hold only the present, so this layer has no comparison with earlier years.
+- School playgrounds, and private gardens or plazas that the city does not list.
+
+One play area is at no park we count: Southwest Community Center. A second, listed as Woodland Park, is 481 meters from the park's outline. Neither counts.
+
+## Places to visit
+
+Checked 2026-12-23. The "Places to visit" card and the main map count four kinds of place. Claude chose these kinds and measures while Zach was away, so Zach may change them.
+
+| Kind | Source | Places | Last edited |
+|---|---|---|---|
+| Museums and sights | [Our own list](../ingest/attractions.csv) | 40 | Each checked 2026-12-23 |
+| Viewpoints | [Viewpoints](https://data-seattlecitygis.opendata.arcgis.com/datasets/c6f8216d1747442b8c14d687b56b6e60), Seattle Parks and Recreation | 97 | 2026-12-21 |
+| Libraries | [Seattle Public Libraries](https://data-seattlecitygis.opendata.arcgis.com/datasets/1f1acee596164245968375e9a456e07c) | 27 | 2024-11-18 |
+| Farmers markets | [Farmers Market](https://data-seattlecitygis.opendata.arcgis.com/datasets/e84d213c7e104a8b8a46b28b36b2cd53) | 17 | 2026-04-02 |
+
+- **City lists:** each row has a unique `OBJECTID`, a name and a point. We store the name, address, website and, for markets, the days and months. We leave out phone numbers, and the library list's 28th row, Mobile Services, which is not a place.
+- **Terms:** all three say the city makes "no representation or warranty" on accuracy. **Gap:** none states a license. *Inference:* the Open Data Policy covers them. Confirm with the city before launch.
+- **Viewpoints are parks known for their views,** so most also count as [parks](#parks). Both can be right, but never add the two counts together.
+
+**Our own list of museums and sights** is there because no free source was reliable enough. The city has no list, and [Overture Maps](https://docs.overturemaps.org/guides/places) includes duplicates, old names and places that are not in Seattle.
+
+- **What belongs:** a museum, or a sight people travel to see, that is open to visitors at set times. We drew the names from Visit Seattle's museum and attraction pages and Wikipedia's list of Seattle museums.
+- **How each was checked:** we read each place's own website, or its operator's, for its address and for any sign that it had closed. Two needed a second source: the Museum of Illusions site gives no address or hours, so those came from [ParentMap](https://www.parentmap.com/article/museum-of-illusions-seattle) and Visit Seattle, and the Henry Art Gallery gives a street corner, so its street number is from the city's address list.
+- **Points:** from the city's [address list](#address-search), so a large place such as the zoo is one point at its address, not its nearest gate.
+- **Outside the city:** the Museum of Flight is in Tukwila, just south of the city limits. It is listed because it is the closest museum for some Seattle addresses.
+- **"Open" notes** appear only for places open on few days or for part of the year. They are ours, in short form, and give the usual days only. We leave out one-off closures, such as the Henry Art Gallery's from January 5 to February 19, 2027, because a note about one would go stale. The card links to each place's own site for those.
+- **Not confirmed, so not listed:** the Gates Foundation Discovery Center, Northwest Seaport, the Virginia V, the Seattle Metropolitan Police Museum, the Unity Museum and the Northwest Nikkei Museum.
+- **Keeping it current:** nothing updates this list by itself. Check it again a few times a year, and change the `checked` date on each row you check. The card shows the oldest one.
+
+**Left out on purpose**
+
+- **City landmarks** (559): protected buildings, including private homes, not places to visit.
+- **Public art** (542): last edited in February 2021, so too old.
+- **Theaters, stadiums, commercial galleries and community centers:** no list was checked.
+
+**How the figures are counted** (the code is in `api/attractions.py`)
+
+- **Nearby:** places whose point is within half a mile of the address, in a straight line.
+- **Closest:** the nearest place of each kind, however far. It is the main comparison, because most addresses have no museum or library within half a mile, so the middle count for one kind would usually be zero.
+- **Middle Seattle address:** the same 2,000 sampled addresses as the transit card. We work out the count for all kinds together, and the distance to the closest of each kind, at every one, then take the middle value. On 2026-12-23 those were 1 place, 1.2 miles to a museum or sight, 0.6 to a viewpoint, 0.7 to a library and 1.0 to a farmers market. These distances are measured on a flat map grid that is right to 0.04% in Seattle.
+- **In a neighborhood:** places whose point is inside its outline, or outside every outline and nearest to it within 25 meters, the [same rule](#neighborhoods) as for permits. On 2026-12-23 that places all but the Museum of Flight, which is outside the city. Four count from just outside an outline: the Center for Wooden Boats, Charles Richey Sr Viewpoint, Chinook Beach Park and Andover Place. A place on a shared border counts for the first name in the alphabet.
+- **Across the neighborhoods:** 180 places. The middle neighborhood has 1, 24 have none and the most is 7. The map colors the plain count, not a rate per square mile, because with so few places a rate would mostly show which neighborhoods are small. Larger neighborhoods can have more for their size alone.
+- **One point per place:** the city gives each viewpoint as one point, even where the park is large or is a trail. Discovery Park reaches 0.8 miles from its point, and the Burke-Gilman Trail over 5. So the nearest edge may be closer than the card says, and parks, which are measured to the edge, can show a shorter distance to the same place. In the review of PR 51, 15% of the sampled addresses were within half a mile of a listed park's edge but counted no viewpoint nearby.
+- **Closed for the season:** counts and distances include places that are closed at this time of year. 11 of the 17 farmers markets run for only part of it, so the card shows the days and months beside the closest place too.
+- **No past years:** the lists show places as they are now.
 
 ## Address search
 
@@ -238,7 +481,7 @@ Checked 2026-12-23. Search runs on our own server, so a typed address is never s
 
 **Map background:** [OpenFreeMap](https://openfreemap.org/tos/), free with no key. It comes "as-is" and may stop without notice. A visitor's browser contacts it directly, so OpenFreeMap can see their IP address and which part of the map they view, but not the address they typed. If it fails, the site still shows the card and the list. The map credits OpenFreeMap, OpenMapTiles and OpenStreetMap.
 
-**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits`, `/v1/street-conditions` and `/v1/fire-calls` take coordinates in their URLs. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
+**What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits`, `/v1/street-conditions`, `/v1/fire-calls`, `/v1/transit`, `/v1/changes`, `/v1/parks`, `/v1/attractions`, `/v1/home-sales`, `/v1/rents` and `/v1/homes-for-sale` take coordinates in their URLs. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
 
 ## How this was checked
 

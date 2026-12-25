@@ -1,10 +1,11 @@
 """Street requests made near a point, compared with the city and the past."""
 
+import math
 from collections import Counter
 from typing import Annotated, Any, Literal
 
 import psycopg
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
 from api.comparison import (
@@ -54,6 +55,25 @@ TOPICS: dict[str, Topic] = {
 # Each square is about 111 metres on a side in Seattle, roughly a city block.
 SQUARES_PER_DEGREE_NORTH = 1000
 SQUARES_PER_DEGREE_EAST = 675
+ROW_SQL = f"floor(ST_Y(location::geometry) * {SQUARES_PER_DEGREE_NORTH})::int"
+COLUMN_SQL = f"floor(ST_X(location::geometry) * {SQUARES_PER_DEGREE_EAST})::int"
+
+# About 4 miles by 5, more than a large screen shows when blocks are readable.
+MAX_VIEW_NORTH = 0.06
+MAX_VIEW_EAST = 0.1
+# The box comes from the location index and reaches one square further, because
+# its edges curve on a globe. The exact test follows.
+IN_VIEW = f"""
+    location && ST_MakeEnvelope(
+        (%(left)s - 1) / {SQUARES_PER_DEGREE_EAST}.0,
+        (%(bottom)s - 1) / {SQUARES_PER_DEGREE_NORTH}.0,
+        (%(right)s + 2) / {SQUARES_PER_DEGREE_EAST}.0,
+        (%(top)s + 2) / {SQUARES_PER_DEGREE_NORTH}.0,
+        4326
+    )::geography
+    AND {ROW_SQL} BETWEEN %(bottom)s AND %(top)s
+    AND {COLUMN_SQL} BETWEEN %(left)s AND %(right)s
+"""
 
 
 class PastPeriod(Period):
@@ -76,7 +96,10 @@ class NearbyCounts(Counts):
 
 
 class Square(BaseModel):
-    """Requests in one block-sized square. Only those inside the area count."""
+    """Requests in one block-sized square.
+
+    In a search around a point, only those inside the area count.
+    """
 
     south: float
     west: float
@@ -94,6 +117,12 @@ class StreetConditions(BaseModel):
     citywide: Counts
     citywide_without_location: int
     months: list[Month]
+    squares: list[Square]
+
+
+class StreetSquares(BaseModel):
+    source: Source
+    period: Period
     squares: list[Square]
 
 
@@ -128,7 +157,7 @@ def _report(
     )
     here = area(latitude, longitude, radius_miles)
 
-    squares = _squares(cur, current, here)
+    squares = _squares(cur, current, NEARBY_SQL, here)
     topics: Counter[Topic] = Counter()
     for square in squares:
         topics.update(square.by_topic)
@@ -192,22 +221,24 @@ def _nearby_topics(
     return topics
 
 
-def _squares(cur: psycopg.Cursor, period: Period, here: dict[str, Any]) -> list[Square]:
+def _squares(
+    cur: psycopg.Cursor, period: Period, where: str, params: dict[str, Any]
+) -> list[Square]:
     rows = cur.execute(
         f"""
         SELECT
-            floor(ST_Y(location::geometry) * {SQUARES_PER_DEGREE_NORTH})::int AS y,
-            floor(ST_X(location::geometry) * {SQUARES_PER_DEGREE_EAST})::int AS x,
+            {ROW_SQL} AS y,
+            {COLUMN_SQL} AS x,
             attributes ->> 'type' AS type,
             count(*) AS n
         FROM source_record
         WHERE dataset_key = %(key)s
           AND occurred_at >= %(start)s AND occurred_at < %(end)s
-          AND {NEARBY_SQL}
+          AND {where}
         GROUP BY 1, 2, 3
         ORDER BY 1, 2, 3
         """,
-        here | bounds(KEY, period),
+        params | bounds(KEY, period),
     )
     squares: dict[tuple[int, int], Counter[Topic]] = {}
     for row in rows:
@@ -224,3 +255,39 @@ def _squares(cur: psycopg.Cursor, period: Period, here: dict[str, Any]) -> list[
         )
         for (y, x), topics in squares.items()
     ]
+
+
+@router.get("/street-squares")
+def street_squares(
+    south: Annotated[float, Query(ge=-90, le=90)],
+    west: Annotated[float, Query(ge=-180, le=180)],
+    north: Annotated[float, Query(ge=-90, le=90)],
+    east: Annotated[float, Query(ge=-180, le=180)],
+    days: Annotated[int, Query(ge=1, le=365)] = 90,
+) -> StreetSquares:
+    """Requests in every block-sized square that touches a map view.
+
+    Each square counts all of its requests, so it stays the same as the map
+    moves. Squares without any are left out.
+    """
+    # Rounded, because 47.61 - 47.55 comes out just above 0.06.
+    height, width = round(north - south, 9), round(east - west, 9)
+    if not 0 < height <= MAX_VIEW_NORTH or not 0 < width <= MAX_VIEW_EAST:
+        raise HTTPException(
+            422,
+            f"The view must be at most {MAX_VIEW_NORTH} degrees from south to north"
+            f" and {MAX_VIEW_EAST} from west to east",
+        )
+    with snapshot() as cur:
+        source, period, _ = load_source(
+            cur, KEY, "Street requests have not been loaded yet", days
+        )
+        view = {
+            "bottom": math.floor(south * SQUARES_PER_DEGREE_NORTH),
+            "left": math.floor(west * SQUARES_PER_DEGREE_EAST),
+            "top": math.floor(north * SQUARES_PER_DEGREE_NORTH),
+            "right": math.floor(east * SQUARES_PER_DEGREE_EAST),
+        }
+        return StreetSquares(
+            source=source, period=period, squares=_squares(cur, period, IN_VIEW, view)
+        )

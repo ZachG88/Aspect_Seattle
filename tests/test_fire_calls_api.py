@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from api.comparison import PACIFIC
 from api.main import app
+from db import connect
 from ingest.refresh import Record, refresh
 
 client = TestClient(app)
@@ -113,11 +114,15 @@ def test_returns_totals_and_nothing_about_a_single_call(dataset):
         "citywide",
         "citywide_without_location",
         "months",
+        "map",
     }
     assert all(set(m) == {"first_day", "nearby", "citywide"} for m in body["months"])
     assert set(body["nearby"]) == {"calls", "past", "past_average", "by_group"}
-    # Without the source, whose refresh time could match by chance.
-    text = json.dumps(body | {"source": None})
+    # Every square is blank, because each has too few calls.
+    assert all(square["calls"] is None for square in body["map"]["squares"])
+    # Without the source, whose refresh time could match by chance, and the map,
+    # whose squares have the same edges whatever the calls are.
+    text = json.dumps(body | {"source": None, "map": None})
     for detail in ["SECRET", "47.6", "122.33", "10:00"]:
         assert detail not in text
 
@@ -213,3 +218,197 @@ def test_not_loaded_is_an_error_and_not_a_zero(dataset):
 )
 def test_out_of_range_values_are_rejected(params):
     assert get(**params).status_code == 422
+
+
+# The map. The search point is on the south edge of a fixed square: 47.60
+# is 11,900 / 250, and -122.33 is inside square -20,644 (-122.3348 to -122.3289).
+# Its square is 47.600 to 47.604, about 445 metres a side.
+
+
+def spread(count, start=0, group="medical", when="2026-06-01T10:00"):
+    """Calls at `count` places, 0.0009 degrees north (100 m) or 0.0008 east (60 m)
+    apart, in the square whose south-west corner is near the search point."""
+    return [
+        (f"{group}-{i}-{when}", when, 47.6003 + 0.0009 * (i % 4), group, i // 4)
+        for i in range(start, start + count)
+    ]
+
+
+def load_map(
+    calls, addresses=50, covers_from="2020-01-01", address_at=(47.602, -122.332)
+):
+    """Replace everything with calls of (number, time, latitude, group, steps east)."""
+    with connect() as conn:
+        conn.execute("DELETE FROM source_record")
+    with refresh("fire_calls") as r:
+        r.covers_from, r.covers_to = pacific(covers_from), pacific("2026-12-22")
+        r.save(
+            Record(
+                number,
+                occurred_at=pacific(when),
+                latitude=latitude,
+                longitude=-122.3342 + 0.0008 * steps,
+                attributes={"group": group},
+            )
+            for number, when, latitude, group, steps in calls
+        )
+    with refresh("addresses") as r:
+        r.covers_from, r.covers_to = pacific("2020-01-01"), pacific("2026-12-22")
+        r.save(
+            Record(str(i), latitude=address_at[0], longitude=address_at[1])
+            for i in range(addresses)
+        )
+
+
+@pytest.fixture
+def map_datasets(dataset, conn):
+    conn.execute(
+        "INSERT INTO dataset (key, name, publisher, source_url) VALUES"
+        " ('addresses', 'Addresses', 'Test', 'https://example.org')"
+    )
+
+
+def squares(**params):
+    """The range in every square that is not blank, by its south edge."""
+    found = get(**params).json()["map"]["squares"]
+    return [(s["south"], s["calls"]) for s in found if s["calls"]]
+
+
+def test_map_shows_a_range_for_a_busy_square(map_datasets):
+    load_map(spread(20))
+    body = get().json()["map"]
+    assert body["period"] == {"first_day": "2025-12-01", "last_day": "2026-11-30"}
+    assert squares() == [(47.6, {"at_least": 20, "at_most": 49})]
+    # Squares without calls are there too, and look the same as hidden ones.
+    assert len(body["squares"]) > 10
+    [shown] = [s for s in body["squares"] if s["calls"]]
+    assert set(shown) == {"south", "west", "north", "east", "calls"}
+    assert shown["north"] == 47.604
+    assert shown["west"] == pytest.approx(-20644 / 168.75)
+    assert shown["east"] == pytest.approx(-20643 / 168.75)
+
+
+@pytest.mark.parametrize(
+    ("calls", "low", "high"),
+    [(49, 20, 49), (50, 50, 99), (100, 100, 199), (200, 200, 499), (500, 500, None)],
+)
+def test_map_ranges(map_datasets, calls, low, high):
+    load_map(
+        [
+            (f"{i}", "2026-06-01T10:00", *spot[2:])
+            for i in range(calls)
+            for spot in [spread(20)[i % 20]]
+        ]
+    )
+    assert squares() == [(47.6, {"at_least": low, "at_most": high})]
+
+
+def test_map_blanks_few_calls_or_addresses(map_datasets):
+    load_map(spread(19))
+    assert squares() == []
+    load_map(spread(20), addresses=49)
+    assert squares() == []
+
+
+def test_map_blanks_calls_from_too_few_places(map_datasets):
+    # 27 calls spread evenly over 9 places, then over 10.
+    nine = [(f"{c[0]}-{n}", *c[1:]) for c in spread(9) for n in range(3)]
+    load_map(nine)
+    assert squares() == []
+    load_map([*nine, *spread(1, start=9)])
+    assert squares() == [(47.6, {"at_least": 20, "at_most": 49})]
+
+
+def test_map_blanks_a_square_that_one_building_leads(map_datasets):
+    """The building has two points 11 m apart, so neither alone is a third."""
+    others = spread(20)
+    building = [
+        (f"home-{i}", "2026-06-01T10:00", 47.6003 + 0.0001 * (i % 2), "medical", 0)
+        for i in range(10)
+    ]
+    # With the call already at that point, 10 of 29 is over a third, 9 of 28 is not.
+    load_map([*others, *building[:9]])
+    assert squares() == []
+    load_map([*others, *building[:8]])
+    assert squares() == [(47.6, {"at_least": 20, "at_most": 49})]
+
+
+def test_map_blanks_a_square_whose_medical_calls_come_from_one_building(map_datasets):
+    """4 of 24 calls is a small share, but it is 4 of the 8 medical ones."""
+    fires = spread(16, start=4, group="fire")
+    load_map([*fires, *spread(4), *[(f"m{i}", *spread(1)[0][1:]) for i in range(3)]])
+    assert squares() == []
+    load_map([*fires, *spread(8)])
+    assert squares() == [(47.6, {"at_least": 20, "at_most": 49})]
+
+
+def test_map_blanks_a_square_that_one_block_leads(map_datasets):
+    """Three points 55 m apart are three places, but one 100 m block."""
+    block = [
+        (f"b{i}", "2026-06-01T10:00", 47.6003 + 0.0005 * (i % 3), "medical", 5)
+        for i in range(18)
+    ]
+    load_map([*block, *spread(16)])
+    assert squares() == []
+    load_map([*block[:12], *spread(16)])
+    assert squares() == [(47.6, {"at_least": 20, "at_most": 49})]
+
+
+def test_map_is_the_same_for_every_period_and_nearby_search(map_datasets):
+    load_map(spread(20))
+    expected = squares()
+    assert expected
+    for days in (30, 60, 90, 365):
+        assert squares(days=days) == expected
+    # The square is only partly inside this search area, and counts in full.
+    assert squares(latitude=47.594) == expected
+    assert get(latitude=47.594).json()["nearby"]["calls"] == 0
+
+
+def test_map_counts_a_whole_square_that_the_search_only_touches(map_datasets):
+    """The square needs the calls and addresses in its north-east corner. The search
+    is 565 m south and 565 m west of the opposite one: 799 m away, just inside half
+    a mile (805 m), so that corner is 1,427 m from the search."""
+    corner = ("corner", "2026-06-01T10:00", 47.6039, "medical", 6.6)
+    load_map([*spread(19), corner], address_at=(47.6039, -122.3289))
+    expected = [(47.6, {"at_least": 20, "at_most": 49})]
+    assert squares(latitude=47.602, longitude=-122.332) == expected
+    far = {"latitude": 47.6 - 0.00508, "longitude": -122.334815 - 0.00753}
+    assert squares(**far) == expected
+
+
+@pytest.mark.parametrize(
+    ("each", "others", "degrees", "blank"),
+    [
+        # 12 of 32 calls is over a third, if both points are one place (40 m).
+        (6, 20, 0.000342, True),  # 38 m
+        (6, 20, 0.000378, False),  # 42 m
+        # 20 of 36 calls is over half, if both points are in one block (100 m).
+        (10, 16, 0.000881, True),  # 98 m
+        (10, 16, 0.000917, False),  # 102 m
+    ],
+)
+def test_map_measures_places_and_blocks(map_datasets, each, others, degrees, blank):
+    pair = [
+        (f"{north}-{i}", "2026-06-01T10:00", 47.6003 + north, "medical", 5.5)
+        for north in (0, degrees)
+        for i in range(each)
+    ]
+    load_map([*spread(others), *pair])
+    assert squares() == ([] if blank else [(47.6, {"at_least": 20, "at_most": 49})])
+
+
+def test_map_counts_only_the_last_12_full_months(map_datasets):
+    early, late = "2025-11-30T23:59", "2026-12-01T00:00"
+    load_map([*spread(19), *spread(5, when=early), *spread(5, when=late)])
+    assert squares() == []
+    first, last = "2025-12-01T00:00", "2026-11-30T23:59"
+    load_map([*spread(18), *spread(1, when=first), *spread(1, when=last)])
+    assert squares() == [(47.6, {"at_least": 20, "at_most": 49})]
+
+
+def test_map_needs_12_full_months(map_datasets):
+    load_map(spread(20), covers_from="2025-12-02")
+    assert get().json()["map"] is None
+    load_map(spread(20), covers_from="2025-12-01")
+    assert squares()

@@ -53,6 +53,16 @@ def snapshot() -> Iterator[psycopg.Cursor]:
         raise HTTPException(503, "Database unavailable") from error
 
 
+def is_loaded(cur: psycopg.Cursor, key: str) -> bool:
+    return (
+        cur.execute(
+            "SELECT 1 FROM dataset_status WHERE key = %s AND last_updated IS NOT NULL",
+            [key],
+        ).fetchone()
+        is not None
+    )
+
+
 def load_source(
     cur: psycopg.Cursor, key: str, not_loaded: str, days: int
 ) -> tuple[Source, Period, list[Period]]:
@@ -64,13 +74,7 @@ def load_source(
     if row is None or row["last_updated"] is None:
         raise HTTPException(503, not_loaded)
 
-    covered_from = row["covers_from"].astimezone(PACIFIC).date()
-    end = row["covers_to"].astimezone(PACIFIC).date()
-    current, *past = [
-        period
-        for years in range(PAST_YEARS + 1)
-        if (period := period_before(end, days, years)).first_day >= covered_from
-    ]
+    current, *past = covered_periods(row["covers_from"], row["covers_to"], days)
     source = Source(
         name=row["name"],
         publisher=row["publisher"],
@@ -89,6 +93,19 @@ def area(latitude: float, longitude: float, radius_miles: float) -> dict[str, fl
         "longitude": longitude,
         "meters": radius_miles * METERS_PER_MILE,
     }
+
+
+def covered_periods(
+    covers_from: datetime, covers_to: datetime, days: int
+) -> list[Period]:
+    """The last `days` days, then the same dates in each fully covered past year."""
+    covered_from = covers_from.astimezone(PACIFIC).date()
+    end = covers_to.astimezone(PACIFIC).date()
+    return [
+        period
+        for years in range(PAST_YEARS + 1)
+        if (period := period_before(end, days, years)).first_day >= covered_from
+    ]
 
 
 def period_before(end: date, days: int, years_ago: int) -> Period:

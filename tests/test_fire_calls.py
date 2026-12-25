@@ -3,7 +3,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from ingest import fire_calls
+from ingest import fire_calls, neighborhoods
 from ingest.fire_calls import (
     FIRE,
     MEDICAL,
@@ -14,6 +14,7 @@ from ingest.fire_calls import (
     group,
     run,
 )
+from tests.test_neighborhoods import load_one_outline, stored_counts
 
 # 2026-01-03 02:00 UTC, which is still Friday 2 January in Seattle. With YEARS
 # set to 0, a refresh reads one day: 1 January.
@@ -245,3 +246,19 @@ def test_shows_progress_after_every_page(conn, monkeypatch, capsys):
         "Read 2 of 3 calls.",
         "Read 3 of 3 calls.",
     ]
+
+
+def test_a_refresh_replaces_the_citywide_ranges(conn):
+    run(Source(MEDIC, ALARM, NO_POINT))
+    # Old ranges must not outlive the counts they were measured with.
+    conn.execute("INSERT INTO change_range VALUES ('fire_calls', 30, 0, 0, 0, 1)")
+    run(Source(MEDIC, ALARM, NO_POINT))
+    assert conn.execute("SELECT count(*) FROM change_range").fetchone() == (0,)
+
+
+def test_a_refresh_counts_calls_in_each_neighborhood(conn, monkeypatch):
+    load_one_outline(conn)
+    # These tests cover one day, so the usual periods would not be complete.
+    monkeypatch.setattr(neighborhoods, "PERIOD_DAYS", (1,))
+    run(Source(MEDIC, ALARM, call("F7", "2026-01-01T01:00:00.000"), NO_POINT))
+    assert stored_counts(conn, "fire_calls", 1) == {"medical": 2, "fire": 1}

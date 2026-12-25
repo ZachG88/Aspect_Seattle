@@ -1,0 +1,1238 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import {
+  Fragment,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import {
+  type AreaAttraction,
+  type AreaFigures,
+  type AttractionKind,
+  ATTRACTIONS,
+  type FireStations,
+  formatDay,
+  getFireStations,
+  getNeighborhoodAttractions,
+  getNeighborhoodCounts,
+  getNeighborhoodParks,
+  getNeighborhoodHomes,
+  getNeighborhoods,
+  getNeighborhoodTransit,
+  getRouteLines,
+  getStreetSquares,
+  type LayerCounts,
+  HOMES,
+  type Loaded,
+  type Neighborhood,
+  type NeighborhoodAttractions,
+  type NeighborhoodCounts,
+  type NeighborhoodParks,
+  type NeighborhoodHomeSales,
+  type Neighborhoods,
+  type NeighborhoodTransit,
+  type RouteLines,
+  type Sales,
+  type Source,
+  type StreetSquares,
+  type Topic,
+  type View,
+} from "./api";
+import { NotLoaded, PlaceList, PLACES_CAVEAT, PlaceSources } from "./attractions-card";
+import { about, against, baseline, formatPeriod, sameDates, SourceNote } from "./card-parts";
+import {
+  blockColors,
+  arrange,
+  CHANGE_COLORS,
+  changeColor,
+  changeShade,
+  dollars,
+  highest,
+  isDated,
+  LEAD_FROM,
+  leaders,
+  type Measure,
+  type Order,
+  PARK_COLORS,
+  parkShade,
+  parkShare,
+  PLACE_COLORS,
+  placeShade,
+  PRICE_COLORS,
+  priceShade,
+  type Shade,
+  slug,
+  TRIP_COLORS,
+  tripShade,
+} from "./city-figures";
+import { AreaHomes, HOMES_LEFT_OUT, HOMES_NOTE, KindChoice, pick } from "./homes";
+import { PARK_ROWS, PARKS_CAVEAT } from "./parks-card";
+import {
+  CALLS_CAVEAT,
+  NAMES,
+  number,
+  percent,
+  REQUESTS_NOTE,
+  Strip,
+} from "./what-changed";
+
+// The map library needs a browser, so it is not rendered on the server.
+const CityMap = dynamic(() => import("./city-map"), { ssr: false });
+
+/** In the order people are likely to care: living conditions first. */
+const MEASURES: Record<
+  Measure,
+  { title: string; tab: string; noun: string; note: string }
+> = {
+  service_requests: {
+    title: "Street requests",
+    tab: "Street requests",
+    noun: "street requests",
+    note: REQUESTS_NOTE,
+  },
+  fire_calls: {
+    title: "Fire and medical activity",
+    tab: "Fire and medical",
+    noun: "fire and medical calls",
+    note: `Area totals only, never a single call. Small totals are hidden, and so are any that would give one away. More calls can mean more people in the area, not more danger. ${CALLS_CAVEAT}`,
+  },
+  transit: {
+    title: "Transit",
+    tab: "Transit",
+    noun: "weekday trips",
+    note: "Planned trips within half a mile of a typical address, whatever period you choose. Schedules have no past to compare with. A frequent bus comes every 15 minutes or better on weekdays, at one or more Seattle stops.",
+  },
+  parks: {
+    title: "Parks",
+    tab: "Parks",
+    noun: "parks",
+    note: `Counts what the city lists as parks, including boulevards, greenbelts, golf courses and community gardens, whatever period you choose. A large park counts in each neighborhood that holds a quarter acre of it. ${PARKS_CAVEAT} The lists have no past to compare with.`,
+  },
+  attractions: {
+    title: "Places to visit",
+    tab: "Places",
+    noun: "places to visit",
+    note: `Counts museums and sights, viewpoints, libraries and farmers markets, whatever period you choose, and includes places closed for the season or for a while. ${PLACES_CAVEAT} Each place is one point, so a large park counts in one neighborhood only. The lists have no past to compare with.`,
+  },
+  homes: {
+    title: "Home prices",
+    tab: "Home prices",
+    noun: "homes sold",
+    note: `${HOMES_NOTE} Prices are not adjusted for inflation. ${HOMES_LEFT_OUT} More condos or more houses among the sales also move the median of all homes, so pick one kind to compare places.`,
+  },
+  building_permits: {
+    title: "Building permits",
+    tab: "Permits",
+    noun: "permits",
+    note: "A permit means the city approved the work, not that it has started.",
+  },
+};
+const KEYS = Object.keys(MEASURES) as Measure[];
+
+/** What to call the figures on show: the kind picked, or the whole measure. */
+function titleOf(measure: Measure, kind: string | null) {
+  const { title } = MEASURES[measure];
+  if (kind && measure === "homes")
+    return `${title}: ${HOMES[kind as keyof typeof HOMES].toLowerCase()}`;
+  return kind && isDated(measure) ? NAMES[measure][kind] : title;
+}
+
+/** What the most and the least are called where they are not changes. */
+const ORDERS: Partial<Record<Measure, [string, string]>> = {
+  transit: ["Most trips", "Fewest trips"],
+  parks: ["Most park area", "Least park area"],
+  attractions: ["Most places", "Fewest places"],
+  homes: ["Highest price", "Lowest price"],
+};
+
+export type CityData = {
+  outlines: Loaded<Neighborhoods> | null;
+  counts: Loaded<NeighborhoodCounts> | null;
+  /** The period of the counts, which can trail the one just chosen. */
+  countedDays: number | null;
+  transit: Loaded<NeighborhoodTransit> | null;
+  parks: Loaded<NeighborhoodParks> | null;
+  /** Extras for the maps. Everything else works without them. */
+  lines: Loaded<RouteLines> | null;
+  stations: Loaded<FireStations> | null;
+  attractions: Loaded<NeighborhoodAttractions> | null;
+  homes: Loaded<NeighborhoodHomeSales> | null;
+};
+
+/** Kept by the page, so looking up an address does not load it all again. */
+export function useCityData(days: number): CityData {
+  const [outlines, setOutlines] = useState<CityData["outlines"]>(null);
+  const [transit, setTransit] = useState<CityData["transit"]>(null);
+  const [lines, setLines] = useState<CityData["lines"]>(null);
+  const [stations, setStations] = useState<CityData["stations"]>(null);
+  const [parks, setParks] = useState<CityData["parks"]>(null);
+  const [attractions, setAttractions] = useState<CityData["attractions"]>(null);
+  const [homes, setHomes] = useState<CityData["homes"]>(null);
+  const [counts, setCounts] = useState<Pick<CityData, "counts" | "countedDays">>({
+    counts: null,
+    countedDays: null,
+  });
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    getNeighborhoods(signal).then((found) => signal.aborted || setOutlines(found));
+    getNeighborhoodTransit(signal).then((found) => signal.aborted || setTransit(found));
+    getRouteLines(signal).then((found) => signal.aborted || setLines(found));
+    getFireStations(signal).then((found) => signal.aborted || setStations(found));
+    getNeighborhoodParks(signal).then((found) => signal.aborted || setParks(found));
+    getNeighborhoodAttractions(signal).then(
+      (found) => signal.aborted || setAttractions(found),
+    );
+    getNeighborhoodHomes(signal).then((found) => signal.aborted || setHomes(found));
+    return () => controller.abort();
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    // The old figures stay until these arrive. They carry their own dates.
+    getNeighborhoodCounts(days, signal).then(
+      (found) => signal.aborted || setCounts({ counts: found, countedDays: days }),
+    );
+    return () => controller.abort();
+  }, [days]);
+  return { outlines, ...counts, transit, lines, stations, parks, attractions, homes };
+}
+
+const onHashChange = (listener: () => void) => {
+  window.addEventListener("hashchange", listener);
+  return () => window.removeEventListener("hashchange", listener);
+};
+
+/** What the address bar says to show. Never an address, which stays private. */
+export const useHash = () =>
+  useSyncExternalStore(
+    onHashChange,
+    () => window.location.hash.slice(1),
+    () => "",
+  );
+
+export const openNeighborhood = (name: string | null) => {
+  window.location.hash = name ? slug(name) : "";
+};
+
+/** A map of the whole city, and a panel with the figures behind its colors. */
+export default function City({
+  data,
+  selected,
+  days,
+  focus,
+  welcome,
+  actions,
+  period,
+}: {
+  data: CityData;
+  /** The neighborhood that is open. */
+  selected: Neighborhood | null;
+  days: number;
+  /** Goes up each time the keyboard should move to the panel's title. */
+  focus: number;
+  /** Above the figures for the whole city. */
+  welcome: ReactNode;
+  /** What can be done with the open neighborhood. */
+  actions: ReactNode;
+  /** Chooses the days. */
+  period: ReactNode;
+}) {
+  const [measure, setMeasure] = useState<Measure>("service_requests");
+  const [kind, setKind] = useState<string | null>(null);
+  const [hot, setHot] = useState<string | null>(null);
+  const [view, setView] = useState<View | null>(null);
+  const [blocks, setBlocks] = useState<
+    { days: number; found: Loaded<StreetSquares> } | null
+  >(null);
+  const [expanded, setExpanded] = useState(false);
+  const title = useRef<HTMLHeadingElement>(null);
+  const panel = useRef<HTMLElement>(null);
+
+  const { outlines, counts, transit, lines, stations, parks, attractions } = data;
+  const homes = data.homes && "data" in data.homes ? data.homes.data : null;
+  const neighborhoods =
+    outlines && "data" in outlines ? outlines.data.neighborhoods : null;
+  const layers = counts && "data" in counts ? counts.data.layers : [];
+  const trips = transit && "data" in transit ? transit.data : null;
+  const green = parks && "data" in parks ? parks.data : null;
+  const sights = attractions && "data" in attractions ? attractions.data : null;
+  const layer = layers.find(({ key }) => key === measure);
+
+  const shades = useMemo(() => {
+    const result: Record<string, Shade> = {};
+    for (const { name } of neighborhoods ?? []) {
+      const figures = layer?.neighborhoods[name];
+      result[name] =
+        measure === "transit"
+          ? tripShade(trips?.neighborhoods[name]?.weekday)
+          : measure === "parks"
+            ? parkShade(green?.neighborhoods[name]?.share)
+            : measure === "attractions"
+              ? placeShade(sights?.neighborhoods[name]?.length)
+              : measure === "homes"
+                ? priceShade(homes ? pick(homes.neighborhoods[name], kind) : undefined)
+                : changeShade(kind ? figures?.by_kind[kind] : figures);
+    }
+    return result;
+  }, [neighborhoods, layer, trips, green, sights, homes, measure, kind]);
+
+  /** What the list is sorted by, and what the first line names the highest of. */
+  const figure = (name: string) => {
+    if (measure === "transit") return trips?.neighborhoods[name]?.weekday;
+    if (measure === "parks") return green?.neighborhoods[name]?.share;
+    if (measure === "attractions") return sights?.neighborhoods[name]?.length;
+    if (measure === "homes")
+      return homes && pick(homes.neighborhoods[name], kind).median_price;
+    const figures = layer?.neighborhoods[name];
+    return (kind ? figures?.by_kind[kind] : figures)?.change;
+  };
+
+  const zoomedIn = view !== null && measure === "service_requests";
+  useEffect(() => {
+    if (!zoomedIn) {
+      setBlocks(null);
+      return;
+    }
+    const controller = new AbortController();
+    getStreetSquares(view, days, controller.signal).then((found) => {
+      if (!controller.signal.aborted) setBlocks({ days, found });
+    });
+    return () => controller.abort();
+  }, [zoomedIn, view, days]);
+
+  const squares = useMemo(() => {
+    if (!zoomedIn || !blocks || !("data" in blocks.found)) return null;
+    const steps = blockColors(blocks.days);
+    return blocks.found.data.squares.flatMap((square) => {
+      const count = kind ? (square.by_topic[kind as Topic] ?? 0) : square.requests;
+      const step = steps.findLast(({ atLeast }) => count >= atLeast);
+      return step ? [{ square, color: step.color }] : [];
+    });
+  }, [zoomedIn, blocks, kind]);
+
+  // Opening or closing a neighborhood moves the keyboard to its title.
+  const name = selected?.name ?? null;
+  const opened = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!neighborhoods) return;
+    const before = opened.current;
+    opened.current = name;
+    if (before === undefined || before === name) return;
+    // The button pointed at has gone, so it cannot say that it was left.
+    setHot(null);
+    panel.current?.scrollTo(0, 0);
+    title.current?.focus({ preventScroll: true });
+  }, [neighborhoods, name]);
+
+  useEffect(() => {
+    if (focus) title.current?.focus({ preventScroll: true });
+  }, [focus]);
+
+  function choose(next: Measure) {
+    if (next === measure) return;
+    setMeasure(next);
+    setKind(null);
+  }
+
+  let problem: string | null = null;
+  if (outlines && "error" in outlines) problem = outlines.error;
+  else if (measure === "transit" && transit && "error" in transit)
+    problem = transit.error;
+  else if (measure === "parks" && parks && "error" in parks) problem = parks.error;
+  else if (measure === "attractions" && attractions && "error" in attractions)
+    problem = attractions.error;
+  else if (measure === "homes" && data.homes && "error" in data.homes)
+    problem = data.homes.error;
+  else if (isDated(measure) && counts && "error" in counts)
+    problem = counts.error;
+  else if (isDated(measure) && counts && !layer)
+    problem = `${MEASURES[measure].title}: not loaded yet`;
+
+  // These two are slower, so the other layers do not wait for them.
+  const waiting =
+    (measure === "homes" && !data.homes) || (measure === "attractions" && !attractions);
+
+  const sources: Source[] = [
+    ...layers.map(({ source }) => source),
+    ...(trips ? [trips.source] : []),
+    ...(stations && "data" in stations ? [stations.data.source] : []),
+    ...(green ? [green.source] : []),
+  ];
+
+  return (
+    <div className={`city${expanded ? " expanded" : ""}${selected ? " opened" : ""}`}>
+      <div className="city-map">
+        {neighborhoods ? (
+          <CityMap
+            neighborhoods={neighborhoods}
+            shades={shades}
+            selected={name}
+            hot={hot}
+            squares={squares}
+            routes={
+              measure === "transit" && lines && "data" in lines
+                ? lines.data.routes
+                : null
+            }
+            stations={
+              measure === "fire_calls" && stations && "data" in stations
+                ? stations.data.stations
+                : null
+            }
+            onSelect={openNeighborhood}
+            onView={setView}
+          />
+        ) : (
+          <p className="map-failed">
+            {problem ? "The map of Seattle is not available." : "Loading the map…"}
+          </p>
+        )}
+        <div className="tabs" role="group" aria-label="Show on the map">
+          {KEYS.map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={key === measure}
+              onClick={() => choose(key)}
+            >
+              {MEASURES[key].tab}
+            </button>
+          ))}
+        </div>
+        {neighborhoods && !problem && (
+          <Legend
+            measure={measure}
+            kind={kind}
+            years={layer && baseline(layer.period, layer.past_periods.length)}
+            blockDays={squares && blocks ? blocks.days : null}
+          >
+            {zoomedIn &&
+              blocks &&
+              "error" in blocks.found &&
+              `Blocks: ${blocks.found.error}`}
+            {measure === "transit" &&
+              lines &&
+              ("error" in lines
+                ? `Route lines: ${lines.error}`
+                : lines.data.routes.length > 0 && <RouteKey />)}
+            {measure === "fire_calls" &&
+              stations &&
+              ("error" in stations
+                ? `Fire stations: ${stations.error}`
+                : "Small houses mark fire stations.")}
+          </Legend>
+        )}
+      </div>
+
+      <aside ref={panel} className="panel" aria-label="Figures">
+        <button
+          type="button"
+          className="plain sheet"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? "Show the map" : "Show more"}
+        </button>
+        {!selected && welcome}
+        {selected && (
+          <button type="button" className="plain" onClick={() => openNeighborhood(null)}>
+            All of Seattle
+          </button>
+        )}
+        <h2 ref={title} tabIndex={-1}>
+          {selected
+            ? selected.name
+            : `${titleOf(measure, kind)} across Seattle`}
+        </h2>
+        {selected && actions}
+        {!selected && !problem && (
+          <Lead
+            measure={measure}
+            kind={kind}
+            layer={layer}
+            neighborhoods={neighborhoods ?? []}
+            figure={figure}
+            onHot={setHot}
+          />
+        )}
+        {period}
+        {problem && (
+          <p className="warning" role="status">
+            {problem.replace(/\.$/, "")}. You can still search for an address.
+          </p>
+        )}
+        {problem && !(selected && counts && transit && parks && !waiting) ? null : !neighborhoods ||
+          !counts ||
+          !transit ||
+          !parks ||
+          waiting ? (
+          <p role="status">Loading…</p>
+        ) : selected ? (
+          <>
+            <p className="meta">
+              Part of the {selected.district} area. {number(Math.round(selected.square_miles * 10) / 10)}{" "}
+              square miles.
+            </p>
+            {KEYS.map((key) => (
+              <Card
+                key={key}
+                measure={key}
+                open={key === measure}
+                onOpen={() => choose(key)}
+                kind={kind}
+                onKind={setKind}
+                name={selected.name}
+                layer={layers.find((l) => l.key === key)}
+                transit={trips}
+                parks={green}
+                attractions={sights}
+                homes={homes}
+                loading={key === "homes" ? !data.homes : key === "attractions" && !attractions}
+              />
+            ))}
+          </>
+        ) : (
+          <Overview
+            measure={measure}
+            kind={kind}
+            onKind={setKind}
+            layer={layer}
+            transit={trips}
+            parks={green}
+            attractions={sights}
+            homes={homes}
+            neighborhoods={neighborhoods}
+            figure={figure}
+            shades={shades}
+            onHot={setHot}
+          />
+        )}
+        <footer>
+          {outlines && "data" in outlines && (
+            <>
+              <p>
+                The city says these neighborhood lines are not official. Records
+                more than about 80 feet outside every line are left out of the
+                neighborhoods.
+              </p>
+              <SourceNote source={outlines.data.source} />
+            </>
+          )}
+          {sources.map((source) => (
+            <SourceNote key={source.name} source={source} />
+          ))}
+          {sights && (
+            <>
+              <PlaceSources kinds={sights.kinds} />
+              <p>Times are Seattle time.</p>
+            </>
+          )}
+          {homes && <SourceNote source={homes.source} by="county" />}
+          {trips?.source.attribution && <p>{trips.source.attribution}</p>}
+          {trips?.schedule_ended && (
+            <p className="warning">
+              These schedules have ended, so service may have changed.
+            </p>
+          )}
+          <p>
+            The map background comes from OpenFreeMap, which can see your IP
+            address and the area you view.
+          </p>
+        </footer>
+      </aside>
+    </div>
+  );
+}
+
+/** What the lines mean. Zooming in shows the rest of the routes. */
+function RouteKey() {
+  return (
+    <>
+      <span className="route-key rail" aria-hidden="true" />
+      Rail <span className="route-key frequent" aria-hidden="true" />
+      Frequent bus. Zoom in for the rest.
+    </>
+  );
+}
+
+function Legend({
+  measure,
+  kind,
+  years,
+  blockDays,
+  children,
+}: {
+  measure: Measure;
+  kind: string | null;
+  /** What the changes are against. Missing until they load. */
+  years: string | undefined;
+  /** The period of the blocks on the map. Null while there are none. */
+  blockDays: number | null;
+  children: ReactNode;
+}) {
+  const what = titleOf(measure, kind);
+  const [title, keys] = blockDays
+    ? [`${what}: requests per block`, blockColors(blockDays)]
+    : measure === "transit"
+      ? ["Weekday trips near a typical address", TRIP_COLORS]
+      : measure === "parks"
+        ? ["Share of the area that is park", PARK_COLORS]
+        : measure === "attractions"
+          ? ["Places to visit in each neighborhood", PLACE_COLORS]
+        : measure === "homes"
+          ? [`${what}, median of the last year`, PRICE_COLORS]
+          : [years ? `${what}, against the ${years}` : what, CHANGE_COLORS];
+  return (
+    <div className="legend-box">
+      <strong>{title}</strong>
+      <ul>
+        {keys.map(({ color, label }) => (
+          <li key={label}>
+            <span style={{ background: color }} aria-hidden="true" />
+            {label}
+          </li>
+        ))}
+      </ul>
+      {blockDays ? (
+        <p>Zoom out to compare neighborhoods.</p>
+      ) : (
+        <p>
+          Each shape is a neighborhood. <span className="hover">Hover or zoom</span>
+          <span className="touch">Zoom</span> in for names.
+        </p>
+      )}
+      {!blockDays && (isDated(measure) || measure === "homes") && (
+        <p>
+          <span className="swatch striped" aria-hidden="true" />
+          Striped: {measure === "homes" ? "under 10 sales" : "too few to judge"}
+          {measure === "fire_calls" && ", or hidden"}.
+        </p>
+      )}
+      {children && <p>{children}</p>}
+    </div>
+  );
+}
+
+/** Said after each place named first, such as "up 101%". */
+function leadFigure(measure: Measure, value: number) {
+  if (measure === "transit") return `${number(value)} a weekday`;
+  if (measure === "parks") return `${parkShare(value)} of its area`;
+  if (measure === "attractions") return number(value);
+  if (measure === "homes") return `${dollars(value)} median`;
+  return `up ${Math.round(value * 100)}%`;
+}
+
+/** The main finding, in one line, with a way to each place it names. */
+function Lead({
+  measure,
+  kind,
+  layer,
+  neighborhoods,
+  figure,
+  onHot,
+}: {
+  measure: Measure;
+  kind: string | null;
+  layer: LayerCounts | undefined;
+  neighborhoods: Neighborhood[];
+  figure: (name: string) => number | null | undefined;
+  onHot: (name: string | null) => void;
+}) {
+  const { top, skipped } = isDated(measure)
+    ? leaders(neighborhoods, (name) => {
+        const figures = layer?.neighborhoods[name];
+        return kind ? figures?.by_kind[kind] : figures;
+      })
+    : { top: highest(neighborhoods, figure), skipped: false };
+  if (!top.length)
+    return layer && isDated(measure) ? (
+      <p className="lead">
+        {skipped
+          ? `The only increases are in neighborhoods that average under ${LEAD_FROM}.`
+          : "No neighborhood with enough to judge is above its average."}
+      </p>
+    ) : null;
+  return (
+    <div className="lead" onPointerLeave={() => onHot(null)}>
+      <p>
+        <strong>{ORDERS[measure]?.[0] ?? "Biggest increases"}:</strong>{" "}
+        {top.map((one, i) => (
+          <Fragment key={one.name}>
+            {i > 0 && ", "}
+            <button
+              type="button"
+              className="plain"
+              onClick={() => openNeighborhood(one.name)}
+              onPointerEnter={() => onHot(one.name)}
+              onFocus={() => onHot(one.name)}
+              onBlur={() => onHot(null)}
+            >
+              {one.name}
+            </button>{" "}
+            ({leadFigure(measure, one.value)})
+          </Fragment>
+        ))}
+        .
+      </p>
+      {skipped && (
+        <p className="meta">Leaves out neighborhoods that average under {LEAD_FROM}.</p>
+      )}
+    </div>
+  );
+}
+
+function Overview({
+  measure,
+  kind,
+  onKind,
+  layer,
+  transit,
+  parks,
+  attractions,
+  homes,
+  neighborhoods,
+  figure,
+  shades,
+  onHot,
+}: {
+  measure: Measure;
+  kind: string | null;
+  onKind: (kind: string | null) => void;
+  layer: LayerCounts | undefined;
+  transit: NeighborhoodTransit | null;
+  parks: NeighborhoodParks | null;
+  attractions: NeighborhoodAttractions | null;
+  homes: NeighborhoodHomeSales | null;
+  neighborhoods: Neighborhood[];
+  figure: (name: string) => number | null | undefined;
+  shades: Record<string, Shade>;
+  onHot: (name: string | null) => void;
+}) {
+  const city = kind ? layer?.citywide.by_kind[kind] : layer?.citywide;
+  const changes = neighborhoods.flatMap(({ name }) => {
+    const figures = layer?.neighborhoods[name];
+    const change = (kind ? figures?.by_kind[kind] : figures)?.change;
+    return typeof change === "number" ? [{ name, change }] : [];
+  });
+  const above = changes.filter(({ change }) => change >= 0.1).length;
+  const below = changes.filter(({ change }) => change < -0.1).length;
+  const left = neighborhoods.length - changes.length;
+  const [order, setOrder] = useState<Order>("area");
+  const groups = arrange(neighborhoods, order, figure);
+  return (
+    <>
+      {measure === "parks" ? (
+        parks && (
+          <p>
+            <strong>{parkShare(parks.city_share)}</strong> of the area of these
+            neighborhoods is park. The middle neighborhood has{" "}
+            {number(parks.middle.parks)} parks of a quarter acre or more.
+          </p>
+        )
+      ) : measure === "attractions" ? (
+        attractions && (
+          <>
+            <p>
+              <strong className="big">
+                {number(Object.values(attractions.neighborhoods).flat().length)}
+              </strong>{" "}
+              places to visit in these neighborhoods. The middle neighborhood has{" "}
+              {number(attractions.middle)}.
+            </p>
+            <NotLoaded kinds={attractions.not_loaded} />
+          </>
+        )
+      ) : measure === "transit" ? (
+        transit && (
+          <>
+            <p>
+              The middle Seattle address has{" "}
+              <strong>{number(transit.citywide.weekday)}</strong> trips within half a
+              mile each weekday.
+            </p>
+            <p className="meta">
+              Counted on {formatDay(transit.typical_days.weekday)}, a typical weekday
+              in schedules for {formatPeriod(transit.schedule)}.
+            </p>
+          </>
+        )
+      ) : measure === "homes" ? (
+        homes && (
+          <>
+            <KindChoice kind={kind} onKind={onKind} />
+            <CityPrice homes={homes} kind={kind} />
+          </>
+        )
+      ) : (
+        <>
+          <label className="choice">
+            Topic{" "}
+            <select
+              value={kind ?? ""}
+              onChange={(event) => onKind(event.target.value || null)}
+            >
+              <option value="">All {MEASURES[measure].noun}</option>
+              {Object.entries(NAMES[measure]).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {city && layer && (
+            <>
+              <p>
+                <strong className="big">{number(city.count ?? 0)}</strong>{" "}
+                {MEASURES[measure].noun} citywide
+                {against(
+                  city.past_average,
+                  city.change,
+                  baseline(layer.period, layer.past_periods.length),
+                )}
+                .
+              </p>
+              <p className="meta">
+                {formatPeriod(layer.period)}
+                {layer.past_periods.length > 0 &&
+                  `, compared with ${sameDates(layer.period)}`}
+              </p>
+              {measure === "service_requests" && <p>{REQUESTS_NOTE}</p>}
+              <p>
+                Of {neighborhoods.length} neighborhoods, {above}{" "}
+                {above === 1 ? "is" : "are"} at least 10% above average and {below}{" "}
+                {below === 1 ? "is" : "are"} more than 10% below.
+                {left > 0 &&
+                  ` ${left} ${left === 1 ? "has" : "have"} too few to judge${measure === "fire_calls" ? `, or ${left === 1 ? "is" : "are"} hidden` : ""}.`}
+              </p>
+              <Dots changes={changes} onHot={onHot} />
+            </>
+          )}
+        </>
+      )}
+      {measure !== "service_requests" && (
+        <p className="meta">{MEASURES[measure].note}</p>
+      )}
+      <h3>All neighborhoods</h3>
+      <label className="choice">
+        Sort by{" "}
+        <select
+          value={order}
+          onChange={(event) => setOrder(event.target.value as Order)}
+        >
+          <option value="area">Part of the city</option>
+          <option value="most">
+            {ORDERS[measure]?.[0] ?? "Most above average"}
+          </option>
+          <option value="least">
+            {ORDERS[measure]?.[1] ?? "Most below average"}
+          </option>
+        </select>
+      </label>
+      <div className="areas" onPointerLeave={() => onHot(null)}>
+        {groups.map(([group, members]) => (
+          <section key={group} aria-label={group}>
+            <h4>{group}</h4>
+            <ul>
+              {members.map(({ name }) => (
+                <li key={name}>
+                  <button
+                    type="button"
+                    onClick={() => openNeighborhood(name)}
+                    onPointerEnter={() => onHot(name)}
+                    onFocus={() => onHot(name)}
+                    onBlur={() => onHot(null)}
+                  >
+                    <span
+                      className={shades[name].color ? "swatch" : "swatch striped"}
+                      style={{ background: shades[name].color ?? undefined }}
+                      aria-hidden="true"
+                    />
+                    <span>{name}</span>{" "}
+                    <span className="meta">{shades[name].text}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function CityPrice({
+  homes,
+  kind,
+}: {
+  homes: NeighborhoodHomeSales;
+  kind: string | null;
+}) {
+  const city = pick(homes.citywide, kind);
+  const [before] = city.past;
+  const what = kind ? HOMES[kind as keyof typeof HOMES].toLowerCase() : "homes";
+  return (
+    <>
+      <p>
+        {city.median_price === null ? (
+          `Too few ${what} sold to give a median price.`
+        ) : (
+          <>
+            <strong className="big">{dollars(city.median_price)}</strong> median price of{" "}
+            {number(city.sales)} {what} sold citywide.
+          </>
+        )}{" "}
+        {before &&
+          before.median_price !== null &&
+          `A year earlier it was ${dollars(before.median_price)}.`}
+      </p>
+      <p className="meta">{formatPeriod(homes.period)}</p>
+    </>
+  );
+}
+
+/** Every neighborhood on one scale. The list below it says the same in words. */
+function Dots({
+  changes,
+  onHot,
+}: {
+  changes: { name: string; change: number }[];
+  onHot: (name: string | null) => void;
+}) {
+  const WIDTH = 360;
+  const STEP = 11;
+  const columns = Math.floor((WIDTH - STEP) / STEP);
+  const heights: number[] = Array(columns + 1).fill(0);
+  const dots = [...changes]
+    .sort((a, b) => a.change - b.change)
+    .map(({ name, change }) => {
+      const share = (Math.min(Math.max(change, -1), 1) + 1) / 2;
+      const column = Math.round(share * columns);
+      return { name, change, column, row: heights[column]++ };
+    });
+  const height = Math.max(...heights) * STEP + 6;
+  return (
+    <div className="dots" aria-hidden="true">
+      <svg viewBox={`0 0 ${WIDTH} ${height}`} onPointerLeave={() => onHot(null)}>
+        <line x1={WIDTH / 2} x2={WIDTH / 2} y1="0" y2={height} />
+        {dots.map(({ name, change, column, row }) => (
+          <circle
+            key={name}
+            cx={column * STEP + STEP / 2 + 2}
+            cy={height - row * STEP - STEP / 2}
+            r="4.7"
+            fill={changeColor(change)}
+            onPointerEnter={() => onHot(name)}
+            onClick={() => openNeighborhood(name)}
+          >
+            <title>{name}</title>
+          </circle>
+        ))}
+        <line x1="0" x2={WIDTH} y1={height} y2={height} />
+      </svg>
+      <p className="scale">
+        <span>None</span>
+        <span>Same as average</span>
+        <span>Double or more</span>
+      </p>
+      <p className="meta">Each dot is a neighborhood.</p>
+    </div>
+  );
+}
+
+const homeFigure = ({ median_price, sales }: Sales): [string, string] =>
+  median_price === null
+    ? ["", "Too few sales"]
+    : [dollars(median_price), `Median of ${number(sales)} homes sold in a year`];
+
+function Card({
+  measure,
+  open,
+  onOpen,
+  kind,
+  onKind,
+  name,
+  layer,
+  transit,
+  parks,
+  attractions,
+  homes,
+  loading,
+}: {
+  measure: Measure;
+  open: boolean;
+  onOpen: () => void;
+  kind: string | null;
+  onKind: (kind: string | null) => void;
+  name: string;
+  layer: LayerCounts | undefined;
+  transit: NeighborhoodTransit | null;
+  parks: NeighborhoodParks | null;
+  attractions: NeighborhoodAttractions | null;
+  homes: NeighborhoodHomeSales | null;
+  loading: boolean;
+}) {
+  const { title, note } = MEASURES[measure];
+  const total = layer?.neighborhoods[name];
+  const trips = transit?.neighborhoods[name];
+  const green = parks?.neighborhoods[name];
+  const sights = attractions?.neighborhoods[name];
+  const [figure, text] =
+    measure === "transit"
+      ? trips
+        ? [number(trips.weekday), "Trips a weekday near a typical address here"]
+        : ["", "Not loaded"]
+      : measure === "parks"
+        ? green
+          ? [number(green.parks), parkShade(green.share).text]
+          : ["", "Not loaded"]
+      : measure === "attractions"
+        ? attractions && sights
+          ? [number(sights.length), kindCounts(sights, attractions)]
+          : ["", loading ? "Loading…" : "Not loaded"]
+      : measure === "homes"
+        ? homes
+          ? homeFigure(homes.neighborhoods[name])
+          : ["", loading ? "Loading…" : "Not loaded"]
+        : [
+            total && total.count !== null ? number(total.count) : "",
+            changeShade(total).text,
+          ];
+  return (
+    <section className="area-card" aria-label={title}>
+      <h3>
+        <button type="button" aria-expanded={open} onClick={onOpen}>
+          <span>{title}</span> <span>{figure}</span>{" "}
+          <span className="meta">{text}</span>
+        </button>
+      </h3>
+      {open && (
+        <div>
+          {measure === "transit"
+            ? transit && trips && <Trips transit={transit} trips={trips} />
+            : measure === "parks"
+              ? parks && green && <Green parks={parks} here={green} />
+            : measure === "attractions"
+              ? attractions && sights && <Sights attractions={attractions} here={sights} />
+            : measure === "homes"
+              ? homes && (
+                  <AreaHomes data={homes} name={name} kind={kind} onKind={onKind} />
+                )
+              : layer &&
+              total && (
+                <Figures
+                  layer={layer}
+                  name={name}
+                  kind={kind}
+                  onKind={onKind}
+                />
+              )}
+          <p className="meta">{note}</p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Trips({
+  transit,
+  trips,
+}: {
+  transit: NeighborhoodTransit;
+  trips: NeighborhoodTransit["neighborhoods"][string];
+}) {
+  const { typical_days: on, citywide } = transit;
+  const rows: [string, number, number][] = [
+    ["Weekday trips", trips.weekday, citywide.weekday],
+    ["Weekday trips after 7 PM", trips.weekday_evening, citywide.weekday_evening],
+    ["Trips per weekend day", trips.weekend, citywide.weekend],
+    ["Frequent routes", trips.frequent_routes, citywide.frequent_routes],
+  ];
+  return (
+    <>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Measure</th>
+            <th scope="col">Typical address here</th>
+            <th scope="col">Middle Seattle address</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([label, here, city]) => (
+            <tr key={label}>
+              <th scope="row">{label}</th>
+              <td>{number(here)}</td>
+              <td>{number(city)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="meta">
+        The middle of {number(trips.addresses)}{" "}
+        {trips.addresses === 1 ? "address" : "addresses"} here. Counted on{" "}
+        {formatDay(on.weekday)} (weekday), {formatDay(on.saturday)} (Saturday) and{" "}
+        {formatDay(on.sunday)} (Sunday). A frequent route averages a departure every
+        15 minutes or better from 6 AM to 7 PM on a weekday.
+      </p>
+    </>
+  );
+}
+
+/** How many of each kind there are, leaving out those with none. */
+export function kindCounts(
+  places: AreaAttraction[],
+  { kinds }: { kinds: { key: AttractionKind }[] },
+) {
+  const counts = kinds.flatMap(({ key }) => {
+    const count = places.filter(({ kind }) => kind === key).length;
+    return count ? [`${ATTRACTIONS[key].many}: ${count}`] : [];
+  });
+  return counts.join(". ") || "None listed";
+}
+
+function Sights({
+  attractions,
+  here,
+}: {
+  attractions: NeighborhoodAttractions;
+  here: AreaAttraction[];
+}) {
+  return (
+    <>
+      <p>The middle neighborhood has {number(attractions.middle)}.</p>
+      <NotLoaded kinds={attractions.not_loaded} />
+      <PlaceList places={here} />
+    </>
+  );
+}
+
+function Green({
+  parks: { middle, city_share },
+  here,
+}: {
+  parks: NeighborhoodParks;
+  here: NeighborhoodParks["neighborhoods"][string];
+}) {
+  return (
+    <>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Measure</th>
+            <th scope="col">Here</th>
+            <th scope="col">Middle neighborhood</th>
+          </tr>
+        </thead>
+        <tbody>
+          {PARK_ROWS.map(({ key, label }) => (
+            <tr key={key}>
+              <th scope="row">{label}</th>
+              <td>{number(here[key])}</td>
+              <td>{number(middle[key])}</td>
+            </tr>
+          ))}
+          <tr>
+            <th scope="row">Share of the area that is park</th>
+            <td>{parkShare(here.share)}</td>
+            <td>{parkShare(middle.share)}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p className="meta">
+        Across all the neighborhoods together, {parkShare(city_share)} is park.
+        The area includes any lake inside the neighborhood&rsquo;s lines.
+      </p>
+    </>
+  );
+}
+
+function Figures({
+  layer,
+  name,
+  kind,
+  onKind,
+}: {
+  layer: LayerCounts;
+  name: string;
+  kind: string | null;
+  onKind: (kind: string | null) => void;
+}) {
+  const total = layer.neighborhoods[name];
+  const years = [
+    { last_day: layer.period.last_day, count: total.count },
+    ...layer.past_periods.map(({ last_day }, i) => ({
+      last_day,
+      count: total.past[i],
+    })),
+  ];
+  const most = Math.max(...years.map(({ count }) => count ?? 0), 1);
+  const kinds = Object.entries(total.by_kind).sort(
+    ([, a], [, b]) => (b.count ?? -1) - (a.count ?? -1),
+  );
+  const { noun } = MEASURES[layer.key];
+  const average = baseline(layer.period, layer.past_periods.length);
+  return (
+    <>
+      <p>
+        {total.past_average !== null &&
+          `The ${average} is about ${about(total.past_average)}. `}
+        {total.per_square_mile !== null &&
+          `This period has ${about(total.per_square_mile)} per square mile.`}
+      </p>
+      <p className="meta">
+        {formatPeriod(layer.period)}, compared with {sameDates(layer.period)}.
+      </p>
+      {total.change !== null && (
+        <Strip
+          change={{ citywide: null, verdict: null }}
+          at={total.change}
+          color={changeColor(total.change)}
+        />
+      )}
+      {total.past.length > 0 && (
+        <figure className="years" role="group" aria-label={`${name} ${noun}, by year`}>
+          <ul>
+            {years.map(({ last_day, count }, i) => (
+              <li key={last_day} className={i === 0 ? "now" : undefined}>
+                <span>{last_day.slice(0, 4)}</span>
+                <span className="track">
+                  {count !== null && (
+                    <span className="bar" style={{ width: `${(100 * count) / most}%` }} />
+                  )}
+                </span>
+                <span className="value">{count === null ? "Hidden" : number(count)}</span>
+              </li>
+            ))}
+          </ul>
+        </figure>
+      )}
+      <h4>Pick a topic to see it on the map</h4>
+      <ul className="topics">
+        {kinds.map(([key, figures]) => (
+          <li key={key}>
+            <button
+              type="button"
+              aria-pressed={key === kind}
+              onClick={() => onKind(key === kind ? null : key)}
+            >
+              <span>{NAMES[layer.key][key]}</span>{" "}
+              <span className="meta">
+                {figures.past_average !== null &&
+                  `average ${about(figures.past_average)}`}
+              </span>{" "}
+              <strong>
+                {figures.count === null ? "Hidden" : number(figures.count)}
+              </strong>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}

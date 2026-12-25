@@ -5,6 +5,7 @@ import pytest
 
 from ingest import service_requests
 from ingest.service_requests import CURRENT_TYPES, METADATA_URL, SINCE, WHERE, run
+from tests.test_neighborhoods import load_one_outline, stored_counts
 
 # 2026-12-22 16:14:07 UTC, which is 8:14 AM in Seattle.
 UPDATED = 1797956047
@@ -209,3 +210,28 @@ def test_shows_progress_after_every_page(conn, monkeypatch, capsys):
         "Read 6 of 10 requests.",
         "Read 10 of 10 requests.",
     ]
+
+
+def test_a_refresh_replaces_the_citywide_ranges(conn):
+    run(Source(*RECENT))
+    # Old ranges must not outlive the counts they were measured with.
+    conn.execute("INSERT INTO change_range VALUES ('service_requests', 30, 0, 0, 0, 1)")
+    run(Source(*RECENT))
+    assert conn.execute("SELECT count(*) FROM change_range").fetchone() == (0,)
+
+
+def test_a_refresh_counts_requests_in_each_neighborhood(conn):
+    load_one_outline(conn)
+    # One recent request of each of the ten types, and two more.
+    run(Source(*RECENT, row("a", "Traffic Signal Maintenance"), row("b", "Graffiti")))
+    assert stored_counts(conn, "service_requests", 30) == {
+        "dumping": 1,
+        "graffiti": 2,
+        "abandoned_vehicles": 1,
+        "potholes": 1,
+        "sidewalks": 1,
+        "storm_drains": 1,
+        "signs_and_signals": 3,  # One sign and two signals.
+        "streetlights": 1,
+        "overgrown_plants": 1,
+    }
