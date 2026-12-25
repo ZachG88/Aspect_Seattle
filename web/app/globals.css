@@ -1160,6 +1160,12 @@ td .verdict {
     background: var(--paper);
   }
 
+  /* The names stay in sight above, so each topic needs only the letters. */
+  .compare[data-places="2"] .who span + span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
   /* The name gets a line of its own, or most would break in the middle. */
   .compare[data-places="2"] .places li {
     flex-wrap: wrap;

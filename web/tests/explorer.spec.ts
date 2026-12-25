@@ -6248,3 +6248,20 @@ test("keeps an open address when a name is unknown, and names the area of its gu
   await expect(message(page)).toContainText("No neighborhood is called “Space Needle”.");
   await expect(card(page)).toBeVisible();
 });
+
+test("lines up two places' figures on a phone, however long their names", async ({ page }) => {
+  await page.setViewportSize({ width: 336, height: 844 });
+  const neighborhoods = HOODS.neighborhoods.map((one) =>
+    one.name === "Broadway" ? { ...one, name: "Central Business District" } : one,
+  );
+  await open(page, {
+    outlines: (route) => route.fulfill({ json: { ...HOODS, neighborhoods } }),
+  });
+  await compareAreas(page, "Ballard", "Central Business District");
+  const names = page.getByRole("region", { name: "Home prices" }).locator(".who");
+  await expect(names).toHaveCount(2);
+  const [one, two] = [(await names.nth(0).boundingBox())!, (await names.nth(1).boundingBox())!];
+  expect(two.height).toBe(one.height);
+  // Still there for a screen reader.
+  await expect(names.nth(1)).toContainText("Central Business District");
+});
