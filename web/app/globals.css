@@ -69,9 +69,10 @@ main {
   position: static;
 }
 
-/* Whatever is scrolled to, by a link or the Tab key, stops below the header. */
-:root {
-  scroll-padding-top: calc(var(--bar) + 0.5rem);
+/* What the Tab key reaches stops below the header. Not padding on the page:
+   that also moves the page when someone types in the header itself. */
+main :where(a, button, summary, input) {
+  scroll-margin-top: calc(var(--bar) + 0.5rem);
 }
 
 :root:has(.top .chosen) {
@@ -1082,6 +1083,11 @@ td .verdict {
   border-bottom: 2px solid var(--ink);
 }
 
+/* Side by side, the places' names stay at the top as well. */
+.compare :is(a, summary) {
+  scroll-margin-top: calc(var(--bar) + 4rem);
+}
+
 .compare section {
   margin-top: 1rem;
   border-top: 1px solid var(--line);
@@ -1159,6 +1165,11 @@ td .verdict {
     flex-wrap: wrap;
     align-content: flex-start;
     gap: 0;
+  }
+
+  /* The names stay at the top too, on three lines at most. */
+  .compare[data-places="2"] :is(a, summary) {
+    scroll-margin-top: calc(var(--bar) + 7rem);
   }
 
   .compare[data-places="2"] .places li > span:not(.letter) {
@@ -1891,7 +1902,7 @@ main:has(.city) {
 }
 
 .address-page :is(h2, section) {
-  scroll-margin-top: 0.5rem;
+  scroll-margin-top: calc(var(--bar) + 1rem);
 }
 
 .jump {
@@ -2718,6 +2729,11 @@ main:has(.play) {
   margin: 0.75rem 0;
   font-size: 1.5rem;
   line-height: 1.25;
+}
+
+.round,
+.result {
+  scroll-margin-top: calc(var(--bar) + 0.5rem);
 }
 
 :is(.round, .result) h3:focus {

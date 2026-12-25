@@ -71,7 +71,7 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 - Try the site on your phone's width, using the steps in [PR 77](https://github.com/ZachG88/Aspect_Seattle/pull/77). Claude chose the wording and the shorter price labels.
 - Try searching "cap hill", "SLU" and "Freemont", using the steps in [PR 78](https://github.com/ZachG88/Aspect_Seattle/pull/78). Claude chose the nicknames.
 - Compare two places on your phone, using the steps in [PR 79](https://github.com/ZachG88/Aspect_Seattle/pull/79). Claude chose to keep three or more places stacked.
-- Move between pages and tab back up a long one, using the steps in [PR 80](https://github.com/ZachG88/Aspect_Seattle/pull/80).
+- Move between pages and tab back up a long one, using the steps in [PR 80](https://github.com/ZachG88/Aspect_Seattle/pull/80). Claude chose that going back opens a page at its top.
 - Before launch, send Sound Transit a question about its data terms. A draft is in the transit thread.
 
 ### Up next

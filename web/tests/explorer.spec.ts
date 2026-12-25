@@ -6167,3 +6167,46 @@ test("opens each page at its top", async ({ page }) => {
   await expect(card(page)).toBeVisible();
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
 });
+
+test("keeps the page still while someone types in the header", async ({ page }) => {
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await search(page);
+    await expect(card(page)).toBeVisible();
+    await page.evaluate(() => scrollTo(0, 1500));
+    const before = await page.evaluate(() => scrollY);
+    expect(before).toBeGreaterThan(300);
+    await page.locator("#address").click();
+    await page.keyboard.type("Ball");
+    await expect(page.locator("#address")).toHaveValue(/Ball/);
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+    await page.reload();
+  }
+});
+
+test("keeps what the Tab key reaches out from under two places' names", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await compareAreas(page, "Ballard", "Broadway");
+  const links = page.locator(".compare").locator("a, summary");
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await links.last().focus();
+  const names = page.locator(".places");
+  let seen = 0;
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press("Shift+Tab");
+    const top = await page.evaluate(() => {
+      const one = document.activeElement!;
+      return one.matches(".compare :is(a, summary)") ? one.getBoundingClientRect().top : null;
+    });
+    if (top === null) break;
+    seen++;
+    const { y, height } = (await names.boundingBox())!;
+    expect(top).toBeGreaterThanOrEqual(y + height);
+  }
+  expect(seen).toBeGreaterThan(5);
+});
