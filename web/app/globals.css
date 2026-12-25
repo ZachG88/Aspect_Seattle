@@ -2733,3 +2733,158 @@ main:has(.play) {
     opacity: 0.45;
   }
 }
+
+/* The ferry goes from page to page along the bottom of the header. */
+.waterline {
+  position: absolute;
+  inset: auto 0 0;
+  height: 5px;
+  overflow-x: clip;
+  background: linear-gradient(#1f6580, var(--accent));
+  pointer-events: none;
+}
+
+.route {
+  position: absolute;
+  inset: auto 0 3px;
+}
+
+.little-ferry {
+  display: block;
+  width: 46px;
+  height: 17px;
+}
+
+.waterline .route {
+  transition: translate 4.5s ease-in-out;
+}
+
+.loading {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: center;
+  padding: 0.5rem 0;
+}
+
+.loading p {
+  margin: 0;
+}
+
+.crossing {
+  position: relative;
+  width: min(14rem, 100%);
+  height: 1.6rem;
+  overflow: hidden;
+  border-bottom: 5px solid #1f6580;
+  border-radius: 0 0 4px 4px;
+}
+
+.crossing .route {
+  inset: auto 0 -2px;
+  translate: 40%;
+}
+
+.map-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.map-wait .loading {
+  width: 14rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .crossing .route {
+    animation: cross 3.5s linear infinite;
+  }
+
+  @keyframes cross {
+    from {
+      translate: -25%;
+    }
+
+    to {
+      translate: 105%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .waterline .route {
+    transition: none;
+  }
+}
+
+/* The welcome page's Seattle, as a low strip above other pages. */
+.band {
+  position: relative;
+  height: clamp(8rem, 13.6vw, 15rem);
+  overflow: hidden;
+}
+
+.band + main {
+  position: relative;
+  margin-top: -2rem;
+}
+
+.play > h2 {
+  padding-top: 2.5rem;
+}
+
+.hero:has(.hero-scene) {
+  min-height: 12.5rem;
+}
+
+.hero > .hero-scene {
+  position: absolute;
+  inset: 0;
+}
+
+/* Dark behind the words, so they read well over the drawing. */
+.hero-scene::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(12 74 91 / 88%) 40%, rgb(12 74 91 / 10%));
+  content: "";
+}
+
+/* Clear of the words. */
+.hero-scene .ferry {
+  translate: 170px;
+}
+
+/* The sun would shine through the neighborhood's shape. */
+.hero-scene circle {
+  display: none;
+}
+
+.hero-scene + .shape {
+  fill: rgb(12 74 91 / 45%);
+}
+
+@media (max-width: 52rem) {
+  .top {
+    padding-bottom: 0.95rem;
+  }
+
+  .waterline {
+    height: 4px;
+  }
+
+  /* Leaves room for a whole question of the game on a phone. */
+  .band {
+    height: 6.5rem;
+  }
+
+  .play > h2 {
+    padding-top: 2rem;
+  }
+
+  .waterline .little-ferry {
+    width: 30px;
+    height: 11px;
+  }
+}

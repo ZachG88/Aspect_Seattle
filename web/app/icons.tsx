@@ -77,19 +77,7 @@ export const WANT_ICONS = {
   price: LAYER_ICONS.homes,
 };
 
-/** Mount Rainier over the Sound. */
+/** A ferry below Mount Rainier. The browser's tab shows it too. */
 export function Mark() {
-  return (
-    <svg className="mark" width="34" height="34" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="8" fill="var(--accent)" />
-      <path d="m5 20 8-11 3 3 2-2 9 10z" fill="var(--paper)" />
-      <path
-        d="M5 24.500q2.75-2 5.5 0t5.5 0 5.5 0 5.5 0"
-        fill="none"
-        stroke="#92bdcd"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
+  return <img className="mark" src="/logo.svg" alt="" width="34" height="34" />;
 }

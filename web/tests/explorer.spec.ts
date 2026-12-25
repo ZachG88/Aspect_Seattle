@@ -5617,3 +5617,68 @@ test("keeps what the pointer says clear of the tabs", async ({ page }) => {
   const box = (await tip.boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(tabs.y + tabs.height);
 });
+
+/** How far along the bottom of the header the ferry is, from 0 to 1. */
+const ferryAt = (page: Page) =>
+  page.locator(".waterline").evaluate((water) => {
+    const [all, ferry] = [water, water.querySelector("svg")!].map((one) =>
+      one.getBoundingClientRect(),
+    );
+    return (ferry.left - all.left) / all.width;
+  });
+
+test("sails the header's ferry to each page, then stops", async ({ page }) => {
+  await open(page, { path: "/" });
+  expect(await ferryAt(page)).toBeCloseTo(0.16, 2);
+  await page.getByRole("link", { name: "Compare", exact: true }).click();
+  await expect(page.locator(".band .scene")).toBeVisible();
+  await expect.poll(() => ferryAt(page), { timeout: 7_000 }).toBeCloseTo(0.5, 2);
+  // Moving for five seconds or more would need a way to stop it.
+  const seconds = await page
+    .locator(".waterline .route")
+    .evaluate((route) => parseFloat(getComputedStyle(route).transitionDuration));
+  expect(seconds).toBeLessThan(5);
+});
+
+test("keeps the ferries still for people who ask for less motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, { path: "/", transit: () => new Promise(() => {}) });
+  await page.getByRole("link", { name: "Compare", exact: true }).click();
+  await expect(page.locator(".band")).toBeVisible();
+  expect(await ferryAt(page)).toBeCloseTo(0.5, 2);
+  await page.goto("/");
+  await search(page);
+  const crossing = page.locator(".crossing .route").first();
+  await expect(crossing).toBeVisible();
+  expect(await crossing.evaluate((route) => route.getAnimations().length)).toBe(0);
+});
+
+test("shows a ferry crossing while an address loads, then takes it away", async ({ page }) => {
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await open(page, {
+    path: "/",
+    transit: async (route) => {
+      await held;
+      await route.fulfill({ json: TRANSIT });
+    },
+  });
+  await search(page);
+  const wait = page.locator(".page-head ~ .card .crossing");
+  await expect(wait).toBeVisible();
+  expect(await wait.locator(".route").evaluate((route) => route.getAnimations().length)).toBe(1);
+  // The words are what a screen reader gets.
+  await expect(message(page)).toHaveText("Loading…");
+  answer();
+  await expect(page.locator(".crossing")).toHaveCount(0);
+});
+
+test("draws Seattle behind a place's name, and the logo loads", async ({ page }) => {
+  await open(page, { path: "/#broadway" });
+  await expect(panel(page).locator(".hero .scene")).toBeVisible();
+  await expect(page.locator(".band")).toHaveCount(0);
+  const logo = page.locator(".mark");
+  expect(await logo.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", /logo\.svg/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Aspect Seattle");
+});

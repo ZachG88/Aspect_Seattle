@@ -87,10 +87,12 @@ import { nextDoor, standsOut, surprise } from "./character";
 import { AreaHomes, HOMES_LEFT_OUT, HOMES_NOTE, KindChoice, pick, pickArea } from "./homes";
 import { ArrowIcon, LAYER_ICONS, SurpriseIcon } from "./icons";
 import { PARK_ROWS, PARKS_CAVEAT } from "./parks-card";
+import { Loading } from "./ferry";
 import Finder from "./finder";
 import { findHash, findPlaces, type Match, rules, type Want } from "./find";
 import { type Dot, dotsFor, isInside, middleOf, viewOf } from "./quiet-map";
 import type { Things } from "./real-things";
+import Scene from "./scene";
 import Shape from "./shape";
 import { BUSINESS_KINDS, SHOP_COLORS } from "./shop-dots";
 import { summarizeNeighborhood } from "./summary";
@@ -583,9 +585,13 @@ export default function City({
             onSelect={openNeighborhood}
           />
         ) : (
-          <p className="map-failed">
-            {problem ? "The map of Seattle is not available." : "Loading the map…"}
-          </p>
+          <div className="map-failed">
+            {problem ? (
+              "The map of Seattle is not available."
+            ) : (
+              <Loading>Loading the map…</Loading>
+            )}
+          </div>
         )}
         <div className="tabs" role="group" aria-label="Show on the map">
           {KEYS.map((key) => (
@@ -680,7 +686,14 @@ export default function City({
           </button>
         )}
         <div className={selected ? "hero" : undefined}>
-          {selected && <Shape of={selected} />}
+          {selected && (
+            <>
+              <div className="hero-scene">
+                <Scene />
+              </div>
+              <Shape of={selected} />
+            </>
+          )}
           <h2 ref={title} tabIndex={-1}>
             {selected
               ? breakable(selected.name)
@@ -731,7 +744,9 @@ export default function City({
           (["transit", "parks", "attractions", "businesses", "homes"] as const).some(
             (key) => !data[key],
           ) ? (
-            <p role="status">Loading…</p>
+            <Loading>
+              <p role="status">Loading…</p>
+            </Loading>
           ) : (
             <Finder
               wants={wants}
@@ -765,7 +780,9 @@ export default function City({
           !transit ||
           !parks ||
           waiting ? (
-          <p role="status">Loading…</p>
+          <Loading>
+              <p role="status">Loading…</p>
+            </Loading>
         ) : selected ? (
           <>
             <Summary

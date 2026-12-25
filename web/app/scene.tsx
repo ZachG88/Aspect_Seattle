@@ -1,5 +1,10 @@
 /** Mount Rainier, the skyline and a ferry on the Sound. Decoration only. */
-export default function Scene() {
+export default function Scene({
+  wide = false,
+}: {
+  /** With more shore on both sides, for a low strip across a page. */
+  wide?: boolean;
+}) {
   const tree = (x: number, y: number, size: number) => (
     <path
       key={`${x}`}
@@ -12,7 +17,7 @@ export default function Scene() {
   return (
     <svg
       className="scene"
-      viewBox="0 0 1440 560"
+      viewBox={wide ? "-1000 40 3440 520" : "0 0 1440 560"}
       preserveAspectRatio="xMidYMax slice"
       aria-hidden="true"
     >
@@ -27,7 +32,7 @@ export default function Scene() {
           <stop offset="1" stopColor="#0c4a5b" />
         </linearGradient>
       </defs>
-      <rect width="1440" height="560" fill="url(#sky)" />
+      <rect x="-1000" width="3440" height="560" fill="url(#sky)" />
       <circle cx="930" cy="196" r="44" fill="#fbe6cf" opacity=".9" />
       <path d="M860 400 1100 178q30-22 62 0l34 30 30-10 214 202z" fill="#7fa5b8" />
       <path
@@ -54,6 +59,21 @@ export default function Scene() {
           )),
         )}
       </g>
+      {wide && (
+        <>
+          <path
+            d="M-1000 408q260-70 520-30t480 24v40h-1000zM1440 378q240 0 480 16t520 0v70h-1000z"
+            fill="#4f8a86"
+          />
+          <g fill="#1d5a45">
+            <path d="M-1000 436q300-40 1000 4v10h-1000zM1440 424q400-30 1000 8v20h-1000z" />
+            {[
+              -960, -900, -850, -700, -660, -610, -430, -380, -120, -70, -20, 1470, 1530, 1600,
+              1760, 1810, 1980, 2040, 2100, 2260, 2320, 2390,
+            ].map((x, i) => tree(x, 430, 14 + ((i * 7) % 11)))}
+          </g>
+        </>
+      )}
       <g fill="#1d5a45">
         <path d="M0 440q120-44 300-26t230 14v20H0zM1040 436q200-34 400-14v30h-400z" />
         {[30, 72, 118, 160, 214, 262, 318, 372].map((x, i) => tree(x, 428, 15 + ((i * 7) % 11)))}
@@ -61,7 +81,7 @@ export default function Scene() {
           tree(x, 430, 14 + ((i * 5) % 10)),
         )}
       </g>
-      <rect y="428" width="1440" height="132" fill="url(#sound)" />
+      <rect x="-1000" y="428" width="3440" height="132" fill="url(#sound)" />
       <g className="ferry">
         <path d="M700 478h170l-10 18H712z" fill="#1d5a45" />
         <path d="M716 462h138v16H716zM740 450h90v12h-90z" fill="#fdfaf5" />

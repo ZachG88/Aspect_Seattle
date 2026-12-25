@@ -68,7 +68,7 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 
 ### Up next
 
-The look of the welcome page comes to the other pages next: the skyline, the ferry, and a logo with both. Photos of real places on the welcome page need pictures from Zach. The rest of the ideas are under [Also planned](#also-planned).
+Zach is trying the new map tabs and the Seattle look on `dev`. Photos of real places on the welcome page need pictures from Zach. The rest of the ideas are under [Also planned](#also-planned).
 
 ### Known gaps
 

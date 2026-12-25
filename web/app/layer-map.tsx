@@ -33,6 +33,7 @@ import {
   STATION_LAYERS,
   stationContent,
 } from "./map-extras";
+import { Loading } from "./ferry";
 import {
   diamond,
   namesContent,
@@ -646,6 +647,11 @@ export default function LayerMap(props: Props) {
           role="region"
           aria-label="Map of permits, street requests, fire and medical calls, fire stations, transit routes and stops, shops, parks and places to visit. The cards below list the same permits, routes, stops, parks and places and give the request, call and shop totals."
         />
+        {!ready && !failed && (
+          <div className="map-wait" aria-hidden="true">
+            <Loading />
+          </div>
+        )}
         {failed && (
           <p className="map-failed" role="status">
             The map could not be loaded. The figures are below.
