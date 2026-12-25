@@ -23,6 +23,7 @@ from api.trend import Month, monthly_counts
 router = APIRouter()
 
 KEY = "building_permits"
+NOT_LOADED = "Building permits have not been loaded yet"
 
 Kind = Literal["new_building", "alteration", "demolition", "other"]
 
@@ -37,6 +38,21 @@ KIND_SQL = """
                  IN ('Addition/Alteration', 'Tenant Improvment') THEN 'alteration'
         ELSE 'other'
     END
+"""
+
+
+# What the site shows for each permit.
+PERMIT_SQL = f"""
+    source_id AS number,
+    (occurred_at AT TIME ZONE 'America/Los_Angeles')::date AS issued_on,
+    {KIND_SQL} AS kind,
+    coalesce(attributes ->> 'permittypedesc',
+             attributes ->> 'permittypemapped') AS type,
+    attributes ->> 'statuscurrent' AS status,
+    attributes ->> 'originaladdress1' AS address,
+    attributes ->> 'link' AS url,
+    ST_Y(location::geometry) AS latitude,
+    ST_X(location::geometry) AS longitude
 """
 
 
@@ -101,24 +117,12 @@ def _report(
     radius_miles: float,
     days: int,
 ) -> BuildingPermits:
-    source, current, past = load_source(
-        cur, KEY, "Building permits have not been loaded yet", days
-    )
+    source, current, past = load_source(cur, KEY, NOT_LOADED, days)
     here = area(latitude, longitude, radius_miles)
 
     permits = cur.execute(
         f"""
-        SELECT
-            source_id AS number,
-            (occurred_at AT TIME ZONE 'America/Los_Angeles')::date AS issued_on,
-            {KIND_SQL} AS kind,
-            coalesce(attributes ->> 'permittypedesc',
-                     attributes ->> 'permittypemapped') AS type,
-            attributes ->> 'statuscurrent' AS status,
-            attributes ->> 'originaladdress1' AS address,
-            attributes ->> 'link' AS url,
-            ST_Y(location::geometry) AS latitude,
-            ST_X(location::geometry) AS longitude
+        SELECT {PERMIT_SQL}
         FROM source_record
         WHERE dataset_key = %(key)s
           AND occurred_at >= %(start)s AND occurred_at < %(end)s

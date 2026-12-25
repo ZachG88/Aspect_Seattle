@@ -438,6 +438,41 @@ def test_counts_parks_in_each_neighborhood(conn):
         "share": found["West"]["share"],
     }
 
+    def drawn(name):
+        response = client.get("/v1/neighborhoods/parks/outlines", params={"name": name})
+        assert response.status_code == 200
+        return response.json()["parks"]
+
+    # The same parks as are counted, by name.
+    assert [(p["name"], p["small"]) for p in drawn("West")] == [
+        ("Shared", False),
+        ("Shore", False),
+    ]
+    assert [(p["name"], p["small"]) for p in drawn("Middle")] == [
+        ("Mostly Middle", False),
+        ("Shared", False),
+        ("Small", True),
+    ]
+    assert drawn("East") == []
+    # All of it, not only the half in West.
+    shared = drawn("West")[0]
+    assert set(shared["features"]) == {"trails", "play_area", "restrooms"}
+    assert {corner[0] for corner in shared["outline"]["coordinates"][0][0]} == {
+        -122.3305,
+        -122.3295,
+    }
+
+
+def test_refuses_to_draw_parks_it_cannot_place(conn):
+    def ask():
+        return client.get("/v1/neighborhoods/parks/outlines", params={"name": "West"})
+
+    run(Source())
+    assert ask().json()["detail"] == "Neighborhoods have not been loaded yet"
+    save_outlines(conn, [area("East", -122.32)])
+    load_neighborhood_run(conn)
+    assert ask().status_code == 404
+
 
 def test_unavailable_before_the_parks_load(conn):
     assert client.get("/v1/parks", params=HERE).status_code == 503

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Square } from "../app/api";
-import { busiest, dotRadius, isInside, middleOf, pale, viewOf } from "../app/quiet-map";
+import { busiest, dotRadius, isInside, middleOf, viewOf } from "../app/quiet-map";
 
 const blocks = (...counts: number[]) =>
   counts.map((count, i) => {
@@ -64,9 +64,4 @@ test("tells what is inside an outline, its parts and its holes", () => {
   expect(isInside([15, 6], outline)).toBe(false);
   expect(viewOf(outline)).toEqual({ south: 0, west: 0, north: 10, east: 22 });
   expect(middleOf({ south: 1, west: 2, north: 3, east: 6 })).toEqual([4, 2]);
-});
-
-test("mixes a color with white", () => {
-  expect(pale("#000000")).toBe("#8c8c8c");
-  expect(pale("#ffffff")).toBe("#ffffff");
 });

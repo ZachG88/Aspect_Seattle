@@ -502,6 +502,9 @@ const hoodPlace = (kind: string, name: string, more: object = {}) => ({
   address: "2 TEST ST",
   website: null,
   open: null,
+  // In the middle of Broadway, wherever it is listed.
+  latitude: 47.6,
+  longitude: -122.325,
   ...more,
 });
 
@@ -700,6 +703,8 @@ type Options = {
   map?: (route: Route) => Promise<void>;
   lines?: (route: Route) => Promise<void>;
   stations?: (route: Route) => Promise<void>;
+  areaParks?: (route: Route) => Promise<void>;
+  areaPermits?: (route: Route) => Promise<void>;
 };
 
 /** Answer every request the page makes, so no test reaches a live site. */
@@ -770,6 +775,15 @@ async function open(page: Page, options: Options = {}) {
   await page.route(
     "**/v1/neighborhoods/home-sales",
     options.hoodHomes ?? ((route) => route.fulfill({ json: HOOD_HOMES })),
+  );
+  await page.route(
+    "**/v1/neighborhoods/parks/outlines?*",
+    options.areaParks ?? ((route) => route.fulfill({ json: { parks: [] } })),
+  );
+  await page.route(
+    "**/v1/neighborhoods/permits?*",
+    options.areaPermits ??
+      ((route) => route.fulfill({ json: { period: REPORT.period, permits: [] } })),
   );
   await page.route("**/v1/neighborhoods/transit", (route) =>
     route.fulfill({ json: HOOD_TRANSIT }),
@@ -1321,6 +1335,7 @@ test("puts home prices first, and permits last", async ({ page }) => {
     "Building permits",
   ]);
   await expect(page.locator(".pills label")).toHaveText([
+    "Shops",
     "Parks",
     "Transit",
     "Places",
@@ -3398,7 +3413,7 @@ test("opens a neighborhood from the map, then shows its busiest blocks", async (
   }).toPass({ timeout: 15_000 });
   await expect(heading).toHaveText("Broadway");
 
-  // Other layers tint the neighborhood, and say what it stands for.
+  // Other layers put their figure in the key.
   await tab(page, "Fire and medical").click();
   await expect(legend).toContainText("About the same as average");
   await expect(legend).not.toContainText("busiest blocks");
@@ -5278,4 +5293,327 @@ test("moves the keyboard to the finder's title, and back to the map's", async ({
   await tab(page, "Parks").click();
   await expect(title).toHaveText("Parks across Seattle");
   await expect(tab(page, "Parks")).toBeFocused();
+});
+
+/**
+ * One tile of the background, z14 2624/5722, as OpenStreetMap's data comes. In
+ * the middle of Broadway: Corner Cafe twice, Nail Place (a beauty salon), Law
+ * Office, and a gift shop with no name. North of the address: Pine Grill.
+ */
+const TILE = [
+  "Go4CCgNwb2kSERIGAAABAAIBGAEiBQnONtAaEhESBgAAAQACARgBIgUJzjbQGhIREgYAAgEDAgQYASIFCc42",
+  "0BoSERIGAAUBBgIHGAEiBQnONtAaEg8SBAACAQgYASIFCc420BoSERIGAAkBCQIKGAEiBQmGKIIFGgVjbGFz",
+  "cxoIc3ViY2xhc3MaBG5hbWUiBgoEY2FmZSINCgtDb3JuZXIgQ2FmZSIGCgRzaG9wIggKBmJlYXV0eSIMCgpO",
+  "YWlsIFBsYWNlIggKBm9mZmljZSIICgZsYXd5ZXIiDAoKTGF3IE9mZmljZSIGCgRnaWZ0IgwKCnJlc3RhdXJh",
+  "bnQiDAoKUGluZSBHcmlsbCiAIHgC",
+].join("");
+
+/** A background with shops in it, and nothing else. */
+const withShops = (route: Route) => {
+  const url = route.request().url();
+  if (url.includes("/tiles/"))
+    return url.endsWith("/14/2624/5722")
+      ? route.fulfill({ body: Buffer.from(TILE, "base64") })
+      : route.fulfill({ status: 204 });
+  return route.fulfill({
+    json: {
+      version: 8,
+      sources: {
+        openmaptiles: {
+          type: "vector",
+          tiles: ["https://example.org/tiles/{z}/{x}/{y}"],
+          maxzoom: 14,
+        },
+      },
+      layers: [],
+    },
+  });
+};
+
+const popupCard = (page: Page) => page.locator(".maplibregl-popup:not(.tip)");
+
+/** Broadway's middle on the map, which leaves room for its controls. */
+async function middleOfBroadway(page: Page) {
+  const box = (await cityMap(page).boundingBox())!;
+  return {
+    x: box.x + box.width / 2 + (box.width > 800 ? 84 : 0),
+    // The key at the bottom takes more room on a phone.
+    y: box.y + box.height / 2 + (box.width < 600 ? -24 : 20),
+  };
+}
+
+async function clickMiddle(page: Page, text: string) {
+  await expect(async () => {
+    const { x, y } = await middleOfBroadway(page);
+    await page.mouse.click(x, y);
+    await expect(popupCard(page)).toContainText(text, { timeout: 500 });
+  }).toPass({ timeout: 15_000 });
+}
+
+test("names a shop under the pointer, and links to it when selected", async ({ page }) => {
+  await open(page, { path: "/#broadway", map: withShops });
+  await tab(page, "Shops").click();
+  const legend = page.locator(".legend-box");
+  await expect(legend).toContainText("The dots come from OpenStreetMap");
+  await expect(legend.getByRole("listitem")).toHaveText([
+    "Restaurants",
+    "Coffee, snacks and bakeries",
+    "Bars",
+    "Grocery and convenience stores",
+    "Other shops",
+  ]);
+  const tip = page.locator(".tip");
+  await expect(async () => {
+    const { x, y } = await middleOfBroadway(page);
+    await page.mouse.move(x + Math.random(), y);
+    await expect(tip).toHaveText("Corner Cafe", { timeout: 500 });
+  }).toPass({ timeout: 15_000 });
+
+  await clickMiddle(page, "Corner Cafe");
+  await expect(tip).toHaveCount(0);
+  // Once, although two tiles can hold it, and without the salon or the office.
+  await expect(popupCard(page).locator("strong")).toHaveText(["Corner Cafe"]);
+  await expect(popupCard(page)).toContainText(
+    "Coffee, snacks and bakeries. Listed in OpenStreetMap.",
+  );
+  const links = popupCard(page).getByRole("link");
+  await expect(links).toHaveText(["Google Maps", "Apple Maps"]);
+  const urls = await links.evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).href));
+  expect(urls[0]).toMatch(
+    /^https:\/\/www\.google\.com\/maps\/search\/Corner%20Cafe\/@47\.600\d+,-122\.325\d+,18z$/,
+  );
+  expect(urls[1]).toMatch(
+    /^https:\/\/maps\.apple\.com\/\?q=Corner%20Cafe&ll=47\.600\d+,-122\.325\d+$/,
+  );
+  for (const link of await links.all()) {
+    await expect(link).toHaveAttribute("rel", "noreferrer");
+    await expect(link).toHaveAttribute("target", "_blank");
+  }
+  // The shops go with their tab.
+  await tab(page, "Transit").click();
+  await expect(popupCard(page)).toHaveCount(0);
+  const { x, y } = await middleOfBroadway(page);
+  await page.mouse.click(x, y);
+  await page.waitForTimeout(300);
+  await expect(popupCard(page)).toHaveCount(0);
+});
+
+test("marks shops on an address's map, only inside the circle", async ({ page }) => {
+  await open(page, { map: withShops });
+  await search(page);
+  await onMap(page, "Shops").check();
+  await expect(page.getByText("The dots come from OpenStreetMap")).toBeVisible();
+  // 0.005 degrees north of the address.
+  const popup = popupCard(page);
+  await expect(async () => {
+    await clickAt(page, 0.3455);
+    await expect(popup).toContainText("Pine Grill", { timeout: 500 });
+  }).toPass({ timeout: 15_000 });
+  await expect(popup.getByRole("link")).toHaveText(["Google Maps", "Apple Maps"]);
+  await onMap(page, "Permits").check();
+  await expect(popup).toHaveCount(0);
+});
+
+test("draws an open neighborhood's parks, and says what one has", async ({ page }) => {
+  const asked: string[] = [];
+  await open(page, {
+    path: "/#broadway",
+    areaParks: (route) => {
+      asked.push(new URL(route.request().url()).searchParams.get("name")!);
+      return route.fulfill({
+        json: {
+          parks: [
+            {
+              name: "Hill Park",
+              small: false,
+              features: ["restrooms"],
+              outline: box(-122.328, 47.597, -122.322, 47.603),
+            },
+          ],
+        },
+      });
+    },
+  });
+  await expect(tab(page, "Home prices")).toBeVisible();
+  expect(asked).toEqual([]);
+  await tab(page, "Parks").click();
+  const legend = page.locator(".legend-box");
+  await expect(legend).toContainText("10.5% of its area is park");
+  await expect(legend).toContainText("Select a park to see what it has.");
+  expect(asked).toEqual(["Broadway"]);
+  await clickMiddle(page, "Hill Park");
+  await expect(popupCard(page)).toContainText("Restrooms.");
+  await expect(popupCard(page).getByRole("link").first()).toHaveAttribute(
+    "href",
+    "https://www.google.com/maps/search/Hill%20Park/@47.600000,-122.325000,18z",
+  );
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Broadway");
+});
+
+test("links a place to visit to its own site, or to a map without one", async ({ page }) => {
+  await open(page, {
+    path: "/#broadway",
+    hoodAttractions: (route) =>
+      route.fulfill({
+        json: {
+          ...HOOD_ATTRACTIONS,
+          neighborhoods: {
+            ...HOOD_ATTRACTIONS.neighborhoods,
+            Broadway: [
+              hoodPlace("museums_and_sights", "Hill Museum", {
+                website: "https://example.org/hill",
+                open: "Sundays",
+              }),
+              hoodPlace("viewpoints", "Hill View"),
+            ],
+          },
+        },
+      }),
+  });
+  await tab(page, "Places").click();
+  await clickMiddle(page, "Hill Museum");
+  await expect(popupCard(page)).toContainText("Museum or sight. Open: Sundays.");
+  await expect(popupCard(page).getByRole("link")).toHaveText([
+    "Visit its site",
+    "Google Maps",
+    "Apple Maps",
+  ]);
+  await expect(popupCard(page).getByRole("link").first()).toHaveAttribute(
+    "href",
+    "https://example.org/hill",
+  );
+});
+
+const withPermits = (route: Route) =>
+  route.fulfill({
+    json: {
+      layers: [
+        ...HOOD_COUNTS.layers,
+        hoodLayer(
+          "building_permits",
+          "Building Permits",
+          { ...area(20, [20, 20], 20, 0), by_kind: { demolition: area(9, [9, 9], 9, null) } },
+          Object.fromEntries(
+            HOODS.neighborhoods.map(({ name }) => [
+              name,
+              {
+                ...area(2, [2, 2], 2, null),
+                per_square_mile: 2,
+                by_kind: { demolition: area(1, [1, 1], 1, null) },
+              },
+            ]),
+          ),
+        ),
+      ],
+      not_loaded: [],
+    },
+  });
+
+test("marks each permit in an open neighborhood, for the period and kind chosen", async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  const here = { latitude: 47.6, longitude: -122.325 };
+  await open(page, {
+    path: "/#broadway",
+    hoodCounts: withPermits,
+    areaPermits: (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      asked.push(`${query.get("name")} ${query.get("days")}`);
+      return route.fulfill({
+        json: {
+          period: REPORT.period,
+          permits: query.get("days") === "30"
+            ? []
+            : [
+                { ...permit("NEW", "new_building"), ...here },
+                { ...permit("GONE", "demolition"), ...here, url: null },
+              ],
+        },
+      });
+    },
+  });
+  await tab(page, "Permits").click();
+  const legend = page.locator(".legend-box");
+  await expect(legend.getByRole("listitem")).toHaveText([
+    "New building",
+    "Addition or alteration",
+    "Demolition",
+    "Other",
+  ]);
+  await clickMiddle(page, "NEW TEST ST");
+  await expect(popupCard(page).locator("strong")).toHaveText(["GONE TEST ST", "NEW TEST ST"]);
+  await expect(popupCard(page)).toContainText("Demolition, issued Dec 1, 2026.");
+  // Only the one with a record has a link.
+  await expect(popupCard(page).getByRole("link")).toHaveText(["City record"]);
+  await expect(popupCard(page).getByRole("link")).toHaveAttribute("href", "https://example.org/NEW");
+  await page.getByLabel("30 days").check();
+  await expect(legend).toContainText("No permits in this period.");
+  await expect(popupCard(page)).toHaveCount(0);
+  expect(asked).toEqual(["Broadway 90", "Broadway 30"]);
+});
+
+test("writes the price on an open neighborhood and the ones in view, with no shading", async ({
+  page,
+}) => {
+  await open(page, { path: "/#broadway" });
+  const tags = page.locator(".price-tag");
+  await expect(page.locator(".price-tag.here")).toHaveText("$1.3MBroadway");
+  await expect(page.locator(".legend-box")).toContainText("Single sales are not shown.");
+  await cityMap(page).getByRole("button", { name: "Zoom out" }).click();
+  await expect(tags.filter({ hasText: "Ballard" })).toHaveText("$540KBallard");
+  await expect(tags.filter({ hasText: "Madison Park" })).toHaveText("Too few salesMadison Park");
+  await tab(page, "Transit").click();
+  await expect(tags).toHaveCount(0);
+  await tab(page, "Home prices").click();
+  await expect(page.locator(".price-tag.here")).toBeVisible();
+  await panel(page).getByRole("button", { name: "All of Seattle" }).click();
+  await expect(tags).toHaveCount(0);
+});
+
+test("says so when parks or permits cannot be drawn, and keeps the rest", async ({ page }) => {
+  const fail = (route: Route) =>
+    route.fulfill({ status: 503, json: { detail: "Database unavailable" } });
+  await open(page, {
+    path: "/#broadway",
+    hoodCounts: withPermits,
+    areaParks: fail,
+    areaPermits: fail,
+  });
+  const legend = page.locator(".legend-box");
+  await tab(page, "Parks").click();
+  await expect(legend).toContainText("Parks on the map: Database unavailable");
+  await expect(legend).toContainText("10.5% of its area is park");
+  await tab(page, "Permits").click();
+  await expect(legend).toContainText("Permits on the map: Database unavailable");
+});
+
+test("leaves a card's links and close button clear on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, { path: "/#broadway", map: withShops });
+  await tab(page, "Shops").click();
+  const legend = page.locator(".legend-box");
+  await expect(legend).toContainText("The dots come from OpenStreetMap");
+  await clickMiddle(page, "Corner Cafe");
+  await expect(legend).toBeHidden();
+  // Each stops here if anything else would get the tap.
+  for (const link of await popupCard(page).getByRole("link").all())
+    await link.click({ trial: true, timeout: 2_000 });
+  await popupCard(page).getByRole("button", { name: "Close popup" }).click();
+  await expect(legend).toBeVisible();
+});
+
+test("keeps what the pointer says clear of the tabs", async ({ page }) => {
+  await open(page, { path: "/#broadway" });
+  await tab(page, "Transit").click();
+  const tabs = (await page.locator(".tabs").boundingBox())!;
+  const tip = page.locator(".tip");
+  const { x } = await middleOfBroadway(page);
+  await expect(async () => {
+    // Close enough that there is no room for it above the pointer.
+    await page.mouse.move(x + Math.random(), tabs.y + tabs.height + 25);
+    await expect(tip).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 15_000 });
+  const box = (await tip.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(tabs.y + tabs.height);
 });

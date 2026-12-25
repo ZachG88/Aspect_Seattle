@@ -5,15 +5,11 @@ import * as maplibregl from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   type Attraction,
-  ATTRACTIONS,
+  BUSINESSES,
   type CallSquare,
-  describePark,
   type FireCalls,
   type FireStations,
-  formatDay,
   formatMonth,
-  KINDS,
-  type Kind,
   type Park,
   type Permit,
   type RouteLine,
@@ -37,6 +33,25 @@ import {
   STATION_LAYERS,
   stationContent,
 } from "./map-extras";
+import {
+  diamond,
+  namesContent,
+  PARK_COLOR,
+  PARK_EDGE,
+  PARK_FILL,
+  parkContent,
+  PERMIT_PAINT,
+  permitContent,
+  placeContent,
+} from "./real-things";
+import {
+  BUSINESS_KINDS,
+  setShops,
+  SHOP_COLORS,
+  shopContent,
+  shopsAt,
+  WHOLE_TILES,
+} from "./shop-dots";
 import { addDots, AROUND, dotAt, dotsFor, QUIET_INK, quietable, setDots } from "./quiet-map";
 
 export const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
@@ -70,6 +85,7 @@ type Props = {
 
 /** One is shown at a time, so the map stays easy to read. */
 const CHOICES = {
+  shops: "Shops",
   parks: "Parks",
   transit: "Transit",
   places: "Places",
@@ -80,6 +96,8 @@ const CHOICES = {
 export type Shown = keyof typeof CHOICES;
 
 const LAYERS: Record<Shown, string[]> = {
+  // Added when chosen.
+  shops: [],
   streets: ["dots"],
   fire: ["calls", "calls-blank", "calls-edge", ...STATION_LAYERS],
   transit: [...ROUTE_LAYERS, "stops"],
@@ -88,14 +106,11 @@ const LAYERS: Record<Shown, string[]> = {
   permits: ["permits"],
 };
 /** What the pointer shows can be selected. */
-const SELECTABLE = ["dots", "calls", "stations", "routes", "stops", "parks", "places", "permits"];
+const SELECTABLE = ["shops", "dots", "calls", "stations", "routes", "stops", "parks", "places", "permits"];
 
 // The map cannot read the page's color variables. This one is --ink.
 export const INK = "#12303a";
-/** Violet, which no other layer uses. */
-const PLACE_COLOR = [91, 42, 134];
 const CALL_COLOR = "#9a3412";
-const PARK_COLOR = "#5f8f1f";
 /** How dark each range is, by its lowest count. Pale, so streets still show. */
 const CALL_RANGES = [
   { atLeast: 20, label: "20 to 49", opacity: 0.07 },
@@ -123,21 +138,6 @@ export function stripes() {
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++)
       if ((x + y) % 8 === 0) data.set([82, 96, 109, 110], (y * size + x) * 4);
-  return { width: size, height: size, data };
-}
-
-/** A diamond with a white edge, so it cannot be taken for a stop or a permit. */
-function diamond() {
-  const size = 40;
-  const data = new Uint8Array(size * size * 4);
-  const middle = (size - 1) / 2;
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) {
-      const out = Math.abs(x - middle) + Math.abs(y - middle);
-      if (out > middle) continue;
-      const color = out > middle - 5 ? [255, 255, 255] : PLACE_COLOR;
-      data.set([...color, 255], (y * size + x) * 4);
-    }
   return { width: size, height: size, data };
 }
 
@@ -181,18 +181,6 @@ function callContent({ calls }: CallSquare) {
   return root;
 }
 
-function permitContent(permits: Permit[]) {
-  const root = document.createElement("div");
-  for (const permit of permits) {
-    const title = document.createElement("strong");
-    title.textContent = permit.address ?? "No address given";
-    const text = document.createElement("p");
-    text.textContent = `${KINDS[permit.kind].label}, issued ${formatDay(permit.issued_on)}.`;
-    root.append(title, text);
-  }
-  return root;
-}
-
 function stopContent(stops: Stop[]) {
   const root = document.createElement("div");
   for (const stop of stops) {
@@ -205,26 +193,17 @@ function stopContent(stops: Stop[]) {
   return root;
 }
 
-function placeContent(places: Attraction[]) {
-  const root = document.createElement("div");
-  for (const place of places) {
-    const title = document.createElement("strong");
-    title.textContent = place.name;
-    const text = document.createElement("p");
-    text.textContent = `${ATTRACTIONS[place.kind].one}.${place.open ? ` Open: ${place.open}.` : ""}`;
-    root.append(title, text);
-  }
-  return root;
-}
-
-function parkContent(park: Park) {
-  const root = document.createElement("div");
-  const title = document.createElement("strong");
-  title.textContent = park.name;
-  const text = document.createElement("p");
-  text.textContent = describePark(park);
-  root.append(title, text);
-  return root;
+/** What a layer has at this spot, by name. */
+function named(
+  map: maplibregl.Map,
+  point: maplibregl.Point,
+  layer: string,
+  all: { name: string }[] | null,
+): string[] {
+  if (!map.getLayer(layer)) return [];
+  const found = map.queryRenderedFeatures(point, { layers: [layer] });
+  const indexes = new Set(found.map(({ properties }) => properties.index as number));
+  return [...indexes].flatMap((index) => all?.[index]?.name ?? []);
 }
 
 export default function LayerMap(props: Props) {
@@ -249,6 +228,8 @@ export default function LayerMap(props: Props) {
     [streets, days],
   );
   const has: Record<Shown, boolean> = {
+    // They come with the background.
+    shops: true,
     streets: !!streets,
     fire: !!(calls || stations),
     transit: !!(stops || routes),
@@ -258,7 +239,10 @@ export default function LayerMap(props: Props) {
   };
   const topics = (Object.keys(CHOICES) as Shown[]).filter((topic) => has[topic]);
   // What was chosen can be missing after the period or the address changes.
-  const topic = has[props.shown] ? props.shown : topics[0];
+  // Shops come from the background, so they say nothing about what is missing.
+  const topic = has[props.shown]
+    ? props.shown
+    : (topics.find((one) => one !== "shops") ?? "shops");
   // The map's own listeners are added once, and read the latest of these here.
   const latest = useRef({ routes, stations, dots });
   latest.current = { routes, stations, dots };
@@ -279,6 +263,7 @@ export default function LayerMap(props: Props) {
         bounds,
         fitBoundsOptions: { padding: 16 },
         cooperativeGestures: true,
+        ...WHOLE_TILES,
       });
     } catch {
       // For example, a browser without WebGL.
@@ -314,6 +299,26 @@ export default function LayerMap(props: Props) {
         if (popup.current === about) pickRoutes(map, []);
       });
     };
+
+    // A name for whatever is under the pointer. Touch screens select it instead.
+    const tip = new maplibregl.Popup({
+      closeButton: false,
+      closeOnClick: false,
+      className: "tip",
+      offset: 12,
+    });
+    map.on("mousemove", (event) => {
+      const names = matchMedia("(hover: hover)").matches && !popup.current?.isOpen()
+        ? [
+            ...shopsAt(map, event.point).map(({ name }) => name),
+            ...named(map, event.point, "places", places),
+            ...named(map, event.point, "parks", parks),
+          ]
+        : [];
+      if (names.length) tip.setLngLat(event.lngLat).setDOMContent(namesContent(names)).addTo(map);
+      else tip.remove();
+    });
+    map.on("mouseout", () => tip.remove());
 
     // Once the map has loaded, a missing background tile is only a gap in it.
     let loaded = false;
@@ -363,13 +368,13 @@ export default function LayerMap(props: Props) {
         id: "parks",
         type: "fill",
         source: "parks",
-        paint: { "fill-color": PARK_COLOR, "fill-opacity": 0.22 },
+        paint: PARK_FILL,
       });
       map.addLayer({
         id: "parks-edge",
         type: "line",
         source: "parks",
-        paint: { "line-color": PARK_COLOR, "line-width": 1.5 },
+        paint: PARK_EDGE,
       });
       map.addImage("stripes", stripes());
       map.addSource("calls", {
@@ -494,23 +499,11 @@ export default function LayerMap(props: Props) {
           })),
         },
       });
-      const kinds = Object.keys(KINDS) as Kind[];
       map.addLayer({
         id: "permits",
         type: "circle",
         source: "permits",
-        paint: {
-          "circle-radius": 6,
-          "circle-opacity": 0.8,
-          "circle-stroke-color": "#ffffff",
-          "circle-stroke-width": 1.5,
-          "circle-color": [
-            "match",
-            ["get", "kind"],
-            ...kinds.flatMap((kind) => [kind, KINDS[kind].color]),
-            KINDS.other.color,
-          ] as unknown as maplibregl.ExpressionSpecification,
-        },
+        paint: PERMIT_PAINT,
       });
       map.on("click", "permits", (event) => {
         // Several permits often share one point.
@@ -569,6 +562,15 @@ export default function LayerMap(props: Props) {
           .setDOMContent(parkContent(parks![index]))
           .addTo(map);
       });
+      map.on("click", "shops", (event) => {
+        const found = shopsAt(map, event.point);
+        if (!found.length) return;
+        tip.remove();
+        popup.current = new maplibregl.Popup({ maxWidth: "280px" })
+          .setLngLat(event.lngLat)
+          .setDOMContent(shopContent(found))
+          .addTo(map);
+      });
       addDots(map);
       map.on("click", (event) => {
         const dot = dotAt(map, event.point, latest.current.dots);
@@ -614,7 +616,12 @@ export default function LayerMap(props: Props) {
     if (!ready) return;
     for (const [one, layers] of Object.entries(LAYERS))
       show(ready, layers, one === topic);
-  }, [ready, topic]);
+    const area = {
+      type: "Polygon" as const,
+      coordinates: [circle({ latitude, longitude, radiusMiles })],
+    };
+    setShops(ready, topic === "shops" ? area : null);
+  }, [ready, topic, latitude, longitude, radiusMiles]);
 
   return (
     <>
@@ -637,7 +644,7 @@ export default function LayerMap(props: Props) {
           ref={container}
           className="map"
           role="region"
-          aria-label="Map of permits, street requests, fire and medical calls, fire stations, transit routes and stops, parks and places to visit. The cards below list the same permits, routes, stops, parks and places and give the request and call totals."
+          aria-label="Map of permits, street requests, fire and medical calls, fire stations, transit routes and stops, shops, parks and places to visit. The cards below list the same permits, routes, stops, parks and places and give the request, call and shop totals."
         />
         {failed && (
           <p className="map-failed" role="status">
@@ -645,6 +652,24 @@ export default function LayerMap(props: Props) {
           </p>
         )}
       </div>
+      {topic === "shops" && !failed && (
+        <div className="hint">
+          <ul className="key">
+            {BUSINESS_KINDS.map((kind) => (
+              <li key={kind}>
+                <span
+                  className="swatch disc"
+                  style={{ borderColor: SHOP_COLORS[kind], background: SHOP_COLORS[kind] }}
+                  aria-hidden="true"
+                />
+                {BUSINESSES[kind]}
+              </li>
+            ))}
+          </ul>
+          The dots come from OpenStreetMap, so they can differ from the count
+          below. Select one for a link.
+        </div>
+      )}
       {topic === "streets" && !failed && (
         <p className="hint">
           {dots.length

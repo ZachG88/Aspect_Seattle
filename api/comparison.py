@@ -89,6 +89,14 @@ def keep[Figures](
     return kept[1]
 
 
+def known_neighborhood(cur: psycopg.Cursor, name: str) -> None:
+    """Refuse a name that is not on the list."""
+    if not is_loaded(cur, "neighborhoods"):
+        raise HTTPException(503, "Neighborhoods have not been loaded yet")
+    if not cur.execute("SELECT 1 FROM neighborhood WHERE name = %s", [name]).fetchone():
+        raise HTTPException(404, "There is no neighborhood with this name")
+
+
 def load_source(
     cur: psycopg.Cursor, key: str, not_loaded: str, days: int
 ) -> tuple[Source, Period, list[Period]]:

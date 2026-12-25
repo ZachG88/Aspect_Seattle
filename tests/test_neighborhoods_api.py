@@ -253,3 +253,85 @@ def test_transit(city):
     }
     assert body["citywide"]["weekday"] == 9
     assert body["typical_days"]["sunday"] == "2027-01-10"
+
+
+def permits(**params):
+    return client.get("/v1/neighborhoods/permits", params={"days": 30} | params)
+
+
+def load_permits(conn, spots):
+    conn.execute(
+        "INSERT INTO dataset (key, name, publisher, source_url) VALUES"
+        " ('building_permits', 'Permits', 'Test', 'https://example.org')"
+    )
+    with refresh("building_permits") as r:
+        r.covers_from, r.covers_to = pacific("2024-11-01"), pacific("2026-12-22")
+        r.save(
+            Record(
+                name,
+                occurred_at=pacific(f"{day}T10:00"),
+                longitude=longitude,
+                latitude=latitude,
+                attributes={
+                    "permittypemapped": "Demolition",
+                    "originaladdress1": "1 TEST ST",
+                },
+            )
+            for name, day, longitude, latitude in spots
+        )
+        save_counts(r.conn, "building_permits", r.covers_from, r.covers_to)
+
+
+def test_lists_the_permits_in_one_neighborhood(city):
+    """West runs from -122.34 to the border at -122.33, and up to 47.61."""
+    load_permits(
+        city,
+        [
+            ("inside", "2026-12-01", -122.335, 47.605),
+            ("newer", "2026-12-02", -122.335, 47.605),
+            # 11 m north of West, and then 111 m.
+            ("just-north", "2026-11-22", -122.335, 47.6101),
+            ("too-far-north", "2026-12-01", -122.335, 47.611),
+            # On the shared border, so the first name in the alphabet has it.
+            ("border", "2026-12-01", -122.33, 47.605),
+            ("too-early", "2026-11-21", -122.335, 47.605),
+            ("nowhere", "2026-12-01", None, None),
+        ],
+    )
+    body = permits(name="West").json()
+    assert body["period"] == {"first_day": "2026-11-22", "last_day": "2026-12-21"}
+    assert body["source"]["name"] == "Permits"
+    assert [p["number"] for p in body["permits"]] == ["newer", "inside", "just-north"]
+    assert body["permits"][0] == {
+        "number": "newer",
+        "issued_on": "2026-12-02",
+        "kind": "demolition",
+        "type": "Demolition",
+        "status": None,
+        "address": "1 TEST ST",
+        "url": None,
+        "latitude": 47.605,
+        "longitude": -122.335,
+    }
+    assert [p["number"] for p in permits(name="East").json()["permits"]] == ["border"]
+    # The same ones as are counted.
+    layers = client.get("/v1/neighborhoods/counts", params={"days": 30}).json()
+    [layer] = [one for one in layers["layers"] if one["key"] == "building_permits"]
+    assert layer["neighborhoods"]["West"]["count"] == 3
+    assert layer["neighborhoods"]["East"]["count"] == 1
+
+
+def test_refuses_permits_it_cannot_place(city):
+    assert permits(name="West").status_code == 503
+    load_permits(city, [])
+    assert permits(name="West").json()["permits"] == []
+    assert permits(name="Atlantis").status_code == 404
+    assert permits().status_code == 422
+    assert permits(name="West", days=366).status_code == 422
+
+
+def test_permits_need_the_outlines(datasets):
+    load_permits(datasets, [])
+    response = permits(name="West")
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Neighborhoods have not been loaded yet"

@@ -69,6 +69,12 @@ export const PRICE_COLORS = [
 /** To the nearest thousand: the last digits of a median mean nothing. */
 export const dollars = (price: number) => `$${number(Math.round(price / 1000) * 1000)}`;
 
+/** Short enough to write on a map: "$883K" or "$1.09M". */
+export const shortDollars = (price: number) =>
+  price >= 999_500
+    ? `$${(Math.round(price / 10_000) / 100).toFixed(2).replace(/\.?0+$/, "")}M`
+    : `$${Math.round(price / 1000)}K`;
+
 /** No color where a figure is too small to judge, hidden, or not loaded. */
 export type Shade = { color: string | null; text: string };
 

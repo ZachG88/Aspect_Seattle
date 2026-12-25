@@ -172,10 +172,3 @@ export function quietable(map: maplibregl.Map): (quiet: boolean) => void {
   }
   return (quiet) => switches.forEach((change) => change(quiet));
 }
-
-/** Mixed with white, so an area can be tinted and its streets still show. */
-export function pale(color: string) {
-  const parts = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
-  const mixed = parts.map((part) => Math.round(255 - (255 - part) * 0.45));
-  return `#${mixed.map((part) => part.toString(16).padStart(2, "0")).join("")}`;
-}

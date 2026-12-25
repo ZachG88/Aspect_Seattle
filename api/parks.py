@@ -15,6 +15,7 @@ from api.comparison import (
     Source,
     is_loaded,
     keep,
+    known_neighborhood,
     load_source,
     snapshot,
 )
@@ -33,6 +34,10 @@ SMALL_ACRES = 0.25
 # Bends smaller than about this are left out of the outlines for drawing.
 MAP_METERS = 2
 
+DRAWN_SQL = f"""ST_AsGeoJSON(ST_Multi(ST_Transform(
+    ST_SimplifyPreserveTopology(outline, {MAP_METERS}), 4326
+)), 5)"""
+
 POINT_SQL = f"""ST_Transform(
     ST_SetSRID(ST_MakePoint(%(longitude)s, %(latitude)s), 4326), {METRIC}
 )"""
@@ -42,6 +47,28 @@ COUNTS_SQL = f"""
     count(name) FILTER (WHERE acres < {SMALL_ACRES}) AS small_parks,
     count(name) FILTER (WHERE 'play_area' = ANY (features)) AS play_areas,
     count(name) FILTER (WHERE 'restrooms' = ANY (features)) AS restrooms
+"""
+
+# Which parks count in which neighborhoods: `counted` has a row for each pair.
+COUNTED_SQL = f"""
+    WITH place AS MATERIALIZED (
+        SELECT name AS place, ST_Transform(outline::geometry, {METRIC}) AS area
+        FROM neighborhood
+    ), shared AS MATERIALIZED (
+        SELECT
+            place, park.name, acres, features,
+            ST_Distance(outline, area) AS meters,
+            ST_Area(ST_Intersection(outline, area)) AS inside
+        FROM park JOIN place ON ST_DWithin(outline, area, {EDGE_METERS})
+    ), counted AS (
+        SELECT * FROM (
+            SELECT *, row_number() OVER (
+                PARTITION BY name ORDER BY inside DESC, meters, place
+            ) AS n
+            FROM shared
+        ) AS ranked
+        WHERE n = 1 OR inside >= {SMALL_ACRES * SQUARE_METERS_PER_ACRE}
+    )
 """
 
 
@@ -71,15 +98,18 @@ class Citywide(Measures, Nearest):
     addresses: int
 
 
-class Park(BaseModel):
+class AreaPark(BaseModel):
     name: str
-    miles: float
     small: bool
     features: list[str] | None
     """Null when the city's lists do not say what is there."""
     outline: dict[str, Any]
     """A GeoJSON MultiPolygon with fewer points than the city's. It can include
     water beside a shore park."""
+
+
+class Park(AreaPark):
+    miles: float
 
 
 class Parks(BaseModel):
@@ -104,6 +134,12 @@ class NeighborhoodParks(BaseModel):
     middle: AreaMeasures
     """The middle value of each measure among the neighborhoods."""
     neighborhoods: dict[str, AreaMeasures]
+
+
+class ParksInArea(BaseModel):
+    source: Source
+    parks: list[AreaPark]
+    """Whole outlines, which can reach beyond the neighborhood."""
 
 
 @router.get("/parks")
@@ -137,9 +173,7 @@ def parks(
             SELECT
                 name, features, acres < {SMALL_ACRES} AS small,
                 ST_Distance(outline, {POINT_SQL}) AS meters,
-                ST_AsGeoJSON(ST_Multi(ST_Transform(
-                    ST_SimplifyPreserveTopology(outline, {MAP_METERS}), 4326
-                )), 5) AS outline
+                {DRAWN_SQL} AS outline
             FROM park WHERE ST_DWithin(outline, {POINT_SQL}, {METERS})
             ORDER BY meters, name
             """,
@@ -181,6 +215,39 @@ def neighborhood_parks() -> NeighborhoodParks:
         source, _, _ = load_source(cur, KEY, NOT_LOADED, 0)
         figures = keep(cur, "parks by neighborhood", (KEY, "neighborhoods"), _areas)
     return NeighborhoodParks(source=source, **figures)
+
+
+@router.get("/neighborhoods/parks/outlines")
+def park_outlines(name: Annotated[str, Query()]) -> ParksInArea:
+    """The parks that count in one neighborhood, to draw on its map."""
+    with snapshot() as cur:
+        known_neighborhood(cur, name)
+        source, _, _ = load_source(cur, KEY, NOT_LOADED, 0)
+        members = keep(cur, "park names", (KEY, "neighborhoods"), _members)
+        rows = cur.execute(
+            f"""
+            SELECT
+                name, features, acres < {SMALL_ACRES} AS small,
+                {DRAWN_SQL} AS outline
+            FROM park WHERE name = ANY (%s) ORDER BY name COLLATE "C"
+            """,
+            [members.get(name, [])],
+        ).fetchall()
+    return ParksInArea(
+        source=source,
+        parks=[
+            AreaPark(**row | {"outline": json.loads(row["outline"])}) for row in rows
+        ],
+    )
+
+
+def _members(cur: psycopg.Cursor) -> dict[str, list[str]]:
+    """The names of the parks in each neighborhood that has any."""
+    rows = cur.execute(
+        f"{COUNTED_SQL} SELECT place, array_agg(name) AS names"
+        " FROM counted GROUP BY place"
+    ).fetchall()
+    return {row["place"]: row["names"] for row in rows}
 
 
 def _miles(meters: float) -> float:
@@ -227,24 +294,7 @@ def _citywide(cur: psycopg.Cursor) -> Citywide | None:
 def _areas(cur: psycopg.Cursor) -> dict[str, Any]:
     rows = cur.execute(
         f"""
-        WITH place AS MATERIALIZED (
-            SELECT name AS place, ST_Transform(outline::geometry, {METRIC}) AS area
-            FROM neighborhood
-        ), shared AS MATERIALIZED (
-            SELECT
-                place, park.name, acres, features,
-                ST_Distance(outline, area) AS meters,
-                ST_Area(ST_Intersection(outline, area)) AS inside
-            FROM park JOIN place ON ST_DWithin(outline, area, {EDGE_METERS})
-        ), counted AS (
-            SELECT * FROM (
-                SELECT *, row_number() OVER (
-                    PARTITION BY name ORDER BY inside DESC, meters, place
-                ) AS n
-                FROM shared
-            ) AS ranked
-            WHERE n = 1 OR inside >= {SMALL_ACRES * SQUARE_METERS_PER_ACRE}
-        ), counts AS (
+        {COUNTED_SQL}, counts AS (
             SELECT place, {COUNTS_SQL} FROM counted GROUP BY place
         )
         SELECT
