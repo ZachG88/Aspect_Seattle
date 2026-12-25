@@ -21,6 +21,7 @@ import City, { openNeighborhood, openSurprise, useCityData, useHash } from "./ci
 import { findHash, wantsIn } from "./find";
 import { findNeighborhoods, neighborhoodAt, slug } from "./city-figures";
 import Comparison, { MAX_PLACES, PlaceList } from "./comparison";
+import { Loading, Waterline } from "./ferry";
 import FireCard from "./fire-card";
 import BusinessesCard from "./businesses-card";
 import ForSaleCard from "./for-sale-card";
@@ -30,6 +31,7 @@ import { CompareIcon, MapIcon, Mark, SearchIcon, SurpriseIcon } from "./icons";
 import type { Shown } from "./layer-map";
 import { linesNear } from "./map-extras";
 import ParksCard from "./parks-card";
+import Scene from "./scene";
 import SearchBox from "./search-box";
 import Shape from "./shape";
 import StreetCard from "./street-card";
@@ -65,6 +67,9 @@ const ASIDE = [HOME, PLAY];
 
 /** Offered to someone who has not chosen a place yet. */
 const EXAMPLES = ["Ballard", "Broadway", "Columbia City"];
+
+/** Where the ferry under the header waits on each page, in percent from the left. */
+const HARBORS = { home: 16, play: 20, address: 24, compare: 50, map: 71 };
 
 export default function Explorer() {
   const [text, setText] = useState("");
@@ -612,7 +617,13 @@ export default function Explorer() {
             )}
           </a>
         </nav>
+        <Waterline at={neighborhood && view === "map" ? 76 : HARBORS[view]} />
       </header>
+      {(comparing || view === "play") && (
+        <div className="band">
+          <Scene wide />
+        </div>
+      )}
       <main>
         {view === "home" ? (
           <Welcome city={city} title={title} />
@@ -730,6 +741,9 @@ export default function Explorer() {
               {current && (
                 <>
                   <div className="hero">
+                    <div className="hero-scene">
+                      <Scene />
+                    </div>
                     {around && <Shape of={around} />}
                     <h2 ref={title} tabIndex={-1}>
                       {current.address}
@@ -758,9 +772,9 @@ export default function Explorer() {
               )}
             </div>
             {(waiting || !reports) && (
-              <p className="card" aria-hidden="true">
-                Loading…
-              </p>
+              <div className="card" aria-hidden="true">
+                <Loading>Loading…</Loading>
+              </div>
             )}
             {current && changes && "data" in changes && (
               <WhatChanged

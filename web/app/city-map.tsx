@@ -3,6 +3,7 @@
 import type * as GeoJSON from "geojson";
 import * as maplibregl from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
+import { Loading } from "./ferry";
 import type { FireStation, Neighborhood, RouteLine, Source } from "./api";
 import { byDistrict, type Shade } from "./city-figures";
 import {
@@ -378,6 +379,11 @@ export default function CityMap(props: Props) {
         role="region"
         aria-label="Map of Seattle neighborhoods. The panel lists the same neighborhoods and figures."
       />
+      {!ready && !failed && (
+        <div className="map-wait" aria-hidden="true">
+          <Loading />
+        </div>
+      )}
       {failed && (
         <p className="map-failed" role="status">
           The map could not be loaded. The list of neighborhoods still works.

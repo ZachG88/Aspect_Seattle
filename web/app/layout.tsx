@@ -14,6 +14,7 @@ export const metadata: Metadata = {
   title: "Aspect Seattle",
   description:
     "See what is changing around Seattle, with a source for every number.",
+  icons: "/logo.svg",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

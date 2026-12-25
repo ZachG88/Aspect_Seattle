@@ -2,6 +2,7 @@ import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import type { Neighborhood } from "./api";
 import type { CityData } from "./city";
 import { slug } from "./city-figures";
+import { Loading } from "./ferry";
 import { makeGame, type Question } from "./game";
 import { PlaceSources } from "./attractions-card";
 import { SourceNote } from "./card-parts";
@@ -43,7 +44,9 @@ export default function Play({
         How well do you know Seattle?
       </h2>
       {!outlines || !ready ? (
-        <p role="status">Loading…</p>
+        <Loading>
+          <p role="status">Loading…</p>
+        </Loading>
       ) : !neighborhoods || !questions.length ? (
         <p className="warning" role="status">
           The game needs the neighborhoods, and they are not available right now.

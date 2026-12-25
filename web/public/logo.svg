@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- A ferry on the Sound, below Mount Rainier. -->
+  <defs>
+    <linearGradient id="sky" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#2b7a94" />
+      <stop offset=".7" stop-color="#f6cfae" />
+    </linearGradient>
+    <clipPath id="corners"><rect width="32" height="32" rx="8" /></clipPath>
+  </defs>
+  <g clip-path="url(#corners)">
+    <rect width="32" height="32" fill="url(#sky)" />
+    <path d="M3 23 14 7.5q2-1.6 4 0l2 2 1.5-.5L31 23z" fill="#7fa5b8" />
+    <path d="m9.5 13.8 4.5-6.300q2-1.6 4 0l2 2 1.5-.5 3.3 4.8-2.3-1-2 2-2-2.4-2.4 2.4-2.3-2.2-2.3 2z" fill="#fdfaf5" />
+    <rect y="22.5" width="32" height="10" fill="#0c4a5b" />
+    <path d="M7 21.200h18l-2.2 3.600H9.200z" fill="#1d5a45" />
+    <path d="M9.5 18h13v3.200h-13zM12.5 15.600h7V18h-7z" fill="#fdfaf5" />
+    <path d="M15.2 13.200h1.900v2.400h-1.900z" fill="#1d5a45" />
+    <path d="M11 19.600h10.2" stroke="#23566a" stroke-width="1.1" stroke-dasharray="1.5 1.2" />
+    <path d="M4 28q2-1.5 4 0t4 0 4 0 4 0 4 0 4 0" fill="none" stroke="#92bdcd" stroke-width="1.4" stroke-linecap="round" />
+  </g>
+</svg>
