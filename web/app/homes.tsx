@@ -187,13 +187,15 @@ export function HomeCard({ data }: { data: HomeSales }) {
         {formatPeriod(period)}
       </p>
       {citywide.median_price !== null && (
-        <p>The citywide median is {dollars(citywide.median_price)}.</p>
+        <p>
+          The citywide median is {dollars(citywide.median_price)}. Compare one kind of
+          home at a time, because the median of all homes also moves when more condos
+          or more houses sell.
+        </p>
       )}
       <More card="homes-title" about="home prices">
         <p>
-          Half sold for more and half for less. Compare one kind of home at a time,
-          because the median of all homes also moves when more condos or more houses
-          sell.
+          Half sold for more and half for less.
         </p>
         <HomeTable here={nearby} city={citywide} heading="Nearby" />
 

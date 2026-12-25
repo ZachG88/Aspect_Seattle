@@ -120,7 +120,7 @@ export function UsualCount({
   return (
     <p>
       The {baseline(period, counts.past.length)} is about{" "}
-      {about(counts.past_average)}.
+      {about(counts.past_average)} for {sameDates(period)}.
     </p>
   );
 }

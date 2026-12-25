@@ -37,6 +37,11 @@ export default function FireCard({
         in the area, not more danger.
       </p>
 
+      <p className="meta">
+        Two common types of medical call stop appearing after May 31, 2025, so
+        fewer calls since then may be a change in how they are recorded.
+      </p>
+
       <More card="fire-title" about="fire and medical activity">
         <Comparison
           caption="Is that unusual?"
@@ -48,10 +53,6 @@ export default function FireCard({
             ["Citywide", { ...citywide, now: citywide.calls }],
           ]}
         />
-        <p className="meta">
-          Two common types of medical call stop appearing after May 31, 2025, so
-          fewer calls since then may be a change in how they are recorded.
-        </p>
         <Trends
           noun="calls"
           period={period}

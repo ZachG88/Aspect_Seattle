@@ -5740,12 +5740,14 @@ test("opens an address to each topic's main figure, comparison, dates and source
   for (const text of [
     "12 building permits issued within 0.5 miles",
     "Sep 22, 2026 to Dec 20, 2026",
-    "The 2024–2025 average is about 7.5.",
+    "The 2024–2025 average is about 7.5 for the same dates each year.",
     "Source: Building Permits, Test publisher.",
   ])
     await expect(card(page).getByText(text)).toBeVisible();
   for (const [name, text] of [
     ["Home prices", "The citywide median is $640,000."],
+    ["Home prices", "Compare one kind of home at a time"],
+    ["Fire and medical activity", "stop appearing after May 31, 2025"],
     ["Transit", `The middle Seattle address has ${TRANSIT.citywide.weekday}.`],
     ["Parks", `The middle Seattle address has ${PARKS.citywide.parks}.`],
     ["Apartment rents", "The middle Seattle tract has a typical rent of $2,000."],
@@ -5822,8 +5824,12 @@ test("shows the change in how calls are recorded when calls dropped", async ({ p
   await search(page);
   const note = whatChanged(page).getByText("stop appearing after May 31, 2025");
   await expect(note).toBeVisible();
+  await expect(whatChanged(page).getByText("Unusual does not mean good or bad.")).toBeVisible();
   await page.getByLabel("30 days").check();
   await expect(note).toBeHidden();
+  // The other periods still have fewer, so their table says it too.
+  await whatChanged(page).getByText("See all four periods at once").click();
+  await expect(note).toBeVisible();
 });
 
 test("keeps an open address page within the smallest phone, with one row of topics", async ({

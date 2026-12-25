@@ -91,7 +91,10 @@ export default function WhatChanged({
           {data.not_loaded.map((key) => LAYERS[key].title.toLowerCase()).join(", ")}.
         </p>
       )}
-      {fewerCalls && <p className="meta">{CALLS_CAVEAT}</p>}
+      <p className="meta">
+        Unusual does not mean good or bad. {REQUESTS_NOTE}
+        {fewerCalls && ` ${CALLS_CAVEAT}`}
+      </p>
       <details>
         <summary>See all four periods at once</summary>
         <table>
@@ -123,6 +126,8 @@ export default function WhatChanged({
             ))}
           </tbody>
         </table>
+        {/* Another period can have fewer calls when the chosen one does not. */}
+        {fire && !fewerCalls && <p className="meta">{CALLS_CAVEAT}</p>}
       </details>
 
       <UnusualRule />
@@ -130,8 +135,6 @@ export default function WhatChanged({
       <details>
         <summary>Where these figures come from</summary>
         <p>
-          Unusual does not mean good or bad. {REQUESTS_NOTE}
-          {fire && !fewerCalls && ` ${CALLS_CAVEAT}`}{" "}
           Transit is not here, because schedules have no past to compare with.
         </p>
         {data.layers.map(({ key, source }) => (
