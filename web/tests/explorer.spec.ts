@@ -6037,6 +6037,9 @@ test("puts two places side by side on a phone, under their names", async ({ page
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
     ).toBe(0);
+    // A short name is not broken over two lines.
+    const name = page.locator(".places").getByText("Broadway", { exact: true });
+    expect((await name.boundingBox())!.height).toBeLessThan(30);
     await page.reload();
   }
 });

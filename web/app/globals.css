@@ -1149,6 +1149,20 @@ td .verdict {
     background: var(--paper);
   }
 
+  /* The name gets a line of its own, or most would break in the middle. */
+  .compare[data-places="2"] .places li {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 0;
+  }
+
+  .compare[data-places="2"] .places li > span:not(.letter) {
+    flex: 0 0 100%;
+    order: 1;
+    margin: -0.25rem 0 0.35rem;
+    line-height: 1.2;
+  }
+
   .compare[data-places="2"] .columns-of-places {
     font-size: 0.95rem;
     overflow-wrap: break-word;
