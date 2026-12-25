@@ -1,4 +1,4 @@
-import { type FormEvent, type RefObject, useState } from "react";
+import { type FormEvent, type RefObject, useLayoutEffect, useState } from "react";
 import type { Neighborhood } from "./api";
 import { suggestNeighborhoods } from "./city-figures";
 import { SearchIcon } from "./icons";
@@ -15,6 +15,7 @@ export default function SearchBox({
   neighborhoods,
   onPick,
   onSubmit,
+  onEarlySubmit,
   input,
 }: {
   label: string;
@@ -24,10 +25,17 @@ export default function SearchBox({
   neighborhoods: Neighborhood[];
   onPick: (picked: Neighborhood) => void;
   onSubmit: () => void;
+  /** For a search sent before the page was ready to handle it. */
+  onEarlySubmit: (text: string) => void;
   input: RefObject<HTMLInputElement | null>;
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  // What was typed before the page was ready, which the next render would clear.
+  useLayoutEffect(() => {
+    const typed = input.current?.value;
+    if (typed && typed !== text) onText(typed);
+  }, []);
   const found = suggestNeighborhoods(neighborhoods, text);
   const suggestions = open ? found : [];
 
@@ -48,6 +56,12 @@ export default function SearchBox({
   return (
     <form
       className="search"
+      // React keeps a search sent while the page loads, and runs this once it is
+      // ready. Without it the browser reloads the page and the search is lost.
+      action={() => {
+        const typed = input.current?.value.trim();
+        if (typed) onEarlySubmit(typed);
+      }}
       onSubmit={submit}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);

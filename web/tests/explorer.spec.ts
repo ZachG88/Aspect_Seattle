@@ -692,6 +692,7 @@ type Options = {
   hoodCounts?: (route: Route) => Promise<void>;
   blocks?: (route: Route) => Promise<void>;
   path?: string;
+  waitUntil?: "commit";
   changes?: (route: Route) => Promise<void>;
   transit?: (route: Route) => Promise<void>;
   address?: (route: Route) => Promise<void>;
@@ -824,7 +825,7 @@ async function open(page: Page, options: Options = {}) {
     options.fireRoute ??
       ((route) => route.fulfill({ json: { ...FIRE, ...options.fire } })),
   );
-  await page.goto(options.path ?? "/#map");
+  await page.goto(options.path ?? "/#map", { waitUntil: options.waitUntil });
   return asked;
 }
 
@@ -6209,4 +6210,106 @@ test("keeps what the Tab key reaches out from under two places' names", async ({
     expect(top).toBeGreaterThanOrEqual(y + height);
   }
   expect(seen).toBeGreaterThan(5);
+});
+
+test("holds a name searched before the neighborhoods have loaded", async ({ page }) => {
+  let answer = () => {};
+  const ready = new Promise<void>((resolve) => (answer = resolve));
+  const sent: string[] = [];
+  await open(page, {
+    outlines: async (route) => {
+      await ready;
+      await route.fulfill({ json: HOODS });
+    },
+    address: (route) => {
+      sent.push(route.request().url());
+      return route.fulfill({ status: 404, json: { detail: "Address not found" } });
+    },
+  });
+  await search(page, "Ballard");
+  await expect(message(page)).toHaveText("Loading…");
+  answer();
+  await expect(panel(page).getByRole("heading", { name: "Ballard", level: 2 })).toBeVisible();
+  await expect(message(page)).toHaveText("");
+  expect(sent).toEqual([]);
+});
+
+test("keeps an open address when a name is unknown, and names the area of its guesses", async ({
+  page,
+}) => {
+  await open(page);
+  await search(page);
+  await expect(card(page)).toBeVisible();
+  await search(page, "Capital Hill");
+  await expect(message(page)).toHaveText(
+    "No neighborhood is called “Capital Hill”. Did you mean one of these in Capitol Hill?",
+  );
+  await expect(card(page)).toBeVisible();
+  await search(page, "Space Needle");
+  await expect(message(page)).toContainText("No neighborhood is called “Space Needle”.");
+  await expect(card(page)).toBeVisible();
+});
+
+test("lines up two places' figures on a phone, however long their names", async ({ page }) => {
+  await page.setViewportSize({ width: 336, height: 844 });
+  const neighborhoods = HOODS.neighborhoods.map((one) =>
+    one.name === "Broadway" ? { ...one, name: "Central Business District" } : one,
+  );
+  await open(page, {
+    outlines: (route) => route.fulfill({ json: { ...HOODS, neighborhoods } }),
+  });
+  await compareAreas(page, "Ballard", "Central Business District");
+  const names = page.getByRole("region", { name: "Home prices" }).locator(".who");
+  await expect(names).toHaveCount(2);
+  const [one, two] = [(await names.nth(0).boundingBox())!, (await names.nth(1).boundingBox())!];
+  expect(two.height).toBe(one.height);
+  // Still there for a screen reader.
+  await expect(names.nth(1)).toContainText("Central Business District");
+});
+
+/** Opens a page and holds back its scripts, as a slow connection would. */
+async function openSlowly(page: Page, path: string) {
+  let ready = () => {};
+  const waited = new Promise<void>((resolve) => (ready = resolve));
+  await page.route("**/_next/static/**/*.js*", async (route) => {
+    await waited;
+    await route.continue();
+  });
+  await open(page, { path, waitUntil: "commit" });
+  return ready;
+}
+
+test("keeps a search sent before the page was ready", async ({ page }) => {
+  const ready = await openSlowly(page, "/#map");
+  await search(page);
+  // No reload, which would lose it, and nothing of it in the address bar.
+  await page.waitForTimeout(300);
+  expect(new URL(page.url()).search).toBe("");
+  await expect(page.locator("#address")).toHaveValue("1 Pine St");
+  ready();
+  await expect(card(page)).toBeVisible();
+  await expect(message(page)).toContainText("Showing results near 1 PINE ST.");
+});
+
+test("keeps what was typed before a page was ready", async ({ page }) => {
+  const ready = await openSlowly(page, "/#ballard");
+  await page.locator("#address").fill("1 Pine St");
+  ready();
+  await expect(panel(page).getByRole("heading", { name: "Ballard", level: 2 })).toBeVisible();
+  await expect(page.locator("#address")).toHaveValue("1 Pine St");
+  await expect(page.locator("#address")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(card(page)).toBeVisible();
+});
+
+test("keeps the text of a search sent before the comparison was ready", async ({ page }) => {
+  const ready = await openSlowly(page, "/#compare");
+  await search(page);
+  ready();
+  // Its search box is another one, so the search waits for a second Enter.
+  await expect(comparison(page)).toContainText("Add two places");
+  await expect(page.locator("#address")).toHaveValue("1 Pine St");
+  await expect(page.locator("#address")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(message(page)).toHaveText("1 PINE ST is in the comparison.");
 });

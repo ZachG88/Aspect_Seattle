@@ -250,7 +250,7 @@ function wantedName(text: string) {
   // "Downtown Seattle", but not "West Seattle", which is a name of its own.
   const city = text.trim().replace(/(\bseattle)[\s,]+(wa|washington)\W*$/i, "$1");
   const place = city.replace(/[\s,]+seattle$/i, "");
-  const typed = slug(/^(north|south|east|west|central)$/i.test(place) ? city : place);
+  const typed = slug(/^(north|south|east|west|central|[nsew])$/i.test(place) ? city : place);
   const words = typed.split("-");
   return (
     NICKNAMES[typed] ??
@@ -272,7 +272,7 @@ export function findNeighborhoods(all: Neighborhood[], text: string) {
 }
 
 /** While someone types: names that start that way, then names that hold it. */
-export function suggestNeighborhoods(all: Neighborhood[], text: string) {
+export function suggestNeighborhoods(all: Neighborhood[], text: string, most = 6) {
   const wanted = wantedName(text);
   if (wanted.length < 2) return [];
   const best = ({ name, other_names, district }: Neighborhood) => {
@@ -285,7 +285,7 @@ export function suggestNeighborhoods(all: Neighborhood[], text: string) {
     .map((one) => ({ one, rank: best(one) }))
     .filter(({ rank }) => rank < 3)
     .sort((a, b) => a.rank - b.rank || a.one.name.localeCompare(b.one.name))
-    .slice(0, 6)
+    .slice(0, most)
     .map(({ one }) => one);
 }
 
@@ -310,7 +310,7 @@ export function similarNeighborhoods(all: Neighborhood[], text: string) {
   const named = all.filter(({ name, other_names }) =>
     [...name.split("/"), ...other_names].some(close),
   );
-  return (named.length ? named : all.filter(({ district }) => close(district))).slice(0, 6);
+  return (named.length ? named : all.filter(({ district }) => close(district)));
 }
 
 /** The neighborhood whose lines hold this point, if any does. */
