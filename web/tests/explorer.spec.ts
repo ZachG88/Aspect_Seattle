@@ -5866,3 +5866,67 @@ test("keeps a search typed while the page is still loading", async ({ page }) =>
   await page.waitForTimeout(300);
   await expect(page.locator("#address")).toHaveValue("1 Pine St");
 });
+
+test("draws the ranges of calls each darker than the last, and none like water", async ({
+  page,
+}) => {
+  await open(page, { fire: { map: CALL_MAP } });
+  await search(page);
+  await onMap(page, "Fire and medical").check();
+  const key = page.getByRole("list", { name: "Fire and medical calls in each square" });
+  await expect(key.getByRole("listitem")).toHaveText([
+    "20 to 49",
+    "50 to 99",
+    "100 to 199",
+    "200 to 499",
+    "500 or more",
+    "Not shown",
+  ]);
+  // From 0 to 255, on a screen's red, green and blue.
+  const shades = await key.locator(".swatch:not(.striped)").evaluateAll((all) =>
+    all.map((one) => {
+      const pen = document.createElement("canvas").getContext("2d")!;
+      pen.fillStyle = getComputedStyle(one).backgroundColor;
+      pen.fillRect(0, 0, 1, 1);
+      return [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    }),
+  );
+  expect(shades).toHaveLength(5);
+  // The quiet maps' water, "#dfe7e9".
+  const water = [223, 231, 233];
+  shades.forEach((shade, i) => {
+    expect(Math.hypot(...shade.map((value, j) => value - water[j]))).toBeGreaterThan(10);
+    if (i) expect(shades[i - 1][0] - shade[0]).toBeGreaterThanOrEqual(8);
+  });
+});
+
+test("draws a range of calls in the same shade over water as over land", async ({ page }) => {
+  const shadeOver = async (background: string) => {
+    await open(page, {
+      fire: { map: CALL_MAP },
+      map: (route) =>
+        route.fulfill({
+          json: {
+            version: 8,
+            sources: {},
+            layers: [
+              { id: "ground", type: "background", paint: { "background-color": background } },
+            ],
+          },
+        }),
+    });
+    await search(page);
+    await onMap(page, "Fire and medical").check();
+    // The square is drawn once it can be selected.
+    await clickNorth(page);
+    const popup = page.locator(".maplibregl-popup");
+    await popup.getByRole("button", { name: "Close popup" }).click();
+    await expect(popup).toHaveCount(0);
+    return colorAt(page, 0.3, 0.1);
+  };
+  const overLand = await shadeOver("#f2f3f0");
+  // Its plum shows: less green than red, unlike the land.
+  const [red, green] = overLand.split(",").map(Number);
+  expect(red - green).toBeGreaterThan(5);
+  expect(await shadeOver("#dfe7e9")).toBe(overLand);
+});

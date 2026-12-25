@@ -100,7 +100,7 @@ const LAYERS: Record<Shown, string[]> = {
   // Added when chosen.
   shops: [],
   streets: ["dots"],
-  fire: ["calls", "calls-blank", "calls-edge", ...STATION_LAYERS],
+  fire: ["calls-land", "calls", "calls-blank", "calls-edge", ...STATION_LAYERS],
   transit: [...ROUTE_LAYERS, "stops"],
   parks: ["parks", "parks-edge"],
   places: ["places"],
@@ -111,14 +111,17 @@ const SELECTABLE = ["shops", "dots", "calls", "stations", "routes", "stops", "pa
 
 // The map cannot read the page's color variables. This one is --ink.
 export const INK = "#12303a";
-const CALL_COLOR = "#9a3412";
+/** A quiet plum. Blue would make the water look like one of the ranges. */
+const CALL_COLOR = "#84475f";
+/** The street map's own land color. */
+const LAND = "#f2f3f0";
 /** How dark each range is, by its lowest count. Pale, so streets still show. */
 const CALL_RANGES = [
-  { atLeast: 20, label: "20 to 49", opacity: 0.07 },
-  { atLeast: 50, label: "50 to 99", opacity: 0.15 },
+  { atLeast: 20, label: "20 to 49", opacity: 0.08 },
+  { atLeast: 50, label: "50 to 99", opacity: 0.16 },
   { atLeast: 100, label: "100 to 199", opacity: 0.24 },
-  { atLeast: 200, label: "200 to 499", opacity: 0.34 },
-  { atLeast: 500, label: "500 or more", opacity: 0.45 },
+  { atLeast: 200, label: "200 to 499", opacity: 0.32 },
+  { atLeast: 500, label: "500 or more", opacity: 0.4 },
 ];
 
 /** Corners of a square, as the map library wants them. */
@@ -133,12 +136,12 @@ export const outline = ({ south, west, north, east }: View) => [
 ];
 
 /** Diagonal lines, so a blank square cannot be mistaken for a low count. */
-export function stripes() {
+export function stripes({ apart = 8, alpha = 110 } = {}) {
   const size = 16;
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++)
-      if ((x + y) % 8 === 0) data.set([82, 96, 109, 110], (y * size + x) * 4);
+      if ((x + y) % apart === 0) data.set([82, 96, 109, alpha], (y * size + x) * 4);
   return { width: size, height: size, data };
 }
 
@@ -377,7 +380,8 @@ export default function LayerMap(props: Props) {
         source: "parks",
         paint: PARK_EDGE,
       });
-      map.addImage("stripes", stripes());
+      // Fainter than on the map of Seattle, because they often cover half of this one.
+      map.addImage("stripes", stripes({ apart: 16, alpha: 70 }));
       map.addSource("calls", {
         type: "geojson",
         data: {
@@ -389,6 +393,21 @@ export default function LayerMap(props: Props) {
           })),
         },
       });
+      // Covers the water, which would tint a square like the next range up.
+      // Under the streets, so they still show.
+      map.addLayer(
+        {
+          id: "calls-land",
+          type: "fill",
+          source: "calls",
+          filter: [">", ["get", "atLeast"], 0],
+          paint: { "fill-color": LAND, "fill-antialias": false },
+        },
+        map.getStyle().layers.find(
+          (layer) =>
+            "source-layer" in layer && layer["source-layer"] === "transportation",
+        )?.id ?? "around",
+      );
       map.addLayer({
         id: "calls",
         type: "fill",
@@ -414,7 +433,7 @@ export default function LayerMap(props: Props) {
         id: "calls-edge",
         type: "line",
         source: "calls",
-        paint: { "line-color": "#ffffff", "line-opacity": 0.8 },
+        paint: { "line-color": "#ffffff", "line-opacity": 0.6 },
       });
       map.addSource("area", {
         type: "geojson",
@@ -715,7 +734,7 @@ export default function LayerMap(props: Props) {
                   className="swatch"
                   style={{
                     borderColor: CALL_COLOR,
-                    background: `color-mix(in srgb, ${CALL_COLOR} ${range.opacity * 100}%, white)`,
+                    background: `color-mix(in srgb, ${CALL_COLOR} ${range.opacity * 100}%, ${LAND})`,
                   }}
                   aria-hidden="true"
                 />
