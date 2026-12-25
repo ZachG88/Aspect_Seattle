@@ -5,7 +5,7 @@ import {
   KINDS,
   type Kind,
 } from "./api";
-import { CardTitle, Comparison, formatPeriod, SourceNote } from "./card-parts";
+import { CardTitle, Comparison, formatPeriod, More, SourceNote, UsualCount } from "./card-parts";
 import Trends, { type History } from "./trends";
 
 const SHOWN = 10;
@@ -33,54 +33,55 @@ export default function ChangeCard({
         miles
       </p>
       <p>{formatPeriod(period)}</p>
+      <UsualCount period={period} counts={nearby} />
 
-      <Comparison
-        caption="Is that unusual?"
-        heading="Area"
-        period={period}
-        years={nearby.past.length}
-        rows={[
-          ["Nearby", { ...nearby, now: nearby.issued }],
-          ["Citywide", { ...citywide, now: citywide.issued }],
-        ]}
-      />
+      <More card="change-title" about="building permits">
+        <Comparison
+          caption="Is that unusual?"
+          heading="Area"
+          period={period}
+          years={nearby.past.length}
+          rows={[
+            ["Nearby", { ...nearby, now: nearby.issued }],
+            ["Citywide", { ...citywide, now: citywide.issued }],
+          ]}
+        />
 
-      <Trends
-        noun="permits"
-        period={period}
-        nearby={toHistory(nearby)}
-        citywide={toHistory(citywide)}
-        months={data.months}
-      />
+        <Trends
+          noun="permits"
+          period={period}
+          nearby={toHistory(nearby)}
+          citywide={toHistory(citywide)}
+          months={data.months}
+        />
 
-      <h3>Nearby permits by type</h3>
-      <ul className="kinds">
-        {(Object.keys(KINDS) as Kind[]).map((kind) => (
-          <li key={kind}>
-            <span
-              className="dot"
-              style={{ background: KINDS[kind].color }}
-              aria-hidden="true"
-            />
-            {KINDS[kind].label}: {nearby.by_kind[kind]}
-          </li>
-        ))}
-      </ul>
+        <h3>Nearby permits by type</h3>
+        <ul className="kinds">
+          {(Object.keys(KINDS) as Kind[]).map((kind) => (
+            <li key={kind}>
+              <span
+                className="dot"
+                style={{ background: KINDS[kind].color }}
+                aria-hidden="true"
+              />
+              {KINDS[kind].label}: {nearby.by_kind[kind]}
+            </li>
+          ))}
+        </ul>
 
-      {permits.length > 0 && (
-        <>
-          <h3>Most recent</h3>
-          <PermitList permits={permits.slice(0, SHOWN)} />
-          {permits.length > SHOWN && (
-            <details>
-              <summary>Show {permits.length - SHOWN} more</summary>
-              <PermitList permits={permits.slice(SHOWN)} />
-            </details>
-          )}
-        </>
-      )}
+        {permits.length > 0 && (
+          <>
+            <h3>Most recent</h3>
+            <PermitList permits={permits.slice(0, SHOWN)} />
+            {permits.length > SHOWN && (
+              <details>
+                <summary>Show {permits.length - SHOWN} more</summary>
+                <PermitList permits={permits.slice(SHOWN)} />
+              </details>
+            )}
+          </>
+        )}
 
-      <footer>
         <p>
           A permit means the city approved the work, not that it has started.
           One project can have several permits. The last few days may be missing
@@ -88,6 +89,9 @@ export default function ChangeCard({
           {data.citywide_without_location > 0 &&
             `Nearby counts leave out permits with no location: ${data.citywide_without_location} citywide in this period.`}
         </p>
+      </More>
+
+      <footer>
         <SourceNote source={source} />
       </footer>
     </section>

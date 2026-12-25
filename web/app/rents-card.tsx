@@ -1,5 +1,5 @@
 import type { ApartmentRents } from "./api";
-import { CardTitle, SourceNote } from "./card-parts";
+import { CardTitle, More, SourceNote } from "./card-parts";
 import { number } from "./what-changed";
 
 const dollars = (rent: number) => `$${number(rent)}`;
@@ -44,45 +44,48 @@ export default function RentsCard({ data }: { data: ApartmentRents }) {
           apartments
         </p>
       )}
+      <p>
+        The middle Seattle tract has a typical rent of {dollars(middle.rent)}.
+      </p>
 
-      <table>
-        <caption>How does that compare?</caption>
-        <thead>
-          <tr>
-            <th scope="col">Measure</th>
-            <th scope="col">This tract</th>
-            <th scope="col">Middle Seattle tract</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(([label, mine, city]) => (
-            <tr key={label}>
-              <th scope="row">{label}</th>
-              <td>{mine ?? "No data"}</td>
-              <td>{city}</td>
+      <More card="rents-title" about="apartment rents">
+        <table>
+          <caption>How does that compare?</caption>
+          <thead>
+            <tr>
+              <th scope="col">Measure</th>
+              <th scope="col">This tract</th>
+              <th scope="col">Middle Seattle tract</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map(([label, mine, city]) => (
+              <tr key={label}>
+                <th scope="row">{label}</th>
+                <td>{mine ?? "No data"}</td>
+                <td>{city}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
 
-      <h3>Typical monthly rent by year</h3>
-      <p className="meta">Not adjusted for inflation.</p>
-      <div className="panels">
-        {tract && (
+        <h3>Typical monthly rent by year</h3>
+        <p className="meta">Not adjusted for inflation.</p>
+        <div className="panels">
+          {tract && (
+            <RentYears
+              title="This tract"
+              years={tract.years.map((one) => [one.year, one.figures?.rent ?? null])}
+              most={most}
+            />
+          )}
           <RentYears
-            title="This tract"
-            years={tract.years.map((one) => [one.year, one.figures?.rent ?? null])}
+            title="Middle Seattle tract"
+            years={citywide.map((one) => [one.year, one.figures.rent])}
             most={most}
           />
-        )}
-        <RentYears
-          title="Middle Seattle tract"
-          years={citywide.map((one) => [one.year, one.figures.rent])}
-          most={most}
-        />
-      </div>
+        </div>
 
-      <footer>
         <p>
           The city describes its rent figure as both a median and an average, so we
           cannot say which it is. Some buildings include homes with rents limited by
@@ -96,6 +99,9 @@ export default function RentsCard({ data }: { data: ApartmentRents }) {
           fill up. The middle is of the {number(middle.tracts)} tracts that have
           figures.
         </p>
+      </More>
+
+      <footer>
         <SourceNote source={source} />
       </footer>
     </section>
