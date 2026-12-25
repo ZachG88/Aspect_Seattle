@@ -957,7 +957,7 @@ function Character({
           </ul>
         </section>
       )}
-      {!loading && likes && <PlacesLike from={selected} likes={likes} onHot={onHot} />}
+      {!loading && likes && <PlacesLike from={selected} likes={likes} />}
     </>
   );
 }
@@ -966,11 +966,9 @@ function Character({
 function PlacesLike({
   from,
   likes: { mine, alike },
-  onHot,
 }: {
   from: Neighborhood;
   likes: Likes;
-  onHot: (name: string | null) => void;
 }) {
   const keys = Object.keys(LIKENESSES) as Likeness[];
   return (
@@ -979,19 +977,20 @@ function PlacesLike({
         Places like this one
       </h3>
       {alike.length === 0 ? (
-        <p>Beyond its neighbors, nowhere in Seattle is quite like {from.name}.</p>
+        <p>
+          {from.name} has its own mix. No place farther away than next door is close
+          to it on food and drink, park, transit and sights all at once.
+        </p>
       ) : (
         <>
-          <ul className="alike" onPointerLeave={() => onHot(null)}>
+          <p className="meta">
+            By food and drink, park, transit and sights. Housing, land use and
+            character are not compared.
+          </p>
+          <ul className="alike">
             {alike.map(({ one, shared }) => (
               <li key={one.name}>
-                <button
-                  type="button"
-                  onClick={() => openNeighborhood(one.name)}
-                  onPointerEnter={() => onHot(one.name)}
-                  onFocus={() => onHot(one.name)}
-                  onBlur={() => onHot(null)}
-                >
+                <button type="button" onClick={() => openNeighborhood(one.name)}>
                   <Shape of={one} />
                   <span>
                     <strong>{breakable(one.name)}</strong>{" "}

@@ -391,11 +391,11 @@ Up to three neighborhoods much like the open one, under "Wander next door" in it
 - **What counts as alike:** line up the city's neighborhoods by one figure. Two are close if they are no more than a quarter of the line apart. They must be close on all four figures. Equal figures share the middle of their places in the line, and figures are compared as they are shown.
 - **Which three:** the ones whose furthest-apart figure is closest, then those closest on all four together, then by name. They are listed in alphabetical order, without a percentage or rank.
 - **Next door:** neighborhoods that touch the open one are left out, because the panel lists them just above.
-- **What they share, in words:** "plenty" or "lots" means that at least two thirds of the others have less, for both places. "Few", "little" and "less than most" mean that at least two thirds have more. If they share only one of these, or only things they lack, it also says what both are near the middle for.
-- **No match:** the page says so. In the 2026-12-24 load, 7 of 94 neighborhoods had none: Industrial District, Meadowbrook, North Beacon Hill, Pinehurst, Riverview, Roosevelt and Whittier Heights.
+- **What they share, in words:** "plenty" or "lots" means that at least two thirds of the others have less, for both places. "Few", "little" and "less than most" mean that at least two thirds have more. If they share only one of these, or only things they lack, it also says what both are near the middle for. If they share none of these, it says only what both are near the middle for, or failing that, "Close on everything we compare".
+- **No match:** the page says so, and names the four figures. In the 2026-12-24 load, 7 of 94 neighborhoods had none: Industrial District, Meadowbrook, North Beacon Hill, Pinehurst, Riverview, Roosevelt and Whittier Heights.
 - **Missing data:** without all four layers, the list is not shown. A neighborhood without one of the figures is not compared.
 
-**Limits:** it compares places in line, not amounts, so two busy places can be close in line and still far apart in number. Fremont and the International District both have more transit than most, but one has 779 trips and the other 4,561. "How they compare" shows every figure. It knows nothing about housing, land use, people or character, so it pairs Harbor Island, which is a port, with Windermere, which is mostly homes.
+**Limits:** it compares places in line, not amounts, so two busy places can be close in line and still far apart in number. Fremont and the International District both have more transit than most, but one has 779 trips and the other 4,561. Harbor Island and Windermere both have less than most, with 0 and 330. "How they compare" shows every figure. It knows nothing about housing, land use, people or character, and the panel says so. That is why it pairs Harbor Island, which is a port, with Windermere, which is mostly homes.
 
 ## Finding a kind of place
 

@@ -5063,6 +5063,7 @@ test("suggests places like the open one, and shows their figures", async ({ page
   await expect(button).toHaveText([
     "Madison Park Both are near the middle of the city for places to eat and drink, park, transit, and sights.",
   ]);
+  await expect(alike(page)).toContainText("Housing, land use and character are not compared.");
   await alike(page).getByText("How they compare").click();
   // 86 restaurants in 1.25 square miles is 69 each. Two viewpoints and a museum.
   await expect(alike(page).getByRole("row")).toHaveText([
@@ -5082,7 +5083,7 @@ test("suggests places like the open one, and shows their figures", async ({ page
 test("says when no place is like the open one", async ({ page }) => {
   await open(page, { path: "/#ballard" });
   await expect(alike(page)).toContainText(
-    "Beyond its neighbors, nowhere in Seattle is quite like Ballard.",
+    "Ballard has its own mix. No place farther away than next door is close to it on food and drink, park, transit and sights all at once.",
   );
 });
 

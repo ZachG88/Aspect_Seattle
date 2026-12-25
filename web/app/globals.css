@@ -2072,7 +2072,7 @@ main:has(.city) {
 .alike {
   display: grid;
   gap: 0.15rem;
-  margin: 0 -0.6rem;
+  margin: 0.35rem -0.6rem 0;
   padding: 0;
   list-style: none;
 }
