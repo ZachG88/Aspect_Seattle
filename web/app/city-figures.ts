@@ -59,11 +59,11 @@ export const BUSINESS_COLORS = [
 
 /** One scale for every kind of home, so the map can compare them. */
 export const PRICE_COLORS = [
-  { atLeast: 0, color: GREENS[0], label: "Under $600,000" },
-  { atLeast: 600_000, color: GREENS[1], label: "$600,000 to $799,999" },
-  { atLeast: 800_000, color: GREENS[2], label: "$800,000 to $999,999" },
-  { atLeast: 1_000_000, color: GREENS[3], label: "$1 million to $1,249,999" },
-  { atLeast: 1_250_000, color: GREENS[4], label: "$1.25 million or more" },
+  { atLeast: 0, color: GREENS[0], label: "Under $600K" },
+  { atLeast: 600_000, color: GREENS[1], label: "$600K to $799K" },
+  { atLeast: 800_000, color: GREENS[2], label: "$800K to $999K" },
+  { atLeast: 1_000_000, color: GREENS[3], label: "$1M to $1.249M" },
+  { atLeast: 1_250_000, color: GREENS[4], label: "$1.25M or more" },
 ];
 
 /** To the nearest thousand: the last digits of a median mean nothing. */

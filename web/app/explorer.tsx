@@ -370,6 +370,8 @@ export default function Explorer() {
   const homes = reports && "data" in reports.homes ? reports.homes.data : null;
 
   const choosing = areas.length > 0 || (matches.length > 1 && !matches.includes(place!));
+  /** The page forgets the address on a reload, and when it starts over. */
+  const forgotten = hash === ADDRESS && !place && !waiting && !error && !choosing;
   const canUndo =
     cleared.length > 0 && (!started || comparing) && !error && !choosing && !waiting;
   let status = "";
@@ -377,6 +379,8 @@ export default function Explorer() {
   else if (areas.length) status = "More than one neighborhood matches. Choose yours.";
   else if (choosing) status = "More than one address matches. Choose yours.";
   else if (waiting) status = "Loading…";
+  else if (forgotten)
+    status = "This page forgets an address when it reloads or starts over. Search for it again.";
   else if (canUndo)
     status = `Your comparison of ${cleared.length} ${cleared.length === 1 ? "place" : "places"} was cleared.`;
   else if (comparing)
@@ -411,7 +415,7 @@ export default function Explorer() {
   // Anything else is said on the page too, or is over in a moment.
   const statusClass = comparing
     ? "found"
-    : error || choosing || canUndo
+    : error || choosing || forgotten || canUndo
       ? "found strip"
       : matches.length > 1
         ? "found strip chosen"
@@ -594,8 +598,8 @@ export default function Explorer() {
   const welcome = !started && !dismissed && (
     <section className="welcome" aria-label="About this site">
       <p>
-        Click a neighborhood to see what is changing there, or search for an
-        address.
+        Choose a neighborhood on the map to see what is changing there, or search
+        for an address.
       </p>
       <button
         type="button"

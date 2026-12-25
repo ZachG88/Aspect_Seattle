@@ -705,7 +705,7 @@ export default function City({
           {selected && (
             <p>
               Part of {areaName(selected)}.{" "}
-              {number(Math.round(selected.square_miles * 10) / 10)} square{" "}
+              {number(Math.round(selected.square_miles * 10) / 10)}&nbsp;square{" "}
               {Math.round(selected.square_miles * 10) === 10 ? "mile" : "miles"}.
             </p>
           )}
@@ -1109,7 +1109,7 @@ function Legend({
           </li>
         ))}
       </ul>
-      <p>
+      <p className="aside">
         Each shape is a neighborhood. <span className="hover">Hover or zoom</span>
         <span className="touch">Zoom</span> in for names.
       </p>

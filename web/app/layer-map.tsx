@@ -117,11 +117,11 @@ const CALL_COLOR = "#84475f";
 const LAND = "#f2f3f0";
 /** How dark each range is, by its lowest count. Pale, so streets still show. */
 const CALL_RANGES = [
-  { atLeast: 20, label: "20 to 49", opacity: 0.08 },
-  { atLeast: 50, label: "50 to 99", opacity: 0.16 },
-  { atLeast: 100, label: "100 to 199", opacity: 0.24 },
-  { atLeast: 200, label: "200 to 499", opacity: 0.32 },
-  { atLeast: 500, label: "500 or more", opacity: 0.4 },
+  { atLeast: 20, label: "20 to 49", opacity: 0.11 },
+  { atLeast: 50, label: "50 to 99", opacity: 0.19 },
+  { atLeast: 100, label: "100 to 199", opacity: 0.27 },
+  { atLeast: 200, label: "200 to 499", opacity: 0.35 },
+  { atLeast: 500, label: "500 or more", opacity: 0.43 },
 ];
 
 /** Corners of a square, as the map library wants them. */
@@ -214,6 +214,7 @@ export default function LayerMap(props: Props) {
   const { latitude, longitude, radiusMiles, permits, streets, calls, stops, routes, stations, parks, places } =
     props;
   const container = useRef<HTMLDivElement>(null);
+  const choices = useRef<HTMLFieldSetElement>(null);
   const [ready, setReady] = useState<maplibregl.Map | null>(null);
   const [failed, setFailed] = useState(false);
   const popup = useRef<maplibregl.Popup | null>(null);
@@ -643,9 +644,19 @@ export default function LayerMap(props: Props) {
     setShops(ready, topic === "shops" ? area : null);
   }, [ready, topic, latitude, longitude, radiusMiles]);
 
+  // On a phone the topics are one row to swipe, and the chosen one can be past
+  // its end. Only the row moves, never the page.
+  useEffect(() => {
+    const row = choices.current!;
+    const chosen = row.querySelector("label:has(:checked)");
+    if (!chosen) return;
+    const [all, one] = [row.getBoundingClientRect(), chosen.getBoundingClientRect()];
+    row.scrollLeft += one.left + one.width / 2 - (all.left + all.width / 2);
+  }, [topic]);
+
   return (
     <>
-      <fieldset className="pills">
+      <fieldset className="pills" ref={choices}>
         <legend>On the map</legend>
         {topics.map((one) => (
           <label key={one}>

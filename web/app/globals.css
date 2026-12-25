@@ -310,12 +310,10 @@ a.button:hover {
   border-radius: 10px;
 }
 
+/* "30 days" says enough, and Safari cannot put the word in line with it. */
 .period legend {
-  float: left;
-  padding: 0 0.5rem;
-  color: var(--soft);
-  font-size: 0.9rem;
-  font-weight: 400;
+  position: absolute;
+  clip-path: inset(50%);
 }
 
 .period label {
@@ -1377,7 +1375,7 @@ main:has(.city) {
 
 .legend-box ul {
   display: flex;
-  gap: 2px;
+  gap: 5px;
   margin: 0.4rem 0 0;
   padding: 0;
   list-style: none;
@@ -1802,6 +1800,20 @@ main:has(.city) {
     font-size: 1.1rem;
   }
 
+  /* Two lines rather than under the links. */
+  .top h1 a {
+    line-height: 1.1;
+    white-space: normal;
+  }
+
+  .top h1 .mark {
+    flex: none;
+  }
+
+  .top nav a {
+    padding: 0 0.5rem;
+  }
+
   .period {
     width: 100%;
   }
@@ -1812,11 +1824,6 @@ main:has(.city) {
 
   .period span {
     padding: 0 0.2rem;
-  }
-
-  .period legend {
-    position: absolute;
-    clip-path: inset(50%);
   }
 }
 
@@ -2801,14 +2808,16 @@ main:has(.play) {
 @media (max-width: 40rem) {
   /* One row to swipe, so the figures start sooner. The page's own margins are
      given back, so a cut-off button shows that there are more. */
-  .jump {
+  :is(.jump, .pills) {
     flex-wrap: nowrap;
+    min-width: 0;
     margin-inline: -1rem;
     padding: 0.25rem 1rem;
     overflow-x: auto;
   }
 
-  .jump button {
+  .jump button,
+  .pills label {
     flex: none;
   }
 
