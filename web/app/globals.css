@@ -623,6 +623,12 @@ footer {
   vertical-align: -0.05rem;
 }
 
+.key .swatch.disc {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+}
+
 .key .striped {
   border: 1px dashed var(--soft);
   background: repeating-linear-gradient(45deg, var(--paper) 0 3px, var(--edge) 3px 4px);
@@ -1228,6 +1234,94 @@ main:has(.city) {
   pointer-events: none;
 }
 
+/* Written on the map. What is under it still answers the pointer. */
+.price-tag {
+  display: grid;
+  max-width: 8rem;
+  color: var(--soft);
+  font-size: 0.8rem;
+  line-height: 1.2;
+  text-align: center;
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff;
+  pointer-events: none;
+}
+
+.price-tag strong {
+  font-size: 1rem;
+}
+
+.price-tag.here {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.price-tag.here strong {
+  font-size: 1.9rem;
+  letter-spacing: -0.02em;
+}
+
+/* A mall can hold many shops at one spot. */
+.map .maplibregl-popup-content {
+  max-height: 17rem;
+  padding: 0.75rem 2rem 0.75rem 0.9rem;
+  overflow: auto;
+  border-radius: 10px;
+  box-shadow: 0 2px 14px rgb(18 48 58 / 28%);
+}
+
+.map .tip .maplibregl-popup-content {
+  padding: 0.5rem 0.75rem;
+}
+
+.map .maplibregl-popup-content p {
+  margin: 0.15rem 0 0.6rem;
+}
+
+.map .maplibregl-popup-content p:last-child {
+  margin-bottom: 0;
+}
+
+.map .maplibregl-popup-close-button {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  color: var(--ink);
+  font-size: 1.25rem;
+}
+
+/* A phone's map is small, so the key keeps to what the colors mean. */
+@media (max-width: 40rem) {
+  .legend-box .aside {
+    display: none;
+  }
+
+  .price-tag.here strong {
+    font-size: 1.4rem;
+  }
+}
+
+.card-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.card-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.8rem;
+  color: var(--accent);
+  background: var(--tint);
+  border-radius: 999px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.card-links a:hover {
+  text-decoration: underline;
+}
+
 .tabs,
 .legend-box {
   position: absolute;
@@ -1286,6 +1380,27 @@ main:has(.city) {
   height: 0.7rem;
   margin-bottom: 0.2rem;
   border: 1px solid var(--edge);
+}
+
+.legend-box .color-key {
+  flex-wrap: wrap;
+  gap: 0.15rem 0.9rem;
+}
+
+.legend-box .color-key li {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+}
+
+.legend-box .color-key li span {
+  width: 0.6rem;
+  height: 0.6rem;
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
 }
 
 .legend-box p {

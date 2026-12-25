@@ -12,6 +12,11 @@ import {
 } from "react";
 import {
   type AreaAttraction,
+  type AreaPark,
+  getAreaParks,
+  getAreaPermits,
+  KINDS,
+  type Permit,
   type BusinessCounts,
   type BusinessKind,
   BUSINESSES,
@@ -72,6 +77,7 @@ import {
   PRICE_COLORS,
   priceShade,
   type Shade,
+  shortDollars,
   areaName,
   slug,
   TRIP_COLORS,
@@ -84,7 +90,9 @@ import { PARK_ROWS, PARKS_CAVEAT } from "./parks-card";
 import Finder from "./finder";
 import { findHash, findPlaces, type Match, rules, type Want } from "./find";
 import { type Dot, dotsFor, isInside, middleOf, viewOf } from "./quiet-map";
+import type { Things } from "./real-things";
 import Shape from "./shape";
+import { BUSINESS_KINDS, SHOP_COLORS } from "./shop-dots";
 import { summarizeNeighborhood } from "./summary";
 import {
   CALLS_CAVEAT,
@@ -168,9 +176,6 @@ const KEYS: Measure[] = [
   "building_permits",
 ];
 
-/** While they load, so the neighborhood is not tinted first. */
-const NO_DOTS: Dot[] = [];
-
 /** What to call the figures on show: the kind picked, or the whole measure. */
 function titleOf(measure: Measure, kind: string | null) {
   const { title } = MEASURES[measure];
@@ -186,6 +191,14 @@ const ORDERS: Partial<Record<Measure, [string, string]>> = {
   attractions: ["Most places", "Fewest places"],
   businesses: ["Most per square mile", "Fewest per square mile"],
   homes: ["Highest price", "Lowest price"],
+};
+
+/** What was last loaded to draw in a neighborhood, and what it was for. */
+type Items = {
+  name: string;
+  topic: Measure;
+  days: number;
+  found: Loaded<{ parks: AreaPark[] } | { permits: Permit[] }>;
 };
 
 export type CityData = {
@@ -326,6 +339,7 @@ export default function City({
   const [blocks, setBlocks] = useState<
     { name: string; days: number; found: Loaded<StreetSquares> } | null
   >(null);
+  const [items, setItems] = useState<Items | null>(null);
   const [expanded, setExpanded] = useState(false);
   const title = useRef<HTMLHeadingElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -433,6 +447,50 @@ export default function City({
     return dotsFor(counted, blocksHere.days);
   }, [dotted, blocksHere, kind]);
 
+  // The parks or permits in the open neighborhood. Places come with their counts.
+  const area = !wants && selected ? selected.name : null;
+  const wanted = area && (measure === "parks" || measure === "building_permits") ? measure : null;
+  useEffect(() => {
+    if (!area || !wanted) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const keep = (found: Items["found"]) => {
+      if (!signal.aborted) setItems({ name: area, topic: wanted, days, found });
+    };
+    if (wanted === "parks") getAreaParks(area, signal).then(keep);
+    else getAreaPermits(area, days, signal).then(keep);
+    return () => controller.abort();
+  }, [area, wanted, days]);
+
+  const itemsHere =
+    items && items.name === area && items.topic === wanted && (wanted === "parks" || items.days === days)
+      ? items
+      : null;
+  const things = useMemo((): Things | null => {
+    if (!area) return null;
+    if (measure === "attractions")
+      return sights && { topic: measure, places: sights.neighborhoods[area] ?? [] };
+    if (!itemsHere || !("data" in itemsHere.found)) return null;
+    const found = itemsHere.found.data;
+    return "parks" in found
+      ? { topic: "parks", parks: found.parks }
+      : {
+          topic: "building_permits",
+          permits: found.permits.filter((permit) => !kind || permit.kind === kind),
+        };
+  }, [area, measure, sights, itemsHere, kind]);
+
+  /** The open neighborhood's price and the ones around it, to write on the map. */
+  const prices = useMemo(() => {
+    if (!area || measure !== "homes" || !homes) return null;
+    return Object.fromEntries(
+      Object.keys(homes.neighborhoods).map((one) => {
+        const price = pickArea(homes, one, kind)?.median_price;
+        return [one, price ? shortDollars(price) : "Too few sales"];
+      }),
+    );
+  }, [area, measure, homes, kind]);
+
   // Opening or closing a neighborhood or the finder moves the keyboard to its title.
   const name = selected?.name ?? null;
   const shown = name ?? (wants ? FINDER : null);
@@ -508,7 +566,10 @@ export default function City({
             shades={shades}
             selected={name}
             hot={hot}
-            dots={dots ?? (dotted && !blocksHere ? NO_DOTS : null)}
+            dots={dots}
+            things={things}
+            shops={!wants && measure === "businesses"}
+            prices={prices}
             routes={
               !wants && measure === "transit" && lines && "data" in lines
                 ? lines.data.routes
@@ -516,7 +577,7 @@ export default function City({
             }
             stations={
               !wants && measure === "fire_calls" && stations && "data" in stations
-                ? stations.data.stations
+                ? stations.data
                 : null
             }
             onSelect={openNeighborhood}
@@ -566,19 +627,35 @@ export default function City({
             open={name ? shades[name] : null}
             dots={dots}
           >
-            {blocksHere &&
-              "error" in blocksHere.found &&
-              `Busiest blocks: ${blocksHere.found.error}`}
+            {blocksHere && "error" in blocksHere.found && (
+              <p>Busiest blocks: {blocksHere.found.error}</p>
+            )}
             {measure === "transit" &&
               lines &&
-              ("error" in lines
-                ? `Route lines: ${lines.error}`
-                : lines.data.routes.length > 0 && <RouteKey />)}
-            {measure === "fire_calls" &&
-              stations &&
-              ("error" in stations
-                ? `Fire stations: ${stations.error}`
-                : "Small houses mark fire stations.")}
+              ("error" in lines ? (
+                <p>Route lines: {lines.error}</p>
+              ) : (
+                lines.data.routes.length > 0 && (
+                  <p>
+                    <RouteKey />
+                  </p>
+                )
+              ))}
+            {measure === "fire_calls" && stations && (
+              <p>
+                {"error" in stations
+                  ? `Fire stations: ${stations.error}`
+                  : "Small houses mark fire stations."}
+                {name && " Single calls are never shown, to protect the people in them."}
+              </p>
+            )}
+            {selected && (
+              <ThingsKey
+                measure={measure}
+                things={things}
+                error={itemsHere && "error" in itemsHere.found ? itemsHere.found.error : null}
+              />
+            )}
           </Legend>
         )}
       </div>
@@ -903,7 +980,7 @@ function Legend({
               ? "A bigger dot means more requests. Select one for its count."
               : "No block stands out in this period."}
         </p>
-        {children && <p>{children}</p>}
+        {children}
       </div>
     );
   const [title, keys] =
@@ -940,8 +1017,72 @@ function Legend({
           {measure === "fire_calls" && ", or hidden"}.
         </p>
       )}
-      {children && <p>{children}</p>}
+      {children}
     </div>
+  );
+}
+
+/** What is drawn in the open neighborhood, and what selecting it does. */
+function ThingsKey({
+  measure,
+  things,
+  error,
+}: {
+  measure: Measure;
+  /** Null while they load, and for topics that draw none. */
+  things: Things | null;
+  error: string | null;
+}) {
+  if (error)
+    return (
+      <p>
+        {MEASURES[measure].tab} on the map: {error}
+      </p>
+    );
+  if (measure === "homes")
+    return (
+      <p className="aside">
+        Homes sold in the last year, here and next door. Single sales are not shown.
+      </p>
+    );
+  if (measure === "businesses")
+    return (
+      <>
+        <ColorKey
+          keys={BUSINESS_KINDS.map((kind) => [SHOP_COLORS[kind], BUSINESSES[kind]])}
+        />
+        <p className="aside">
+          The dots come from OpenStreetMap, so they can differ from the count.
+          Select one for a link.
+        </p>
+      </>
+    );
+  if (things?.topic === "parks" && things.parks.length > 0)
+    return <p className="aside">Select a park to see what it has.</p>;
+  if (things?.topic === "attractions" && things.places.length > 0)
+    return <p className="aside">Select a place for its hours or a link.</p>;
+  if (things?.topic === "building_permits")
+    return things.permits.length ? (
+      <>
+        <ColorKey keys={Object.values(KINDS).map(({ color, label }) => [color, label])} />
+        <p className="aside">Each dot is a permit. Select one for its address.</p>
+      </>
+    ) : (
+      <p>No permits in this period.</p>
+    );
+  return null;
+}
+
+function ColorKey({ keys }: { keys: [color: string, label: string][] }) {
+  return (
+    <ul className="color-key">
+      {keys.map(([color, label]) => (
+        <li key={label}>
+          <span style={{ background: color }} aria-hidden="true" />
+          {label}
+        </li>
+      ))}
+    </ul>
   );
 }
 

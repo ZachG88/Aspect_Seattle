@@ -258,17 +258,35 @@ export function addStations(map: maplibregl.Map) {
       "icon-allow-overlap": true,
       "icon-ignore-placement": true,
       "icon-size": ["interpolate", ["linear"], ["zoom"], 10, 0.55, 14, 0.9],
+      ...(map.getStyle().glyphs && {
+        "text-field": ["get", "text"],
+        "text-font": LABEL_FONT,
+        "text-size": 12.5,
+        "text-anchor": "left",
+        "text-offset": [1, 0],
+        "text-optional": true,
+      }),
+    },
+    paint: {
+      "text-color": STATION_COLOR,
+      "text-halo-color": "#ffffff",
+      "text-halo-width": 1.6,
     },
   });
 }
 
-export function setStations(map: maplibregl.Map, stations: FireStation[]) {
+export function setStations(
+  map: maplibregl.Map,
+  stations: FireStation[],
+  /** Written beside each one. Too much for a map of the whole city. */
+  named = false,
+) {
   setData(
     map,
     "stations",
-    stations.map(({ latitude, longitude }, index) => ({
+    stations.map(({ number, latitude, longitude }, index) => ({
       type: "Feature",
-      properties: { index },
+      properties: { index, text: named ? `Fire Station ${number}` : "" },
       geometry: { type: "Point", coordinates: [longitude, latitude] },
     })),
   );

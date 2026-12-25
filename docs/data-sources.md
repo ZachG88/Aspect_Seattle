@@ -447,6 +447,18 @@ We tested this on that load for this year and all five past years, by working ou
 - This only decides what is drawn. No count changes, and the cards still count every request.
 - A dot's size grows with the square root of its count, between a smallest and a largest size, and allows for the period. The same count gives the same dot in every place.
 
+**What an open neighborhood's map draws:** the real things behind each topic, inside a plain outline. Color shading is only on the map of all of Seattle, where neighborhoods are compared. Zach asked for this on 2026-12-24.
+
+- **Home prices:** the median price, written on the neighborhood and on the others in view, or "Too few sales". Single sales are never shown, and the map uses only the medians on the page.
+- **Parks:** the outline of each park that the panel counts, small ones included.
+- **Places to visit:** each place in the panel's list. Its card links to the place's own site when our list has one.
+- **Permits:** each permit that the panel counts, for the period chosen, including any up to 25 meters outside the outline. Its card links to the city's record. The city publishes these permits one by one, and an address's page already lists them.
+- **Transit:** routes and their stops. **Street requests:** the busiest blocks, as above.
+- **Fire and medical:** the stations only. Single calls are not shown and the card says so.
+- **Shops:** see [shops on the maps](#shops-on-the-maps).
+
+In the 2026-12-23 load, the parks and permits drawn matched the panel's counts in all 94 neighborhoods.
+
 ## Fire stations
 
 Checked 2026-12-23. The maps mark each station with its number and address. They are places only: no figure uses them, and a station's position says nothing about how fast help arrives.
@@ -581,6 +593,16 @@ Checked 2026-12-23. The card, the main map and the comparison count everyday pla
 - **Per square mile:** the map colors all kinds together for each square mile, rounded to a whole number, because neighborhoods differ so much in size. The area includes any lake inside the outline. The middle neighborhood has 29 in all and 36 per square mile. Pike-Market, which is tiny, has the most: 2,938.
 - **No past years:** the list shows licenses as they are now.
 
+### Shops on the maps
+
+Checked 2026-12-24. The dots under Shops, on the maps of a neighborhood and of an address, come from [OpenStreetMap](https://www.openstreetmap.org/copyright), not from the city's licenses. Zach chose this, because the dots show a name when pointed at, and licenses hold a business's legal name.
+
+- **Source:** the `poi` layer of the [map background](#address-search), in the tiles the visitor's browser already loads from OpenFreeMap. We store none of it. OpenStreetMap's data is under the Open Database License, and the map credits it.
+- **They differ from the counts.** Volunteers keep OpenStreetMap, so it can miss a shop or still have a closed one. The map says that the dots come from there. No count uses them.
+- **Kinds:** the same five as the counts, sorted by OpenStreetMap's own type. Services such as salons are left out, as are places with no name. The list is in `web/app/shop-dots.ts`.
+- **Links:** the tiles hold no website, so a shop's card links to Google Maps and Apple Maps.
+- **If the background fails,** there are no dots, and the counts still show.
+
 ## Address search
 
 Checked 2026-12-23. Search runs on our own server, so a typed address is never sent to another service. It uses two City of Seattle datasets, both free and with no key.
@@ -592,6 +614,8 @@ Checked 2026-12-23. Search runs on our own server, so a typed address is never s
 - **Limits:** a house number that is not in the list is not found, and street crossings are not supported. New addresses appear once the city adds them and we refresh.
 
 **Map background:** [OpenFreeMap](https://openfreemap.org/tos/), free with no key. It comes "as-is" and may stop without notice. A visitor's browser contacts it directly, so OpenFreeMap can see their IP address and which part of the map they view, but not the address they typed. If it fails, the site still shows the card and the list. The map credits OpenFreeMap, OpenMapTiles and OpenStreetMap.
+
+**Links to other maps:** the card of a shop, park or place can link to Google Maps and Apple Maps. Nothing is sent to either unless a visitor selects the link. The link then holds that place's name and point, never the address searched, and tells the other site nothing about the page it came from.
 
 **What we keep about searches:** neither the address nor the result. The address is sent to us in the body of a request, not its URL, so server logs do not include it by default. **Before launch:** `/v1/building-permits`, `/v1/street-conditions`, `/v1/fire-calls`, `/v1/transit`, `/v1/changes`, `/v1/parks`, `/v1/attractions`, `/v1/businesses`, `/v1/home-sales`, `/v1/rents` and `/v1/homes-for-sale` take coordinates in their URLs. After a search those point to the address, and server logs record them beside the visitor's IP address by default. Turn off or trim those logs, and limit how often one visitor can search.
 

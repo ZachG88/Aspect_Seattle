@@ -12,6 +12,8 @@ import psycopg
 from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import AfterValidator, BaseModel
 
+from api import building_permits
+from api.building_permits import Permit
 from api.changes import LAYERS, PERIOD_DAYS, LayerKey, relative_change
 from api.comparison import (
     PAST_YEARS,
@@ -20,11 +22,13 @@ from api.comparison import (
     average,
     bounds,
     is_loaded,
+    known_neighborhood,
     load_source,
     snapshot,
 )
 from api.hiding import Cell, hidden_cells
 from api.transit import Citywide, Measures, Service, citywide, service
+from ingest.neighborhoods import EDGE_METERS, METRIC
 
 router = APIRouter(prefix="/neighborhoods")
 
@@ -103,6 +107,12 @@ class NeighborhoodTransit(Measures):
 class Transit(Service):
     citywide: Citywide
     neighborhoods: dict[str, NeighborhoodTransit]
+
+
+class PermitsInArea(BaseModel):
+    source: Source
+    period: Period
+    permits: list[Permit]
 
 
 def _known_period(days: int) -> int:
@@ -188,6 +198,52 @@ def transit() -> Transit:
                 ).fetchall()
             },
         )
+
+
+@router.get("/permits")
+def permits(
+    name: Annotated[str, Query()],
+    days: Annotated[int, Query(ge=1, le=365)] = 90,
+) -> PermitsInArea:
+    """The permits that count in one neighborhood, the newest first.
+
+    One just outside every outline counts in the nearest neighborhood. On a
+    shared border, it counts for the first name in the alphabet.
+    """
+    with snapshot() as cur:
+        known_neighborhood(cur, name)
+        source, period, _ = load_source(
+            cur, building_permits.KEY, building_permits.NOT_LOADED, days
+        )
+        # Compiling this query takes longer than running it.
+        cur.execute("SET LOCAL jit = off")
+        rows = cur.execute(
+            f"""
+            WITH area AS MATERIALIZED (
+                SELECT name, ST_Transform(outline::geometry, {METRIC}) AS outline
+                FROM neighborhood
+            ), permit AS MATERIALIZED (
+                SELECT *, ST_Transform(location::geometry, {METRIC}) AS spot
+                FROM source_record
+                WHERE dataset_key = %(key)s AND location IS NOT NULL
+                  AND occurred_at >= %(start)s AND occurred_at < %(end)s
+            ), close_by AS MATERIALIZED (
+                SELECT permit.* FROM permit JOIN area ON name = %(name)s
+                WHERE ST_DWithin(outline, spot, {EDGE_METERS})
+            )
+            SELECT {building_permits.PERMIT_SQL}
+            FROM close_by
+            WHERE %(name)s = (
+                SELECT name FROM area WHERE ST_DWithin(outline, spot, {EDGE_METERS})
+                ORDER BY ST_Distance(outline, spot), name LIMIT 1
+            )
+            ORDER BY occurred_at DESC, source_id
+            """,
+            {"name": name} | bounds(building_permits.KEY, period),
+        ).fetchall()
+    return PermitsInArea(
+        source=source, period=period, permits=[Permit(**row) for row in rows]
+    )
 
 
 def _areas(cur: psycopg.Cursor) -> dict[str, float]:

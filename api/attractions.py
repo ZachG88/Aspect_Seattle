@@ -74,12 +74,12 @@ class AreaPlace(BaseModel):
     website: str | None
     open: str | None
     """Days or months, when the place is open only on some."""
+    latitude: float
+    longitude: float
 
 
 class Place(AreaPlace):
     miles: float
-    latitude: float
-    longitude: float
 
 
 class Attractions(BaseModel):
@@ -232,11 +232,11 @@ def _by_neighborhood(
             FROM neighborhood
         ), place AS MATERIALIZED (
             SELECT
-                dataset_key AS kind, attributes,
+                dataset_key AS kind, attributes, location,
                 ST_Transform(location::geometry, {METRIC}) AS spot
             FROM source_record WHERE dataset_key = ANY (%(kinds)s)
         ), counted AS (
-            SELECT place.kind, attributes, nearest.name AS neighborhood
+            SELECT place.kind, attributes, location, nearest.name AS neighborhood
             FROM place CROSS JOIN LATERAL (
                 SELECT name FROM area
                 WHERE ST_DWithin(outline, spot, {EDGE_METERS})
@@ -248,7 +248,9 @@ def _by_neighborhood(
             attributes ->> 'name' AS name,
             attributes ->> 'address' AS address,
             attributes ->> 'website' AS website,
-            attributes ->> 'open' AS open
+            attributes ->> 'open' AS open,
+            ST_Y(location::geometry) AS latitude,
+            ST_X(location::geometry) AS longitude
         FROM area LEFT JOIN counted ON neighborhood = area.name
         ORDER BY
             area.name, array_position(%(kinds)s, kind),

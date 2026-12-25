@@ -124,15 +124,18 @@ export type ParkMeasures = {
   restrooms: number;
 };
 
-export type Park = {
+export type AreaPark = {
   name: string;
-  /** In a straight line to its edge. 0 inside it. */
-  miles: number;
   /** Under a quarter acre. */
   small: boolean;
   /** Null when the city does not say what is there. */
   features: string[] | null;
   outline: { type: "MultiPolygon"; coordinates: number[][][][] };
+};
+
+export type Park = AreaPark & {
+  /** In a straight line to its edge. 0 inside it. */
+  miles: number;
 };
 
 export type Parks = {
@@ -189,7 +192,7 @@ export const PARK_FEATURES: Record<string, string> = {
 };
 
 /** What is in a park, in words. */
-export function describePark({ features }: Park) {
+export function describePark({ features }: Pick<AreaPark, "features">) {
   if (features === null) return "The city does not list what is here.";
   const names = Object.keys(PARK_FEATURES)
     .filter((key) => features.includes(key))
@@ -284,13 +287,11 @@ export type AreaAttraction = {
   website: string | null;
   /** Days or months, when it is open only on some. */
   open: string | null;
-};
-
-export type Attraction = AreaAttraction & {
-  miles: number;
   latitude: number;
   longitude: number;
 };
+
+export type Attraction = AreaAttraction & { miles: number };
 
 export type Attractions = {
   radius_miles: number;
@@ -660,6 +661,20 @@ export const getFireStations = (signal: AbortSignal) =>
 
 export const getNeighborhoodParks = (signal: AbortSignal) =>
   load<NeighborhoodParks>("/v1/neighborhoods/parks", signal);
+
+/** The parks that count in one neighborhood, to draw. */
+export const getAreaParks = (name: string, signal: AbortSignal) =>
+  load<{ parks: AreaPark[] }>(
+    `/v1/neighborhoods/parks/outlines?${new URLSearchParams({ name })}`,
+    signal,
+  );
+
+/** The permits that count in one neighborhood, to draw. */
+export const getAreaPermits = (name: string, days: number, signal: AbortSignal) =>
+  load<{ period: Period; permits: Permit[] }>(
+    `/v1/neighborhoods/permits?${new URLSearchParams({ name, days: String(days) })}`,
+    signal,
+  );
 
 export const getNeighborhoodAttractions = (signal: AbortSignal) =>
   load<NeighborhoodAttractions>("/v1/neighborhoods/attractions", signal);

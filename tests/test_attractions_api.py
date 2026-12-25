@@ -242,6 +242,8 @@ def test_lists_the_places_in_each_neighborhood(conn, places):
         "address": "1 TEST ST",
         "website": "https://example.org/visit",
         "open": "Sundays",
+        "latitude": 47.601,
+        "longitude": -122.33,
     }
     assert [kind["key"] for kind in body["kinds"]] == [
         "museums_and_sights",
