@@ -834,6 +834,10 @@ async function search(page: Page, text = "1 Pine St") {
   await page.keyboard.press("Enter");
 }
 
+/** Shows the tables, charts and notes on an address's cards, closed at first. */
+const openTopics = (page: Page) =>
+  page.getByRole("button", { name: "Open every topic" }).click();
+
 const mapOf = (page: Page) =>
   page.getByRole("region", { name: /Map of permits/ });
 
@@ -881,6 +885,7 @@ test("shows each number with its comparison, dates and source", async ({
 }) => {
   const asked = await open(page);
   await search(page);
+  await openTopics(page);
   await expect(message(page).first()).toContainText(PINE.address);
   expect(asked).toEqual([
     { latitude: "47.6", longitude: "-122.33", radius_miles: "0.5", days: "90" },
@@ -912,6 +917,7 @@ test("shows each number with its comparison, dates and source", async ({
 test("lists ten permits and the rest on request", async ({ page }) => {
   await open(page);
   await search(page);
+  await openTopics(page);
   await expect(card(page).getByRole("listitem").filter({ hasText: "P9 TEST ST" })).toContainText(
     "Addition or alteration, issued Dec 1, 2026. Status: Issued",
   );
@@ -1074,6 +1080,7 @@ test("says so when the latest update failed or there is no past data", async ({
     },
   });
   await search(page);
+  await openTopics(page);
   await expect(card(page)).toContainText("latest update failed");
   await expect(card(page).getByRole("row", { name: /Nearby/ })).toHaveText(
     "Nearby12No data",
@@ -1164,6 +1171,7 @@ test("shows street requests with their comparisons, limits and source", async ({
   await open(page);
   const request = page.waitForRequest("**/v1/street-conditions?*");
   await search(page);
+  await openTopics(page);
   expect(Object.fromEntries(new URL((await request).url()).searchParams)).toEqual({
     latitude: "47.6",
     longitude: "-122.33",
@@ -1234,6 +1242,7 @@ test("shows fire and medical totals with their comparison and limits", async ({
   });
   await open(page);
   await search(page);
+  await openTopics(page);
   const fire = fireCard(page);
   await expect(fire).toContainText("3,214 fire and medical calls within 0.5 miles");
   await expect(fire).toContainText("Sep 23, 2026 to Dec 21, 2026");
@@ -1458,6 +1467,7 @@ test("shows each transit measure beside the middle address, with its dates and s
     },
   });
   await search(page);
+  await openTopics(page);
   await expect(transitCard(page)).toContainText(
     "1,630 scheduled trips you can board within 0.5 miles on a typical weekday",
   );
@@ -1492,6 +1502,7 @@ test("shows each transit measure beside the middle address, with its dates and s
 test("lists ten routes, and the other routes and the stops on request", async ({ page }) => {
   await open(page);
   await search(page);
+  await openTopics(page);
   await expect(
     transitCard(page).getByRole("listitem").filter({ hasText: "D Line" }).first(),
   ).toContainText(
@@ -1514,6 +1525,7 @@ test("gives both days for a route whose Saturday and Sunday differ a lot", async
     transit: (r) => r.fulfill({ json: { ...TRANSIT, routes: [uneven] } }),
   });
   await search(page);
+  await openTopics(page);
   await expect(
     transitCard(page).getByRole("listitem").filter({ hasText: "G Line" }),
   ).toContainText(
@@ -1604,6 +1616,7 @@ test("shows places to visit beside the middle address, with their sources", asyn
 }) => {
   await open(page);
   await search(page);
+  await openTopics(page);
   const card = placesCard(page);
   await expect(card).toContainText("3 places to visit within 0.5 miles");
   await expect(card).toContainText("The middle Seattle address has 1.");
@@ -1646,6 +1659,7 @@ test("keeps a long list of places short until asked", async ({ page }) => {
       route.fulfill({ json: { ...ATTRACTIONS, nearby: 9, places } }),
   });
   await search(page);
+  await openTopics(page);
   const card = placesCard(page);
   await expect(card.getByText("Library 7")).toBeVisible();
   await expect(card.getByText("Library 8")).toBeHidden();
@@ -1729,6 +1743,7 @@ const businessesCard = (page: Page) =>
 test("counts shops and restaurants beside the middle address", async ({ page }) => {
   await open(page);
   await search(page);
+  await openTopics(page);
   const card = businessesCard(page);
   await expect(card.locator(".headline")).toHaveText(
     "1,166 shops, restaurants and bars within 0.5 miles",
@@ -1766,6 +1781,7 @@ test("shows shops and restaurants before there is anything to compare with", asy
       }),
   });
   await search(page);
+  await openTopics(page);
   const card = businessesCard(page);
   await expect(card.locator(".headline")).toHaveText(
     "1 shop, restaurant or bar within 0.5 miles",
@@ -2211,6 +2227,7 @@ test("keeps the chosen topic when the period changes, and closes the popup of an
 test("draws each year's count to scale, with the past average", async ({ page }) => {
   await open(page);
   await search(page);
+  await openTopics(page);
   const years = card(page).getByRole("group", { name: "Nearby permits, by year" });
   await expect(card(page)).toContainText("90 days ending Dec 20 of each year");
   await expect(years.getByRole("listitem")).toHaveText(["202612", "20257", "20248"]);
@@ -2227,6 +2244,7 @@ test("shows every bar in high contrast mode", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
   await open(page);
   await search(page);
+  await openTopics(page);
   const years = card(page).getByRole("group", { name: "Nearby permits, by year" });
   await expect(years.getByRole("listitem")).toHaveCount(3);
   // The browser swaps other colors for the page's own, which hides the bar.
@@ -2246,6 +2264,7 @@ test("shows every bar in high contrast mode", async ({ page }) => {
 test("reads out any month by keyboard or pointer", async ({ page }) => {
   await open(page);
   await search(page);
+  await openTopics(page);
   await expect(card(page)).toContainText("January 2026: 5 nearby, 1,200 citywide");
   const slider = card(page).getByLabel("Pick a month");
   await slider.focus();
@@ -2263,6 +2282,7 @@ test("reads out any month by keyboard or pointer", async ({ page }) => {
 test("reads out every month and hour with only the keyboard", async ({ page }) => {
   await open(page);
   await search(page);
+  await openTopics(page);
   await expect(card(page)).toContainText("January 2026: 5 nearby, 1,200 citywide");
   const months = card(page).getByRole("slider", { name: "Pick a month of permits" });
   // The slider is hidden, so the charts show the focus.
@@ -2332,6 +2352,7 @@ test("offers 60 days", async ({ page }) => {
 test("charts street requests by year and by month", async ({ page }) => {
   await open(page);
   await search(page);
+  await openTopics(page);
   const years = streetCard(page).getByRole("group", {
     name: "Nearby street requests, by year",
   });
@@ -2381,6 +2402,7 @@ test("draws transit trips beside the middle address, all on one scale", async ({
 }) => {
   await open(page);
   await search(page);
+  await openTopics(page);
   await expect(transitCard(page)).toContainText("Trips compared with the city");
   const bars = async (name: string) => {
     const group = transitCard(page).getByRole("group", { name });
@@ -2405,6 +2427,7 @@ test("draws transit trips beside the middle address, all on one scale", async ({
 test("draws transit trips by hour, and reads out any hour", async ({ page }) => {
   await open(page);
   await search(page);
+  await openTopics(page);
   const transit = transitCard(page);
   await expect(transit).toContainText(
     "5 PM to 6 PM: 600 on a weekday, 443.5 on a weekend day",
@@ -2449,6 +2472,7 @@ for (const { busiest, top, height } of [
       transit: (route) => route.fulfill({ json: { ...TRANSIT, hours } }),
     });
     await search(page);
+    await openTopics(page);
     const chart = transitCard(page).getByRole("group", { name: "Weekend day trips by hour" });
     await expect(chart.locator(".tick").first()).toHaveText(top);
     expect(
@@ -2660,6 +2684,7 @@ test("says what changed in each layer, and whether it is unusual", async ({ page
     "Updated by the city Dec 21, 2026, 6:00 PM. Downloaded Dec 22, 2026, 4:18 PM.",
   ])
     await expect(whatChanged(page)).toContainText(text);
+  await whatChanged(page).getByText("Where these figures come from").click();
   await expect(whatChanged(page).getByRole("link")).toHaveText([
     "Customer Service Requests",
     "Fire Calls",
@@ -4235,6 +4260,7 @@ const parksCard = (page: Page) => page.getByRole("region", { name: "Parks", exac
 test("shows parks beside the middle address, with what each has", async ({ page }) => {
   await open(page);
   await search(page);
+  await openTopics(page);
   const parks = parksCard(page);
   await expect(parks.locator(".headline")).toHaveText(
     "8 parks and green spaces of a quarter acre or more within 0.5 miles",
@@ -4281,6 +4307,7 @@ test("says when no park is near, and when the city cannot be compared", async ({
       }),
   });
   await search(page);
+  await openTopics(page);
   const parks = parksCard(page);
   await expect(parks.locator(".headline")).toContainText("0 parks and green spaces");
   await expect(parks).toContainText("The nearest is Far Park, 0.62 miles away.");
@@ -4371,6 +4398,7 @@ test("says an address is inside or beside a park, not 0 miles away", async ({ pa
       }),
   });
   await search(page);
+  await openTopics(page);
   await expect(parksCard(page)).toContainText("This address is inside or beside Test Park.");
   await expect(parksCard(page).getByRole("row", { name: /Distance to the nearest/ })).toHaveText(
     "Distance to the nearestInside or beside0.13 miles",
@@ -4554,6 +4582,7 @@ const homeCard = (page: Page) =>
 test("shows the median home price with its comparisons, dates and source", async ({ page }) => {
   await open(page);
   await search(page);
+  await openTopics(page);
   const homes = homeCard(page);
   // 700,499 to the nearest thousand.
   await expect(homes).toContainText("$700,000 median price of homes sold within 0.5 miles");
@@ -4577,6 +4606,7 @@ test("shows the median home price with its comparisons, dates and source", async
 test("charts each year's median home price to scale, for the kind picked", async ({ page }) => {
   await open(page);
   await search(page);
+  await openTopics(page);
   const homes = homeCard(page);
   const nearby = homes.getByRole("group", { name: "Nearby median price, by year" });
   await expect(nearby.getByRole("listitem")).toHaveText([
@@ -4741,6 +4771,7 @@ const rentCard = (page: Page) =>
 test("shows the tract's apartment rent beside the middle tract, by year", async ({ page }) => {
   await open(page);
   await search(page);
+  await openTopics(page);
   const rents = rentCard(page);
   await expect(rents.locator(".headline")).toHaveText(
     "$1,500 typical monthly rent for an apartment in Census Tract 1.01, the area around this address, in 2025",
@@ -4773,6 +4804,8 @@ test("says when the city gives no rent around an address", async ({ page }) => {
         route.fulfill({ json: { ...RENTS, tract, citywide: RENTS.citywide.slice(0, 1) } }),
     });
     await search(page);
+    // They stay open for the second address.
+    if (tract === null) await openTopics(page);
     await expect(rentCard(page).locator(".headline")).toHaveText(
       "The city gives no apartment rent for the area around this address in 2025",
     );
@@ -4788,6 +4821,7 @@ const forSaleCard = (page: Page) =>
 test("shows homes for sale in the zip code, against the same month before", async ({ page }) => {
   await open(page);
   await search(page);
+  await openTopics(page);
   const forSale = forSaleCard(page);
   await expect(forSale.locator(".headline")).toHaveText(
     "60 homes listed for sale in zip code 98101 in November 2026",
@@ -5696,4 +5730,133 @@ test("keeps the header's ferry clear of the search box and links", async ({ page
       if (!beside) expect(ferry.y, `${part} at ${width}`).toBeGreaterThanOrEqual(box.y + box.height);
     }
   }
+});
+
+test("opens an address to each topic's main figure, comparison, dates and source", async ({
+  page,
+}) => {
+  await open(page);
+  await search(page);
+  for (const text of [
+    "12 building permits issued within 0.5 miles",
+    "Sep 22, 2026 to Dec 20, 2026",
+    "The 2024–2025 average is about 7.5.",
+    "Source: Building Permits, Test publisher.",
+  ])
+    await expect(card(page).getByText(text)).toBeVisible();
+  for (const [name, text] of [
+    ["Home prices", "The citywide median is $640,000."],
+    ["Transit", `The middle Seattle address has ${TRANSIT.citywide.weekday}.`],
+    ["Parks", `The middle Seattle address has ${PARKS.citywide.parks}.`],
+    ["Apartment rents", "The middle Seattle tract has a typical rent of $2,000."],
+  ])
+    await expect(page.getByRole("region", { name, exact: true }).getByText(text)).toBeVisible();
+  await expect(page.locator(".address-page table").filter({ visible: true })).toHaveCount(0);
+  await expect(page.locator(".address-page figure").filter({ visible: true })).toHaveCount(0);
+});
+
+test("opens a card by its own line, by its button at the top, or with the rest", async ({
+  page,
+}) => {
+  await open(page);
+  await search(page);
+  const permits = card(page).getByRole("table", { name: "Is that unusual?" });
+  const parks = parksCard(page).getByRole("table");
+  await card(page).getByText("More about building permits").click();
+  await expect(permits).toBeVisible();
+  await expect(parks).toBeHidden();
+
+  // Another period loads the cards again, and the open one stays open.
+  await page.getByLabel("1 year").check();
+  await expect(permits).toBeVisible();
+  await expect(parks).toBeHidden();
+
+  await page
+    .getByRole("navigation", { name: "On this page" })
+    .getByRole("button", { name: "Parks" })
+    .click();
+  await expect(parks).toBeVisible();
+
+  // A list inside a card opens and closes without closing the card.
+  await card(page).getByText("Show 2 more").click();
+  await card(page).getByText("Show 2 more").click();
+  await expect(permits).toBeVisible();
+
+  await page.getByRole("button", { name: "Open every topic" }).click();
+  await expect(streetCard(page).getByRole("table").first()).toBeVisible();
+  await page.getByRole("button", { name: "Close every topic" }).click();
+  await expect(page.locator(".address-page table").filter({ visible: true })).toHaveCount(0);
+});
+
+test("says what failed to update without opening the sources", async ({ page }) => {
+  const [first, ...others] = CHANGES.layers;
+  await open(page, {
+    changes: (route) =>
+      route.fulfill({
+        json: {
+          ...CHANGES,
+          layers: [{ ...first, source: { ...first.source, last_attempt_failed: true } }, ...others],
+        },
+      }),
+  });
+  await search(page);
+  await expect(whatChanged(page).getByText(/^The latest update failed for/)).toHaveText(
+    "The latest update failed for street requests, so these are the last figures we could confirm.",
+  );
+});
+
+test("shows the change in how calls are recorded when calls dropped", async ({ page }) => {
+  await open(page, {
+    changes: (route) =>
+      route.fulfill({
+        json: {
+          ...CHANGES,
+          layers: CHANGES.layers.map((layer) =>
+            layer.key === "fire_calls"
+              ? { ...layer, periods: layer.periods.map((one) => ({ ...one, change: one.days === 30 ? 0.2 : -0.2 })) }
+              : layer,
+          ),
+        },
+      }),
+  });
+  await search(page);
+  const note = whatChanged(page).getByText("stop appearing after May 31, 2025");
+  await expect(note).toBeVisible();
+  await page.getByLabel("30 days").check();
+  await expect(note).toBeHidden();
+});
+
+test("keeps an open address page within the smallest phone, with one row of topics", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await open(page);
+  await search(page);
+  await openTopics(page);
+  await expect(placesCard(page).getByRole("table")).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBe(0);
+  const row = page.getByRole("navigation", { name: "On this page" });
+  expect((await row.boundingBox())!.height).toBeLessThan(60);
+});
+
+test("keeps a search typed while the page is still loading", async ({ page }) => {
+  // Runs in the moment between the first render and learning the address bar.
+  await page.addInitScript(() => {
+    const listen = window.addEventListener;
+    window.addEventListener = function (this: Window, ...args: unknown[]) {
+      if (args[0] === "hashchange" && !document.querySelector("[data-typed]")) {
+        const box = document.querySelector<HTMLInputElement>("#address")!;
+        box.dataset.typed = "";
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(box, "1 Pine St");
+        box.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      return Reflect.apply(listen, this, args);
+    } as typeof window.addEventListener;
+  });
+  await open(page);
+  await expect(page.locator("#address[data-typed]")).toHaveValue("1 Pine St");
+  await page.waitForTimeout(300);
+  await expect(page.locator("#address")).toHaveValue("1 Pine St");
 });

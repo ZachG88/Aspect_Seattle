@@ -1,5 +1,5 @@
 import { LAYER_ICONS } from "./icons";
-import { Fragment } from "react";
+import { createContext, Fragment, type ReactNode, useContext } from "react";
 import { formatDay, formatTime, type Period, type Source } from "./api";
 
 /** A card's name beside its layer's icon, as on the main map. */
@@ -18,6 +18,41 @@ export function CardTitle({
       <Icon />
       {children}
     </h2>
+  );
+}
+
+/** Which cards are open, by the id of their title. Kept by the page, so another
+ * period or address leaves them as they are. */
+export const OpenCards = createContext<{
+  open: ReadonlySet<string>;
+  onToggle: (card: string, open: boolean) => void;
+}>({ open: new Set(), onToggle: () => {} });
+
+/** The tables, charts and notes behind a card's main figure, closed at first. */
+export function More({
+  card,
+  about,
+  children,
+}: {
+  /** The id of the card's title. */
+  card: string;
+  about: string;
+  children: ReactNode;
+}) {
+  const { open, onToggle } = useContext(OpenCards);
+  return (
+    <details
+      className="more"
+      open={open.has(card)}
+      onToggle={(event) => {
+        // A list that opens inside this one is not this one.
+        if (event.target === event.currentTarget)
+          onToggle(card, event.currentTarget.open);
+      }}
+    >
+      <summary>More about {about}</summary>
+      {children}
+    </details>
   );
 }
 
@@ -71,6 +106,23 @@ export function against(
     ? `${number(share)}% ${change > 0 ? "more" : "fewer"} than`
     : "about the same as";
   return `, ${how} the ${years} of about ${about(average)}`;
+}
+
+/** What the count is on the same dates in past years, beside the main figure. */
+export function UsualCount({
+  period,
+  counts,
+}: {
+  period: Period;
+  counts: { past: unknown[]; past_average: number | null };
+}) {
+  if (counts.past_average === null) return null;
+  return (
+    <p>
+      The {baseline(period, counts.past.length)} is about{" "}
+      {about(counts.past_average)}.
+    </p>
+  );
 }
 
 /** Each row compares this period with the same dates in past years. */

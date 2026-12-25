@@ -1,5 +1,5 @@
 import { describePark, type Park, type ParkMeasures, type Parks } from "./api";
-import { CardTitle, SourceNote } from "./card-parts";
+import { CardTitle, More, SourceNote } from "./card-parts";
 import { number } from "./what-changed";
 
 const SHOWN = 6;
@@ -36,69 +36,73 @@ export default function ParksCard({ data }: { data: Parks }) {
             : `The nearest is ${nearby.nearest}, ${miles(nearby.nearest_miles)} away.`}
         </p>
       )}
+      {citywide && <p>The middle Seattle address has {number(citywide.parks)}.</p>}
 
-      <table>
-        <caption>How does that compare?</caption>
-        <thead>
-          <tr>
-            <th scope="col">Measure</th>
-            <th scope="col">Near here</th>
-            <th scope="col">Middle Seattle address</th>
-          </tr>
-        </thead>
-        <tbody>
-          {PARK_ROWS.map(({ key, label }) => (
-            <tr key={key}>
-              <th scope="row">{label}</th>
-              <td>{number(nearby[key])}</td>
-              <td>{citywide ? number(citywide[key]) : "No data"}</td>
+      <More card="parks-title" about="parks">
+        <table>
+          <caption>How does that compare?</caption>
+          <thead>
+            <tr>
+              <th scope="col">Measure</th>
+              <th scope="col">Near here</th>
+              <th scope="col">Middle Seattle address</th>
             </tr>
-          ))}
-          <tr>
-            <th scope="row">Distance to the nearest</th>
-            <td>
-              {nearby.nearest_miles === 0
-                ? "Inside or beside"
-                : miles(nearby.nearest_miles)}
-            </td>
-            <td>{miles(citywide?.nearest_miles ?? null)}</td>
-          </tr>
-        </tbody>
-      </table>
-      <p className="meta">
-        {citywide &&
-          `The middle address comes from a sample of ${number(citywide.addresses)}: at least half have this many or fewer. `}
-        The nearest is the nearest of a quarter acre or more.
-      </p>
+          </thead>
+          <tbody>
+            {PARK_ROWS.map(({ key, label }) => (
+              <tr key={key}>
+                <th scope="row">{label}</th>
+                <td>{number(nearby[key])}</td>
+                <td>{citywide ? number(citywide[key]) : "No data"}</td>
+              </tr>
+            ))}
+            <tr>
+              <th scope="row">Distance to the nearest</th>
+              <td>
+                {nearby.nearest_miles === 0
+                  ? "Inside or beside"
+                  : miles(nearby.nearest_miles)}
+              </td>
+              <td>{miles(citywide?.nearest_miles ?? null)}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p className="meta">
+          {citywide &&
+            `The middle address comes from a sample of ${number(citywide.addresses)}: at least half have this many or fewer. `}
+          The nearest is the nearest of a quarter acre or more.
+        </p>
 
-      {large.length > 0 && (
-        <>
-          <h3>Closest first</h3>
-          <ParkList parks={large.slice(0, SHOWN)} />
-          {large.length > SHOWN && (
-            <details>
-              <summary>Show {large.length - SHOWN} more</summary>
-              <ParkList parks={large.slice(SHOWN)} />
-            </details>
-          )}
-        </>
-      )}
-      {small.length > 0 && (
-        <details>
-          <summary>
-            Show {small.length} smaller green {small.length === 1 ? "space" : "spaces"}
-          </summary>
-          <ParkList parks={small} />
-        </details>
-      )}
+        {large.length > 0 && (
+          <>
+            <h3>Closest first</h3>
+            <ParkList parks={large.slice(0, SHOWN)} />
+            {large.length > SHOWN && (
+              <details>
+                <summary>Show {large.length - SHOWN} more</summary>
+                <ParkList parks={large.slice(SHOWN)} />
+              </details>
+            )}
+          </>
+        )}
+        {small.length > 0 && (
+          <details>
+            <summary>
+              Show {small.length} smaller green {small.length === 1 ? "space" : "spaces"}
+            </summary>
+            <ParkList parks={small} />
+          </details>
+        )}
 
-      <footer>
         <p>
           This counts what the city lists as parks, including boulevards,
           greenbelts, golf courses and community gardens. Some may not be open or
           finished yet. Distance is a straight line to a park&rsquo;s edge, so the
           walk may be longer. {PARKS_CAVEAT} There is no past to compare with.
         </p>
+      </More>
+
+      <footer>
         <SourceNote source={source} />
       </footer>
     </section>

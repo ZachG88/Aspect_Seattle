@@ -8,7 +8,7 @@ import {
   type Period,
   type Prices,
 } from "./api";
-import { CardTitle, formatPeriod, SourceNote } from "./card-parts";
+import { CardTitle, formatPeriod, More, SourceNote } from "./card-parts";
 import { dollars } from "./city-figures";
 import { number } from "./what-changed";
 
@@ -186,29 +186,35 @@ export function HomeCard({ data }: { data: HomeSales }) {
         {number(nearby.sales)} {nearby.sales === 1 ? "home" : "homes"} sold,{" "}
         {formatPeriod(period)}
       </p>
-      <p>
-        Half sold for more and half for less. Compare one kind of home at a time,
-        because the median of all homes also moves when more condos or more houses
-        sell.
-      </p>
-      <HomeTable here={nearby} city={citywide} heading="Nearby" />
+      {citywide.median_price !== null && (
+        <p>The citywide median is {dollars(citywide.median_price)}.</p>
+      )}
+      <More card="homes-title" about="home prices">
+        <p>
+          Half sold for more and half for less. Compare one kind of home at a time,
+          because the median of all homes also moves when more condos or more houses
+          sell.
+        </p>
+        <HomeTable here={nearby} city={citywide} heading="Nearby" />
 
-      <h3>This year and past years</h3>
-      <p className="meta">
-        Years ending the same day. Not adjusted for inflation. With few sales, the
-        median can jump from year to year.
-      </p>
-      <KindChoice kind={kind} onKind={setKind} />
-      <div className="panels">
-        <PriceYears title="Nearby" prices={here} period={period} most={most} />
-        <PriceYears title="Citywide" prices={city} period={period} most={most} />
-      </div>
+        <h3>This year and past years</h3>
+        <p className="meta">
+          Years ending the same day. Not adjusted for inflation. With few sales, the
+          median can jump from year to year.
+        </p>
+        <KindChoice kind={kind} onKind={setKind} />
+        <div className="panels">
+          <PriceYears title="Nearby" prices={here} period={period} most={most} />
+          <PriceYears title="Citywide" prices={city} period={period} most={most} />
+        </div>
 
-      <footer>
         <p>
           {HOMES_NOTE} A median needs at least 10 sales. {HOMES_LEFT_OUT} Homes for
           sale now are not included.
         </p>
+      </More>
+
+      <footer>
         <SourceNote source={source} by="county" />
       </footer>
     </section>

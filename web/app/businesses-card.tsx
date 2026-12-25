@@ -1,5 +1,5 @@
 import { BUSINESSES, type BusinessKind, type Businesses } from "./api";
-import { CardTitle, SourceNote } from "./card-parts";
+import { CardTitle, More, SourceNote } from "./card-parts";
 import { number } from "./what-changed";
 
 /** What to know about the counts, wherever they are shown. */
@@ -24,38 +24,41 @@ export default function BusinessesCard({ data }: { data: Businesses }) {
         </p>
       )}
 
-      <table>
-        <caption>What is there?</caption>
-        <thead>
-          <tr>
-            <th scope="col">Kind</th>
-            <th scope="col">Near here</th>
-            <th scope="col">Middle Seattle address</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(Object.keys(BUSINESSES) as BusinessKind[]).map((kind) => (
-            <tr key={kind}>
-              <th scope="row">{BUSINESSES[kind]}</th>
-              <td>{number(kinds[kind])}</td>
-              <td>{citywide ? number(citywide.kinds[kind]) : "No data"}</td>
+      <More card="businesses-title" about="shops and restaurants">
+        <table>
+          <caption>What is there?</caption>
+          <thead>
+            <tr>
+              <th scope="col">Kind</th>
+              <th scope="col">Near here</th>
+              <th scope="col">Middle Seattle address</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-      {citywide && (
-        <p className="meta">
-          Each row has its own middle address, so the last column does not add up
-          to {number(citywide.nearby)}.
-        </p>
-      )}
+          </thead>
+          <tbody>
+            {(Object.keys(BUSINESSES) as BusinessKind[]).map((kind) => (
+              <tr key={kind}>
+                <th scope="row">{BUSINESSES[kind]}</th>
+                <td>{number(kinds[kind])}</td>
+                <td>{citywide ? number(citywide.kinds[kind]) : "No data"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {citywide && (
+          <p className="meta">
+            Each row has its own middle address, so the last column does not add up
+            to {number(citywide.nearby)}.
+          </p>
+        )}
 
-      <footer>
         <p>
           {BUSINESSES_CAVEAT} Near the city limits, places outside Seattle are
           mostly missing. Distance is a straight line, so the walk may be longer.
           The list has no past, so there are no past years to compare with.
         </p>
+      </More>
+
+      <footer>
         <SourceNote source={source} />
       </footer>
     </section>
