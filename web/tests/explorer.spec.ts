@@ -5866,3 +5866,34 @@ test("keeps a search typed while the page is still loading", async ({ page }) =>
   await page.waitForTimeout(300);
   await expect(page.locator("#address")).toHaveValue("1 Pine St");
 });
+
+test("draws the ranges of calls in the maps' quiet ink, each darker than the last", async ({
+  page,
+}) => {
+  await open(page, { fire: { map: CALL_MAP } });
+  await search(page);
+  await onMap(page, "Fire and medical").check();
+  const key = page.getByRole("list", { name: "Fire and medical calls in each square" });
+  await expect(key.getByRole("listitem")).toHaveText([
+    "20 to 49",
+    "50 to 99",
+    "100 to 199",
+    "200 to 499",
+    "500 or more",
+    "Not shown",
+  ]);
+  // From 0 to 255, on a screen's red, green and blue.
+  const shades = await key.locator(".swatch:not(.striped)").evaluateAll((all) =>
+    all.map((one) => {
+      const pen = document.createElement("canvas").getContext("2d")!;
+      pen.fillStyle = getComputedStyle(one).backgroundColor;
+      pen.fillRect(0, 0, 1, 1);
+      return [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    }),
+  );
+  expect(shades).toHaveLength(5);
+  shades.forEach(([red, , blue], i) => {
+    expect(blue).toBeGreaterThan(red);
+    if (i) expect(shades[i - 1][0] - red).toBeGreaterThanOrEqual(8);
+  });
+});
