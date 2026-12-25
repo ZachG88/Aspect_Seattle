@@ -227,9 +227,40 @@ export function arrange(
   return groups.filter(([, members]) => members.length > 0);
 }
 
+/** What people type for part of a name. */
+const SHORT_WORDS: Record<string, string> = {
+  cap: "capitol",
+  u: "university",
+  mt: "mount",
+  n: "north",
+  s: "south",
+  e: "east",
+  w: "west",
+  hts: "heights",
+};
+const NICKNAMES: Record<string, string> = {
+  slu: "south-lake-union",
+  uw: "university-of-washington",
+  cid: "international-district",
+  cd: "central-district",
+};
+
+/** What was typed, as a neighborhood would be spelled in the address bar. */
+function wantedName(text: string) {
+  // "Downtown Seattle", but not "West Seattle", which is a name of its own.
+  const city = text.trim().replace(/(\bseattle)[\s,]+(wa|washington)\W*$/i, "$1");
+  const place = city.replace(/[\s,]+seattle$/i, "");
+  const typed = slug(/^(north|south|east|west|central)$/i.test(place) ? city : place);
+  const words = typed.split("-");
+  return (
+    NICKNAMES[typed] ??
+    (words.length > 1 ? words.map((word) => SHORT_WORDS[word] ?? word).join("-") : typed)
+  );
+}
+
 /** By name, by another name for it, or by the larger area it is part of. */
 export function findNeighborhoods(all: Neighborhood[], text: string) {
-  const wanted = slug(text);
+  const wanted = wantedName(text);
   if (!wanted) return [];
   const named = all.filter((n) => slug(n.name) === wanted);
   if (named.length) return named;
@@ -242,7 +273,7 @@ export function findNeighborhoods(all: Neighborhood[], text: string) {
 
 /** While someone types: names that start that way, then names that hold it. */
 export function suggestNeighborhoods(all: Neighborhood[], text: string) {
-  const wanted = slug(text);
+  const wanted = wantedName(text);
   if (wanted.length < 2) return [];
   const best = ({ name, other_names, district }: Neighborhood) => {
     const names = [name, ...other_names, district].map(slug);
@@ -256,6 +287,30 @@ export function suggestNeighborhoods(all: Neighborhood[], text: string) {
     .sort((a, b) => a.rank - b.rank || a.one.name.localeCompare(b.one.name))
     .slice(0, 6)
     .map(({ one }) => one);
+}
+
+/** How many letters must change, go or be added to turn one word into another. */
+function lettersApart(a: string, b: string) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++)
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+
+/** Names one or two letters away, such as Fremont for "Freemont". Only offered. */
+export function similarNeighborhoods(all: Neighborhood[], text: string) {
+  const wanted = wantedName(text);
+  // In a short word, two letters make a different name.
+  const most = wanted.length < 5 ? 0 : wanted.length < 8 ? 1 : 2;
+  const close = (name: string) => lettersApart(slug(name), wanted) <= most;
+  const named = all.filter(({ name, other_names }) =>
+    [...name.split("/"), ...other_names].some(close),
+  );
+  return (named.length ? named : all.filter(({ district }) => close(district))).slice(0, 6);
 }
 
 /** The neighborhood whose lines hold this point, if any does. */

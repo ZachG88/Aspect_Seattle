@@ -2959,14 +2959,14 @@ test("asks which address to add when several match, or says it was not found", a
 }) => {
   await open(page, {
     address: (route) =>
-      route.request().postDataJSON().address === "Oak"
+      route.request().postDataJSON().address === "2 Oak"
         ? route.fulfill({ json: { matches: PLACES.slice(1, 3) } })
         : findPlace(route),
   });
   await compare(page, 1);
-  await search(page, "Nowhere");
+  await search(page, "1 Nowhere St");
   await expect(message(page)).toHaveText("Address not found");
-  await search(page, "Oak");
+  await search(page, "2 Oak");
   await expect(message(page)).toContainText("More than one address matches");
   await page.getByRole("button", { name: "3 ELM ST" }).click();
   await expect(row(page, "Transit").getByRole("listitem")).toHaveText([/^A1 PINE/, /^B3 ELM/]);
@@ -3092,7 +3092,7 @@ test("moves the keyboard to the search box when the last address goes", async ({
   await page.getByRole("button", { name: "Add to comparison" }).click();
   await page.getByRole("link", { name: "Add another place" }).click();
   await expect(comparison(page)).toBeVisible();
-  await search(page, "Nowhere");
+  await search(page, "1 Nowhere St");
   await expect(message(page)).toHaveText("Address not found");
   await page.getByRole("button", { name: "Remove 1 PINE ST" }).click();
   await expect(comparison(page).getByRole("listitem")).toHaveCount(0);
@@ -3998,7 +3998,7 @@ test("leaves nothing over the map after coming back from an address", async ({ p
   await tab(page, "Permits").click();
   await expect(tab(page, "Permits")).toHaveAttribute("aria-pressed", "true");
   // Nor does a message that stays until the next search.
-  await search(page, "Nowhere");
+  await search(page, "1 Nowhere St");
   await expect(message(page)).toHaveText("Address not found");
   await tab(page, "Street requests").click();
   await expect(tab(page, "Street requests")).toHaveAttribute("aria-pressed", "true");
@@ -4009,7 +4009,7 @@ test("keeps the address when the next search finds nothing", async ({ page }) =>
   const title = (name: string) => page.getByRole("heading", { name, exact: true });
   await search(page, PLACES[0].address);
   await expect(title(PLACES[0].address)).toBeFocused();
-  await search(page, "Nowhere");
+  await search(page, "1 Nowhere St");
   await expect(message(page)).toHaveText("Address not found");
   await expect(title(PLACES[0].address)).toBeVisible();
   await expect(streetCard(page)).toBeVisible();
@@ -4124,7 +4124,7 @@ for (const width of [360, 1280])
     const many = Array.from({ length: 6 }, (_, i) => ({ ...PINE, address: `${i + 1} PINE ST` }));
     await open(page, {
       address: (route) =>
-        route.request().postDataJSON().address === "Nowhere"
+        route.request().postDataJSON().address === "1 Nowhere St"
           ? route.fulfill({ status: 404, json: { detail: "Address not found" } })
           : route.fulfill({ json: { matches: many } }),
     });
@@ -4145,7 +4145,7 @@ for (const width of [360, 1280])
     // A click fails when something else is in the way.
     if (width > 1000) await onMap(page, "Transit").click();
     // With a message in the bar, which then stays in sight.
-    await search(page, "Nowhere");
+    await search(page, "1 Nowhere St");
     await expect(message(page)).toHaveText("Address not found");
     await expect(page.getByRole("banner")).toBeInViewport();
     await jump();
@@ -4252,7 +4252,7 @@ test("brings back a comparison that starting over cleared", async ({ page }) => 
 
 test("drops an old error when an offered place is added", async ({ page }) => {
   await open(page, { path: "/#compare", address: findPlace });
-  await search(page, "Nowhere");
+  await search(page, "1 Nowhere St");
   await expect(message(page)).toHaveText("Address not found");
   await comparison(page).getByRole("button", { name: "Ballard" }).click();
   await expect(message(page)).toHaveText("Ballard is in the comparison.");
@@ -5990,6 +5990,39 @@ test("says why an address is gone after a reload", async ({ page }) => {
   await expect(message(page)).toContainText("Showing results near 1 PINE ST.");
   await page.getByRole("link", { name: "Map", exact: true }).click();
   await expect(message(page)).toHaveText("");
+});
+
+test("offers what a part of a name or a misspelling could mean", async ({ page }) => {
+  const sent: string[] = [];
+  await open(page, {
+    address: (route) => {
+      sent.push(route.request().postDataJSON().address);
+      return route.fulfill({ json: { matches: [PINE] } });
+    },
+  });
+  await expect(page.locator(".tabs")).toBeVisible();
+  await expect(panel(page).getByRole("button", { name: /^Ballard/ }).first()).toBeVisible();
+  await search(page, "Balard");
+  await expect(message(page)).toHaveText(
+    "No neighborhood is called “Balard”. Did you mean this one?",
+  );
+  await expect(page.getByLabel("Seattle address")).toHaveValue("Balard");
+  await page
+    .getByRole("list", { name: "Matching neighborhoods" })
+    .getByRole("button", { name: "Ballard" })
+    .click();
+  await expect(panel(page).getByRole("heading", { name: "Ballard", level: 2 })).toBeVisible();
+  await expect(message(page)).toHaveText("");
+
+  await search(page, "Space Needle");
+  await expect(message(page)).toHaveText(
+    "No neighborhood is called “Space Needle”. Check the spelling, or search for a street address with its number.",
+  );
+  // Names stay on the page. Only something with a number is looked up.
+  expect(sent).toEqual([]);
+  await search(page, "1 Pine St");
+  await expect(card(page)).toBeVisible();
+  expect(sent).toEqual(["1 Pine St"]);
 });
 
 test("draws the ranges of calls each darker than the last, and none like water", async ({

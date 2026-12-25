@@ -19,7 +19,13 @@ import { OpenCards, SourceNote } from "./card-parts";
 import ChangeCard from "./change-card";
 import City, { openNeighborhood, openSurprise, useCityData, useHash } from "./city";
 import { findHash, wantsIn } from "./find";
-import { findNeighborhoods, neighborhoodAt, slug } from "./city-figures";
+import {
+  findNeighborhoods,
+  neighborhoodAt,
+  similarNeighborhoods,
+  slug,
+  suggestNeighborhoods,
+} from "./city-figures";
 import Comparison, { MAX_PLACES, PlaceList } from "./comparison";
 import { Loading, Waterline } from "./ferry";
 import FireCard from "./fire-card";
@@ -77,6 +83,8 @@ export default function Explorer() {
   const [search, setSearch] = useState<{ address: string; add: boolean } | null>(null);
   const [matches, setMatches] = useState<Address[]>([]);
   const [areas, setAreas] = useState<Neighborhood[]>([]);
+  /** A name that no neighborhood has. */
+  const [unknown, setUnknown] = useState<string | null>(null);
   const [place, setPlace] = useState<Address | null>(null);
   const [days, setDays] = useState(90);
   const city = useCityData(days);
@@ -220,6 +228,7 @@ export default function Explorer() {
     setSearch(null);
     setMatches([]);
     setAreas([]);
+    setUnknown(null);
     setAdded(null);
     setError(null);
     setText("");
@@ -273,9 +282,23 @@ export default function Explorer() {
       setError(`You can compare up to ${MAX_PLACES} places. Remove one first.`);
       return;
     }
-    const found = findNeighborhoods(neighborhoods, text);
+    let found = findNeighborhoods(neighborhoods, text);
+    // An address starts with its number, so without one it can only be a name.
+    if (!found.length && neighborhoods.length && !/\d/.test(text)) {
+      found = suggestNeighborhoods(neighborhoods, text);
+      if (!found.length) {
+        const typed = text.trim();
+        clearSearch();
+        // Left in the box, to be corrected there.
+        setText(typed);
+        setUnknown(typed);
+        setAreas(similarNeighborhoods(neighborhoods, text));
+        return;
+      }
+    }
     if (!found.length) {
       setAreas([]);
+      setUnknown(null);
       setSearch({ address: text.trim(), add: comparing });
       return;
     }
@@ -317,6 +340,7 @@ export default function Explorer() {
   function remove(gone: Place) {
     setCompared((list) => list.filter((p) => nameOf(p) !== nameOf(gone)));
     setAdded(null);
+    setUnknown(null);
     setError(null);
     if (comparing && compared.length === 1) input.current?.focus();
     else if (view === "map") setMapFocus((count) => count + 1);
@@ -369,13 +393,17 @@ export default function Explorer() {
   const rents = reports && "data" in reports.rents ? reports.rents.data : null;
   const homes = reports && "data" in reports.homes ? reports.homes.data : null;
 
-  const choosing = areas.length > 0 || (matches.length > 1 && !matches.includes(place!));
+  const choosing = areas.length > 0 || unknown !== null || (matches.length > 1 && !matches.includes(place!));
   /** The page forgets the address on a reload, and when it starts over. */
   const forgotten = hash === ADDRESS && !place && !waiting && !error && !choosing;
   const canUndo =
     cleared.length > 0 && (!started || comparing) && !error && !choosing && !waiting;
   let status = "";
   if (error) status = error;
+  else if (unknown !== null)
+    status = areas.length
+      ? `No neighborhood is called “${unknown}”. Did you mean ${areas.length === 1 ? "this one" : "one of these"}?`
+      : `No neighborhood is called “${unknown}”. Check the spelling, or search for a street address with its number.`;
   else if (areas.length) status = "More than one neighborhood matches. Choose yours.";
   else if (choosing) status = "More than one address matches. Choose yours.";
   else if (waiting) status = "Loading…";
@@ -732,6 +760,7 @@ export default function Explorer() {
                         // An address still being looked up is added as well.
                         onClick={() => {
                           add(area);
+                          setUnknown(null);
                           setError(null);
                           setAdded(area.name);
                           input.current?.focus();
