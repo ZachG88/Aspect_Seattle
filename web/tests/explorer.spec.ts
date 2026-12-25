@@ -6025,6 +6025,25 @@ test("offers what a part of a name or a misspelling could mean", async ({ page }
   expect(sent).toEqual(["1 Pine St"]);
 });
 
+test("puts two places side by side on a phone, under their names", async ({ page }) => {
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await open(page);
+    await compareAreas(page, "Ballard", "Broadway");
+    const row = page.getByRole("region", { name: "Home prices" }).getByRole("listitem");
+    const [one, two] = [(await row.nth(0).boundingBox())!, (await row.nth(1).boundingBox())!];
+    expect(two.y).toBe(one.y);
+    expect(two.x).toBeGreaterThanOrEqual(one.x + one.width);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBe(0);
+    // A short name is not broken over two lines.
+    const name = page.locator(".places").getByText("Broadway", { exact: true });
+    expect((await name.boundingBox())!.height).toBeLessThan(30);
+    await page.reload();
+  }
+});
+
 test("draws the ranges of calls each darker than the last, and none like water", async ({
   page,
 }) => {
