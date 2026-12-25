@@ -69,6 +69,12 @@ main {
   position: static;
 }
 
+/* What the Tab key reaches stops below the header. Not padding on the page:
+   that also moves the page when someone types in the header itself. */
+main :where(a, button, summary, input) {
+  scroll-margin-top: calc(var(--bar) + 0.5rem);
+}
+
 :root:has(.top .chosen) {
   --bar: 0px !important;
 }
@@ -1077,6 +1083,11 @@ td .verdict {
   border-bottom: 2px solid var(--ink);
 }
 
+/* Side by side, the places' names stay at the top as well. */
+.compare :is(a, summary) {
+  scroll-margin-top: calc(var(--bar) + 4rem);
+}
+
 .compare section {
   margin-top: 1rem;
   border-top: 1px solid var(--line);
@@ -1154,6 +1165,11 @@ td .verdict {
     flex-wrap: wrap;
     align-content: flex-start;
     gap: 0;
+  }
+
+  /* The names stay at the top too, on three lines at most. */
+  .compare[data-places="2"] :is(a, summary) {
+    scroll-margin-top: calc(var(--bar) + 7rem);
   }
 
   .compare[data-places="2"] .places li > span:not(.letter) {
