@@ -1134,6 +1134,50 @@ td .verdict {
   align-self: center;
 }
 
+/* Two places fit side by side on a phone, in smaller type. */
+@media (min-width: 21rem) and (max-width: 39.99rem) {
+  .compare[data-places="2"] :is(.places, .columns-of-places) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 1rem;
+  }
+
+  .compare[data-places="2"] .places {
+    position: sticky;
+    top: var(--bar);
+    z-index: 2;
+    background: var(--paper);
+  }
+
+  .compare[data-places="2"] .columns-of-places {
+    font-size: 0.95rem;
+    overflow-wrap: break-word;
+  }
+
+  .compare[data-places="2"] .big {
+    font-size: 1.4rem;
+  }
+
+  .compare[data-places="2"] .none {
+    font-size: 1.1rem;
+  }
+
+  .compare[data-places="2"] .strip .scale {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.25rem;
+    line-height: 1.2;
+    text-align: center;
+  }
+
+  .compare[data-places="2"] .strip .scale :first-child {
+    text-align: left;
+  }
+
+  .compare[data-places="2"] .strip .scale :last-child {
+    text-align: right;
+  }
+}
+
 /*
  * Side by side once every column has room. The addresses are then named once,
  * at the top, and each figure keeps its letter. Screen readers still get both.
