@@ -681,6 +681,7 @@ type Options = {
   parks?: (route: Route) => Promise<void>;
   hoodBusinesses?: (route: Route) => Promise<void>;
   hoodParks?: (route: Route) => Promise<void>;
+  hoodTransit?: (route: Route) => Promise<void>;
   attractions?: (route: Route) => Promise<void>;
   businesses?: (route: Route) => Promise<void>;
   homes?: (route: Route) => Promise<void>;
@@ -785,8 +786,9 @@ async function open(page: Page, options: Options = {}) {
     options.areaPermits ??
       ((route) => route.fulfill({ json: { period: REPORT.period, permits: [] } })),
   );
-  await page.route("**/v1/neighborhoods/transit", (route) =>
-    route.fulfill({ json: HOOD_TRANSIT }),
+  await page.route(
+    "**/v1/neighborhoods/transit",
+    options.hoodTransit ?? ((route) => route.fulfill({ json: HOOD_TRANSIT })),
   );
   await page.route(
     "**/v1/route-lines",
@@ -3156,6 +3158,7 @@ test("opens a neighborhood from the list by keyboard, and closes it", async ({ p
   await expect(panel(page).locator("h3.part")).toHaveText([
     "What stands out",
     "Wander next door",
+    "Places like this one",
     "What is changing",
   ]);
   await expect(panel(page).locator(".area-card h3")).toHaveText([
@@ -5064,6 +5067,68 @@ test("wanders to the neighborhood next door, by keyboard", async ({ page }) => {
   await expect(page).toHaveURL(/#madison-park$/);
   await expect(panel(page).getByRole("heading", { name: "Madison Park" })).toBeFocused();
   await expect(nextDoor(page).getByRole("button")).toHaveText(["Broadway, west"]);
+});
+
+const alike = (page: Page) =>
+  panel(page).getByRole("region", { name: "Places like this one" });
+
+/** Gives Madison Park the figures Ballard has. Broadway is between them. */
+const TWINS: Options = Object.fromEntries(
+  Object.entries({
+    hoodTransit: HOOD_TRANSIT,
+    hoodParks: HOOD_PARKS,
+    hoodAttractions: HOOD_ATTRACTIONS,
+    hoodBusinesses: HOOD_BUSINESSES,
+  }).map(([key, json]) => [
+    key,
+    (route: Route) =>
+      route.fulfill({
+        json: {
+          ...json,
+          neighborhoods: { ...json.neighborhoods, "Madison Park": json.neighborhoods.Ballard },
+        },
+      }),
+  ]),
+);
+
+test("suggests places like the open one, and shows their figures", async ({ page }) => {
+  await open(page, { ...TWINS, path: "/#ballard" });
+  const button = alike(page).getByRole("button");
+  await expect(button).toHaveText([
+    "Madison Park Both are near the middle of the city for places to eat and drink, park, transit, and sights.",
+  ]);
+  await expect(alike(page)).toContainText("Housing, land use and character are not compared.");
+  await alike(page).getByText("How they compare").click();
+  // 86 restaurants in 1.25 square miles is 69 each. Two viewpoints and a museum.
+  await expect(alike(page).getByRole("row")).toHaveText([
+    "Food and drinkParkWeekday tripsSights",
+    "Ballard692.9%6303",
+    "Madison Park692.9%6303",
+  ]);
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#madison-park$/);
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Madison Park");
+  await expect(button).toHaveText([/^Ballard/]);
+  // Closed again, because it is about another place now.
+  await expect(alike(page).getByRole("table")).toBeHidden();
+});
+
+test("says when no place is like the open one", async ({ page }) => {
+  await open(page, { path: "/#ballard" });
+  await expect(alike(page)).toContainText(
+    "Ballard has its own mix. No place farther away than next door is close to it on food and drink, park, transit and sights all at once.",
+  );
+});
+
+test("suggests no place when a layer it compares fails", async ({ page }) => {
+  await open(page, {
+    ...TWINS,
+    path: "/#ballard",
+    hoodParks: (route) => route.fulfill({ status: 500, json: {} }),
+  });
+  await expect(standsOut(page)).toBeVisible();
+  await expect(alike(page)).toHaveCount(0);
 });
 
 test("a surprise opens another neighborhood each time", async ({ page }) => {

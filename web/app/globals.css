@@ -2103,6 +2103,53 @@ main:has(.city) {
   gap: 0.4rem;
 }
 
+.alike {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0.35rem -0.6rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alike button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 12px;
+}
+
+.alike button:hover {
+  background: var(--tint);
+}
+
+.alike .shape {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  fill: #dbe9df;
+  stroke: #1d5a45;
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
+}
+
+.alike-table {
+  font-size: 0.85rem;
+}
+
+.alike-table :is(td, thead th) {
+  text-align: right;
+}
+
+.alike-table thead th {
+  vertical-align: bottom;
+}
+
 .next-door button {
   padding: 0.35rem 0.9rem 0.35rem 0.6rem;
   border-radius: 999px;
