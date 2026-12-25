@@ -214,6 +214,7 @@ export default function LayerMap(props: Props) {
   const { latitude, longitude, radiusMiles, permits, streets, calls, stops, routes, stations, parks, places } =
     props;
   const container = useRef<HTMLDivElement>(null);
+  const choices = useRef<HTMLFieldSetElement>(null);
   const [ready, setReady] = useState<maplibregl.Map | null>(null);
   const [failed, setFailed] = useState(false);
   const popup = useRef<maplibregl.Popup | null>(null);
@@ -643,9 +644,19 @@ export default function LayerMap(props: Props) {
     setShops(ready, topic === "shops" ? area : null);
   }, [ready, topic, latitude, longitude, radiusMiles]);
 
+  // On a phone the topics are one row to swipe, and the chosen one can be past
+  // its end. Only the row moves, never the page.
+  useEffect(() => {
+    const row = choices.current!;
+    const chosen = row.querySelector("label:has(:checked)");
+    if (!chosen) return;
+    const [all, one] = [row.getBoundingClientRect(), chosen.getBoundingClientRect()];
+    row.scrollLeft += one.left + one.width / 2 - (all.left + all.width / 2);
+  }, [topic]);
+
   return (
     <>
-      <fieldset className="pills">
+      <fieldset className="pills" ref={choices}>
         <legend>On the map</legend>
         {topics.map((one) => (
           <label key={one}>

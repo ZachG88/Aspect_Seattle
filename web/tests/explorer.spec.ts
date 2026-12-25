@@ -3691,7 +3691,7 @@ test("never shows the old period for a neighborhood, and says when figures fail"
 test("says how to begin in a line that can be closed", async ({ page }) => {
   await open(page, { address: findPlace });
   const intro = page.getByRole("region", { name: "About this site" });
-  await expect(intro).toContainText("Click a neighborhood");
+  await expect(intro).toContainText("Choose a neighborhood");
   // The header has the only search box and the only way to compare.
   await expect(intro.getByRole("button")).toHaveCount(1);
   await expect(intro.getByRole("link")).toHaveCount(0);
@@ -5865,6 +5865,59 @@ test("keeps a search typed while the page is still loading", async ({ page }) =>
   await expect(page.locator("#address[data-typed]")).toHaveValue("1 Pine St");
   await page.waitForTimeout(300);
   await expect(page.locator("#address")).toHaveValue("1 Pine St");
+});
+
+test("fits the site's name beside the links on the smallest phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await open(page, { path: "/#broadway" });
+  await page.getByRole("button", { name: "Add to comparison" }).click();
+  await expect(page.locator(".top .count")).toBeVisible();
+  const name = page.getByRole("heading", { level: 1 }).getByRole("link");
+  const [text, links] = [
+    await name.evaluate((link) => {
+      const range = document.createRange();
+      range.selectNodeContents(link);
+      return range.getBoundingClientRect().right;
+    }),
+    (await page.getByRole("navigation", { name: "Main" }).boundingBox())!,
+  ];
+  expect(text).toBeLessThanOrEqual(links.x);
+  expect(links.x + links.width).toBeLessThanOrEqual(320);
+});
+
+test("keeps the chosen topic in sight above an address's map on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await search(page);
+  const row = page.getByRole("group", { name: "On the map" });
+  const inSight = async (name: string) => {
+    const [all, one] = [
+      (await row.boundingBox())!,
+      (await row.locator("label", { hasText: name }).boundingBox())!,
+    ];
+    return one.x >= all.x && one.x + one.width <= all.x + all.width;
+  };
+  await expect(onMap(page, "Street requests")).toBeChecked();
+  expect((await row.boundingBox())!.height).toBeLessThan(60);
+  await expect.poll(() => inSight("Street requests")).toBe(true);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await onMap(page, "Shops").check();
+  await expect.poll(() => inSight("Shops")).toBe(true);
+});
+
+test("says why an address is gone after a reload", async ({ page }) => {
+  await open(page);
+  await search(page);
+  await expect(card(page)).toBeVisible();
+  await page.reload();
+  await expect(message(page)).toHaveText(
+    "That address is no longer open, because we do not keep addresses. Search for it again.",
+  );
+  await expect(page.locator(".found")).toBeInViewport();
+  await search(page);
+  await expect(message(page)).toContainText("Showing results near 1 PINE ST.");
+  await page.getByRole("link", { name: "Map", exact: true }).click();
+  await expect(message(page)).toHaveText("");
 });
 
 test("draws the ranges of calls each darker than the last, and none like water", async ({
