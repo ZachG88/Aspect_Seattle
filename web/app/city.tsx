@@ -83,6 +83,7 @@ import {
   TRIP_COLORS,
   tripShade,
 } from "./city-figures";
+import { type Likeness, type Likes, LIKENESSES, placesLike, showFigure } from "./alike";
 import { nextDoor, standsOut, surprise } from "./character";
 import { AreaHomes, HOMES_LEFT_OUT, HOMES_NOTE, KindChoice, pick, pickArea } from "./homes";
 import { ArrowIcon, LAYER_ICONS, SurpriseIcon } from "./icons";
@@ -892,6 +893,10 @@ function Character({
     [all, selected, transit, parks, attractions, businesses],
   );
   const around = useMemo(() => nextDoor(all, selected), [all, selected]);
+  const likes = useMemo(
+    () => placesLike(all, selected, { transit, parks, attractions, businesses }),
+    [all, selected, transit, parks, attractions, businesses],
+  );
   const some = transit || parks || attractions || businesses;
   return (
     <>
@@ -952,7 +957,89 @@ function Character({
           </ul>
         </section>
       )}
+      {!loading && likes && <PlacesLike from={selected} likes={likes} onHot={onHot} />}
     </>
+  );
+}
+
+/** Neighborhoods much like this one, further away than next door. */
+function PlacesLike({
+  from,
+  likes: { mine, alike },
+  onHot,
+}: {
+  from: Neighborhood;
+  likes: Likes;
+  onHot: (name: string | null) => void;
+}) {
+  const keys = Object.keys(LIKENESSES) as Likeness[];
+  return (
+    <section aria-labelledby="alike-title">
+      <h3 className="part" id="alike-title">
+        Places like this one
+      </h3>
+      {alike.length === 0 ? (
+        <p>Beyond its neighbors, nowhere in Seattle is quite like {from.name}.</p>
+      ) : (
+        <>
+          <ul className="alike" onPointerLeave={() => onHot(null)}>
+            {alike.map(({ one, shared }) => (
+              <li key={one.name}>
+                <button
+                  type="button"
+                  onClick={() => openNeighborhood(one.name)}
+                  onPointerEnter={() => onHot(one.name)}
+                  onFocus={() => onHot(one.name)}
+                  onBlur={() => onHot(null)}
+                >
+                  <Shape of={one} />
+                  <span>
+                    <strong>{breakable(one.name)}</strong>{" "}
+                    <span className="meta">{shared}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <details key={from.name}>
+            <summary>How they compare</summary>
+            <table className="alike-table">
+              <caption className="unseen">
+                Figures for {from.name} and the places like it
+              </caption>
+              <thead>
+                <tr>
+                  <td />
+                  {keys.map((key) => (
+                    <th scope="col" key={key}>
+                      {LIKENESSES[key].label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {[{ one: from, figures: mine }, ...alike].map(({ one, figures }) => (
+                  <tr key={one.name}>
+                    <th scope="row">{breakable(one.name)}</th>
+                    {keys.map((key) => (
+                      <td key={key}>{showFigure(key, figures[key])}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="meta">
+              With the city lined up by each figure, these are never more than a
+              quarter of the line from {from.name}. Up to three are listed, in
+              alphabetical order, and none is next door. Food and drink is restaurants,
+              coffee shops, bakeries and bars per square mile. Park is a share of the
+              area. Trips are near a typical address.
+              Sights are museums and sights, viewpoints and farmers markets.
+            </p>
+          </details>
+        </>
+      )}
+    </section>
   );
 }
 

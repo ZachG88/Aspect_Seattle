@@ -378,6 +378,25 @@ The short list at the top of a neighborhood's panel. Fixed rules in `web/app/cha
 - **Next door:** neighborhoods whose [outlines](#neighborhoods) come within 5 meters of each other, some of which meet only over water. The arrow points from one name to the other on the map.
 - **Surprise me:** any neighborhood, at random, apart from the ones seen most recently. Nothing is stored or sent.
 
+## Places like this one
+
+Up to three neighborhoods much like the open one, under "Wander next door" in its panel. Fixed rules in `web/app/alike.ts` pick them in the browser, from figures the site already loads. It says that two places are alike, never that one is better.
+
+- **What is compared:** four figures.
+  - Restaurants, coffee shops, bakeries and bars, added together, for each square mile. The [limits of the license list](#shops-and-restaurants) apply.
+  - The share of the area that is [park](#parks).
+  - Weekday transit trips near a typical address.
+  - Museums and sights, viewpoints and farmers markets [on our lists](#places-to-visit). Libraries are left out, because they say little about what a place is like.
+- **What is never used:** home prices, street requests, fire and medical calls, and permits.
+- **What counts as alike:** line up the city's neighborhoods by one figure. Two are close if they are no more than a quarter of the line apart. They must be close on all four figures. Equal figures share the middle of their places in the line, and figures are compared as they are shown.
+- **Which three:** the ones whose furthest-apart figure is closest, then those closest on all four together, then by name. They are listed in alphabetical order, without a percentage or rank.
+- **Next door:** neighborhoods that touch the open one are left out, because the panel lists them just above.
+- **What they share, in words:** "plenty" or "lots" means that at least two thirds of the others have less, for both places. "Few", "little" and "less than most" mean that at least two thirds have more. If they share only one of these, or only things they lack, it also says what both are near the middle for.
+- **No match:** the page says so. In the 2026-12-24 load, 7 of 94 neighborhoods had none: Industrial District, Meadowbrook, North Beacon Hill, Pinehurst, Riverview, Roosevelt and Whittier Heights.
+- **Missing data:** without all four layers, the list is not shown. A neighborhood without one of the figures is not compared.
+
+**Limits:** it compares places in line, not amounts, so two busy places can be close in line and still far apart in number. Fremont and the International District both have more transit than most, but one has 779 trips and the other 4,561. "How they compare" shows every figure. It knows nothing about housing, land use, people or character, so it pairs Harbor Island, which is a port, with Windermere, which is mostly homes.
+
 ## Finding a kind of place
 
 "Find your kind of place" on the main map lights up the neighborhoods that have everything someone picks. Fixed rules in `web/app/find.ts` turn each pick into a yes or no, from figures the site already shows. Nothing is added up into a score, and matches are listed in alphabetical order.
