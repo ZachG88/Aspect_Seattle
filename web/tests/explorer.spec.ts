@@ -5239,6 +5239,7 @@ test("shows each question from the top on a phone", async ({ page }) => {
   for (let round = 1; round <= 4; round++) {
     await seen(".city-shape");
     await seen("h3");
+    await seen(".choices li:first-child, .choices button:first-child");
     await game.locator(".choices button").first().click();
     await game.getByRole("button", { name: "Next" }).click();
     await expect(game.getByRole("heading", { level: 3 })).toBeFocused();
@@ -5681,4 +5682,18 @@ test("draws Seattle behind a place's name, and the logo loads", async ({ page })
   expect(await logo.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", /logo\.svg/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Aspect Seattle");
+});
+
+test("keeps the header's ferry clear of the search box and links", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, { path: "/" });
+  for (const width of [360, 834, 900, 1100, 1290, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    const ferry = (await page.locator(".waterline svg").boundingBox())!;
+    for (const part of [".top form", ".top nav", ".top h1"]) {
+      const box = (await page.locator(part).first().boundingBox())!;
+      const beside = box.x >= ferry.x + ferry.width || box.x + box.width <= ferry.x;
+      if (!beside) expect(ferry.y, `${part} at ${width}`).toBeGreaterThanOrEqual(box.y + box.height);
+    }
+  }
 });

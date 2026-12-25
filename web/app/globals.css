@@ -2847,7 +2847,7 @@ main:has(.play) {
 .hero-scene::after {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgb(12 74 91 / 88%) 40%, rgb(12 74 91 / 10%));
+  background: linear-gradient(90deg, rgb(12 74 91 / 88%) 50%, rgb(12 74 91 / 10%));
   content: "";
 }
 
@@ -2865,6 +2865,20 @@ main:has(.play) {
   fill: rgb(12 74 91 / 45%);
 }
 
+/* The search box and links come close to the water here. */
+@media (max-width: 80rem) {
+  .waterline .little-ferry {
+    width: 30px;
+    height: 11px;
+  }
+}
+
+@media (min-width: 52.01rem) and (max-width: 80rem) {
+  .top {
+    min-height: 4.7rem;
+  }
+}
+
 @media (max-width: 52rem) {
   .top {
     padding-bottom: 0.95rem;
@@ -2874,17 +2888,27 @@ main:has(.play) {
     height: 4px;
   }
 
-  /* Leaves room for a whole question of the game on a phone. */
   .band {
     height: 6.5rem;
   }
 
-  .play > h2 {
-    padding-top: 2rem;
+  /* The words reach across most of the drawing. */
+  .hero-scene::after {
+    background: linear-gradient(90deg, rgb(12 74 91 / 88%) 75%, rgb(12 74 91 / 60%));
+  }
+}
+
+/* A phone's first screen has room for the question and its answers only. */
+@media (max-width: 40rem) {
+  .band:has(+ main .play) {
+    display: none;
   }
 
-  .waterline .little-ferry {
-    width: 30px;
-    height: 11px;
+  .play > h2 {
+    padding-top: 0;
+  }
+
+  .band + main:has(.play) {
+    margin-top: 0;
   }
 }

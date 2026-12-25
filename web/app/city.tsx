@@ -781,8 +781,8 @@ export default function City({
           !parks ||
           waiting ? (
           <Loading>
-              <p role="status">Loading…</p>
-            </Loading>
+            <p role="status">Loading…</p>
+          </Loading>
         ) : selected ? (
           <>
             <Summary
