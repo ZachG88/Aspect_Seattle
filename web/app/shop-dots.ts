@@ -5,7 +5,7 @@ import { card, mapLinks } from "./real-things";
 
 /**
  * Shops and restaurants, drawn from OpenStreetMap, which the background comes
- * from too. The browser already asks for these tiles, so nothing new is sent.
+ * from too. Choosing them asks for a few more of its tiles and sends nothing else.
  * The counts elsewhere come from business licenses and can differ.
  */
 

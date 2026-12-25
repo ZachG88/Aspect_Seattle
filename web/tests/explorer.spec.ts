@@ -5337,7 +5337,8 @@ async function middleOfBroadway(page: Page) {
   const box = (await cityMap(page).boundingBox())!;
   return {
     x: box.x + box.width / 2 + (box.width > 800 ? 84 : 0),
-    y: box.y + box.height / 2 + 20,
+    // The key at the bottom takes more room on a phone.
+    y: box.y + box.height / 2 + (box.width < 600 ? -24 : 20),
   };
 }
 
@@ -5483,6 +5484,31 @@ test("links a place to visit to its own site, or to a map without one", async ({
   );
 });
 
+const withPermits = (route: Route) =>
+  route.fulfill({
+    json: {
+      layers: [
+        ...HOOD_COUNTS.layers,
+        hoodLayer(
+          "building_permits",
+          "Building Permits",
+          { ...area(20, [20, 20], 20, 0), by_kind: { demolition: area(9, [9, 9], 9, null) } },
+          Object.fromEntries(
+            HOODS.neighborhoods.map(({ name }) => [
+              name,
+              {
+                ...area(2, [2, 2], 2, null),
+                per_square_mile: 2,
+                by_kind: { demolition: area(1, [1, 1], 1, null) },
+              },
+            ]),
+          ),
+        ),
+      ],
+      not_loaded: [],
+    },
+  });
+
 test("marks each permit in an open neighborhood, for the period and kind chosen", async ({
   page,
 }) => {
@@ -5490,30 +5516,7 @@ test("marks each permit in an open neighborhood, for the period and kind chosen"
   const here = { latitude: 47.6, longitude: -122.325 };
   await open(page, {
     path: "/#broadway",
-    hoodCounts: (route) =>
-      route.fulfill({
-        json: {
-          layers: [
-            ...HOOD_COUNTS.layers,
-            hoodLayer(
-              "building_permits",
-              "Building Permits",
-              { ...area(20, [20, 20], 20, 0), by_kind: { demolition: area(9, [9, 9], 9, null) } },
-              Object.fromEntries(
-                HOODS.neighborhoods.map(({ name }) => [
-                  name,
-                  {
-                    ...area(2, [2, 2], 2, null),
-                    per_square_mile: 2,
-                    by_kind: { demolition: area(1, [1, 1], 1, null) },
-                  },
-                ]),
-              ),
-            ),
-          ],
-          not_loaded: [],
-        },
-      }),
+    hoodCounts: withPermits,
     areaPermits: (route) => {
       const query = new URL(route.request().url()).searchParams;
       asked.push(`${query.get("name")} ${query.get("days")}`);
@@ -5571,11 +5574,33 @@ test("writes the price on an open neighborhood and the ones in view, with no sha
 test("says so when parks or permits cannot be drawn, and keeps the rest", async ({ page }) => {
   const fail = (route: Route) =>
     route.fulfill({ status: 503, json: { detail: "Database unavailable" } });
-  await open(page, { path: "/#broadway", areaParks: fail, areaPermits: fail });
+  await open(page, {
+    path: "/#broadway",
+    hoodCounts: withPermits,
+    areaParks: fail,
+    areaPermits: fail,
+  });
   const legend = page.locator(".legend-box");
   await tab(page, "Parks").click();
   await expect(legend).toContainText("Parks on the map: Database unavailable");
   await expect(legend).toContainText("10.5% of its area is park");
+  await tab(page, "Permits").click();
+  await expect(legend).toContainText("Permits on the map: Database unavailable");
+});
+
+test("leaves a card's links and close button clear on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, { path: "/#broadway", map: withShops });
+  await tab(page, "Shops").click();
+  const legend = page.locator(".legend-box");
+  await expect(legend).toContainText("The dots come from OpenStreetMap");
+  await clickMiddle(page, "Corner Cafe");
+  await expect(legend).toBeHidden();
+  // Each stops here if anything else would get the tap.
+  for (const link of await popupCard(page).getByRole("link").all())
+    await link.click({ trial: true, timeout: 2_000 });
+  await popupCard(page).getByRole("button", { name: "Close popup" }).click();
+  await expect(legend).toBeVisible();
 });
 
 test("keeps what the pointer says clear of the tabs", async ({ page }) => {

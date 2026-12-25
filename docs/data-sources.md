@@ -453,7 +453,7 @@ We tested this on that load for this year and all five past years, by working ou
 - **Parks:** the outline of each park that the panel counts, small ones included.
 - **Places to visit:** each place in the panel's list. Its card links to the place's own site when our list has one.
 - **Permits:** each permit that the panel counts, for the period chosen, including any up to 25 meters outside the outline. Its card links to the city's record. The city publishes these permits one by one, and an address's page already lists them.
-- **Transit:** routes and their stops. **Street requests:** the busiest blocks, as above.
+- **Transit:** routes. Their stops are on an address's map. **Street requests:** the busiest blocks, as above.
 - **Fire and medical:** the stations only. Single calls are not shown and the card says so.
 - **Shops:** see [shops on the maps](#shops-on-the-maps).
 
@@ -597,7 +597,7 @@ Checked 2026-12-23. The card, the main map and the comparison count everyday pla
 
 Checked 2026-12-24. The dots under Shops, on the maps of a neighborhood and of an address, come from [OpenStreetMap](https://www.openstreetmap.org/copyright), not from the city's licenses. Zach chose this, because the dots show a name when pointed at, and licenses hold a business's legal name.
 
-- **Source:** the `poi` layer of the [map background](#address-search), in the tiles the visitor's browser already loads from OpenFreeMap. We store none of it. OpenStreetMap's data is under the Open Database License, and the map credits it.
+- **Source:** the `poi` layer of the [map background](#address-search), from OpenFreeMap, which the visitor's browser already uses. Choosing Shops asks it for a few more tiles of the place in view, up to nine in our checks, and sends nothing else. We store none of it. OpenStreetMap's data is under the Open Database License, and the map credits it.
 - **They differ from the counts.** Volunteers keep OpenStreetMap, so it can miss a shop or still have a closed one. The map says that the dots come from there. No count uses them.
 - **Kinds:** the same five as the counts, sorted by OpenStreetMap's own type. Services such as salons are left out, as are places with no name. The list is in `web/app/shop-dots.ts`.
 - **Links:** the tiles hold no website, so a shop's card links to Google Maps and Apple Maps.

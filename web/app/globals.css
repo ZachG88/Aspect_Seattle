@@ -1269,6 +1269,11 @@ main:has(.city) {
   box-shadow: 0 1px 8px rgb(18 48 58 / 30%);
 }
 
+/* Over the zoom buttons, which would cover its close button. */
+.map .maplibregl-popup:not(.tip) {
+  z-index: 3;
+}
+
 .map .tip .maplibregl-popup-content {
   padding: 0.5rem 0.75rem;
 }
@@ -1293,6 +1298,15 @@ main:has(.city) {
 @media (max-width: 40rem) {
   .legend-box .aside {
     display: none;
+  }
+
+  /* There is no room for both, and the card has the links. */
+  .city-map:has(.maplibregl-popup:not(.tip)) .legend-box {
+    display: none;
+  }
+
+  .city-map .maplibregl-popup-content {
+    max-height: 13rem;
   }
 
   .price-tag.here strong {

@@ -115,6 +115,18 @@ function room(map: maplibregl.Map) {
     : { top: TABS, bottom: 32, left: width > 800 ? 200 : 32, right: 32 };
 }
 
+/** Moves the map when a card would reach past its edges, as it can on a phone. */
+function bringIntoView(map: maplibregl.Map, popup: maplibregl.Popup) {
+  const all = map.getContainer().getBoundingClientRect();
+  const card = popup.getElement().getBoundingClientRect();
+  const gap = 8;
+  const x =
+    Math.max(0, card.right + gap - all.right) - Math.max(0, all.left + gap - card.left);
+  const y =
+    Math.max(0, card.bottom + gap - all.bottom) - Math.max(0, all.top + TABS - card.top);
+  if (x || y) map.panBy([x, y], { duration: still() ? 0 : 300 });
+}
+
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export default function CityMap(props: Props) {
@@ -249,6 +261,7 @@ export default function CityMap(props: Props) {
         .setLngLat(event.lngLat)
         .setDOMContent(content)
         .addTo(map);
+      bringIntoView(map, popup.current);
     });
     return () => {
       clearTimeout(timer);

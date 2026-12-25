@@ -1051,9 +1051,9 @@ function ThingsKey({
         <ColorKey
           keys={BUSINESS_KINDS.map((kind) => [SHOP_COLORS[kind], BUSINESSES[kind]])}
         />
-        <p className="aside">
+        <p>
           The dots come from OpenStreetMap, so they can differ from the count.
-          Select one for a link.
+          <span className="aside"> Select one for a link.</span>
         </p>
       </>
     );
