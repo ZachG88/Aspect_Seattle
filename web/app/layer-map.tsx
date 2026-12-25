@@ -111,14 +111,15 @@ const SELECTABLE = ["shops", "dots", "calls", "stations", "routes", "stops", "pa
 
 // The map cannot read the page's color variables. This one is --ink.
 export const INK = "#12303a";
-const CALL_COLOR = "#9a3412";
+/** The same quiet ink as the dots for street requests. */
+const CALL_COLOR = QUIET_INK;
 /** How dark each range is, by its lowest count. Pale, so streets still show. */
 const CALL_RANGES = [
-  { atLeast: 20, label: "20 to 49", opacity: 0.07 },
-  { atLeast: 50, label: "50 to 99", opacity: 0.15 },
-  { atLeast: 100, label: "100 to 199", opacity: 0.24 },
-  { atLeast: 200, label: "200 to 499", opacity: 0.34 },
-  { atLeast: 500, label: "500 or more", opacity: 0.45 },
+  { atLeast: 20, label: "20 to 49", opacity: 0.05 },
+  { atLeast: 50, label: "50 to 99", opacity: 0.11 },
+  { atLeast: 100, label: "100 to 199", opacity: 0.17 },
+  { atLeast: 200, label: "200 to 499", opacity: 0.24 },
+  { atLeast: 500, label: "500 or more", opacity: 0.32 },
 ];
 
 /** Corners of a square, as the map library wants them. */
@@ -133,12 +134,12 @@ export const outline = ({ south, west, north, east }: View) => [
 ];
 
 /** Diagonal lines, so a blank square cannot be mistaken for a low count. */
-export function stripes() {
+export function stripes({ apart = 8, alpha = 110 } = {}) {
   const size = 16;
   const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++)
-      if ((x + y) % 8 === 0) data.set([82, 96, 109, 110], (y * size + x) * 4);
+      if ((x + y) % apart === 0) data.set([82, 96, 109, alpha], (y * size + x) * 4);
   return { width: size, height: size, data };
 }
 
@@ -377,7 +378,8 @@ export default function LayerMap(props: Props) {
         source: "parks",
         paint: PARK_EDGE,
       });
-      map.addImage("stripes", stripes());
+      // Fainter than on the map of Seattle, because they often cover half of this one.
+      map.addImage("stripes", stripes({ apart: 16, alpha: 70 }));
       map.addSource("calls", {
         type: "geojson",
         data: {
@@ -414,7 +416,7 @@ export default function LayerMap(props: Props) {
         id: "calls-edge",
         type: "line",
         source: "calls",
-        paint: { "line-color": "#ffffff", "line-opacity": 0.8 },
+        paint: { "line-color": "#ffffff", "line-opacity": 0.6 },
       });
       map.addSource("area", {
         type: "geojson",
