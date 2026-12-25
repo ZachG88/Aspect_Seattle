@@ -4,7 +4,7 @@ import {
   type Topic,
   TOPICS,
 } from "./api";
-import { CardTitle, Comparison, formatPeriod, SourceNote } from "./card-parts";
+import { CardTitle, Comparison, formatPeriod, More, SourceNote, UsualCount } from "./card-parts";
 import Trends, { type History } from "./trends";
 import { REQUESTS_NOTE } from "./what-changed";
 
@@ -35,41 +35,42 @@ export default function StreetCard({
         streets within {radiusMiles} miles
       </p>
       <p>{formatPeriod(period)}</p>
+      <UsualCount period={period} counts={nearby} />
       <p>
         {REQUESTS_NOTE}
       </p>
 
-      <Comparison
-        caption="Is that unusual?"
-        heading="Area"
-        period={period}
-        years={years}
-        rows={[
-          ["Nearby", { ...nearby, now: nearby.requests }],
-          ["Citywide", { ...citywide, now: citywide.requests }],
-        ]}
-      />
+      <More card="street-title" about="street requests">
+        <Comparison
+          caption="Is that unusual?"
+          heading="Area"
+          period={period}
+          years={years}
+          rows={[
+            ["Nearby", { ...nearby, now: nearby.requests }],
+            ["Citywide", { ...citywide, now: citywide.requests }],
+          ]}
+        />
 
-      <Trends
-        noun="street requests"
-        period={period}
-        nearby={toHistory(nearby)}
-        citywide={toHistory(citywide)}
-        months={data.months}
-      />
+        <Trends
+          noun="street requests"
+          period={period}
+          nearby={toHistory(nearby)}
+          citywide={toHistory(citywide)}
+          months={data.months}
+        />
 
-      <Comparison
-        caption="Nearby requests by topic"
-        heading="Topic"
-        period={period}
-        years={years}
-        rows={topics.map((topic) => [
-          TOPICS[topic],
-          { ...nearby.by_topic[topic], now: nearby.by_topic[topic].requests },
-        ])}
-      />
+        <Comparison
+          caption="Nearby requests by topic"
+          heading="Topic"
+          period={period}
+          years={years}
+          rows={topics.map((topic) => [
+            TOPICS[topic],
+            { ...nearby.by_topic[topic], now: nearby.by_topic[topic].requests },
+          ])}
+        />
 
-      <footer>
         <p>
           These are requests, not problems: one problem can be reported many
           times, and some are never reported. The count covers only the topics
@@ -81,6 +82,9 @@ export default function StreetCard({
           {data.citywide_without_location > 0 &&
             `Nearby counts leave out requests with no location: ${data.citywide_without_location} citywide in this period.`}
         </p>
+      </More>
+
+      <footer>
         <SourceNote source={source} />
       </footer>
     </section>

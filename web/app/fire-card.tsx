@@ -4,7 +4,7 @@ import {
   type FireCalls,
   GROUPS,
 } from "./api";
-import { CardTitle, Comparison, formatPeriod, SourceNote } from "./card-parts";
+import { CardTitle, Comparison, formatPeriod, More, SourceNote, UsualCount } from "./card-parts";
 import Trends, { type History } from "./trends";
 
 const toHistory = ({ calls, past, past_average }: CallCounts): History => ({
@@ -31,45 +31,47 @@ export default function FireCard({
         {nearby.calls === 1 ? "call" : "calls"} within {radiusMiles} miles
       </p>
       <p>{formatPeriod(period)}</p>
+      <UsualCount period={period} counts={nearby} />
       <p>
         Most Fire Department calls are medical. More calls can mean more people
         in the area, not more danger.
       </p>
 
-      <Comparison
-        caption="Is that unusual?"
-        heading="Area"
-        period={period}
-        years={years}
-        rows={[
-          ["Nearby", { ...nearby, now: nearby.calls }],
-          ["Citywide", { ...citywide, now: citywide.calls }],
-        ]}
-      />
       <p className="meta">
         Two common types of medical call stop appearing after May 31, 2025, so
         fewer calls since then may be a change in how they are recorded.
       </p>
-      <Trends
-        noun="calls"
-        period={period}
-        nearby={toHistory(nearby)}
-        citywide={toHistory(citywide)}
-        months={data.months}
-      />
 
-      <Comparison
-        caption="Nearby calls by group"
-        heading="Group"
-        period={period}
-        years={years}
-        rows={(Object.keys(GROUPS) as CallGroup[]).map((group) => [
-          GROUPS[group],
-          { ...nearby.by_group[group], now: nearby.by_group[group].calls },
-        ])}
-      />
+      <More card="fire-title" about="fire and medical activity">
+        <Comparison
+          caption="Is that unusual?"
+          heading="Area"
+          period={period}
+          years={years}
+          rows={[
+            ["Nearby", { ...nearby, now: nearby.calls }],
+            ["Citywide", { ...citywide, now: citywide.calls }],
+          ]}
+        />
+        <Trends
+          noun="calls"
+          period={period}
+          nearby={toHistory(nearby)}
+          citywide={toHistory(citywide)}
+          months={data.months}
+        />
 
-      <footer>
+        <Comparison
+          caption="Nearby calls by group"
+          heading="Group"
+          period={period}
+          years={years}
+          rows={(Object.keys(GROUPS) as CallGroup[]).map((group) => [
+            GROUPS[group],
+            { ...nearby.by_group[group], now: nearby.by_group[group].calls },
+          ])}
+        />
+
         <p>
           These are calls the Fire Department was sent to, not confirmed fires
           or injuries, and they include false alarms. Everything else means
@@ -78,6 +80,9 @@ export default function FireCard({
           {data.citywide_without_location > 0 &&
             `Nearby counts leave out calls with no location: ${data.citywide_without_location} citywide in this period.`}
         </p>
+      </More>
+
+      <footer>
         <SourceNote source={source} />
       </footer>
     </section>

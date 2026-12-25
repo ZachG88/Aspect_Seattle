@@ -1,5 +1,5 @@
 import type { HomesForSale, MonthCount } from "./api";
-import { CardTitle, SourceNote } from "./card-parts";
+import { CardTitle, More, SourceNote } from "./card-parts";
 import { number } from "./what-changed";
 
 const nameOf = ({ year, month }: MonthCount) =>
@@ -14,6 +14,7 @@ export default function ForSaleCard({ data }: { data: HomesForSale }) {
   const { zip, citywide, source } = data;
   const latest = citywide[0];
   const here = zip?.months[0].homes ?? null;
+  const before = zip?.months.find(({ year }) => year === latest.year - 1);
   return (
     <section className="card" aria-labelledby="for-sale-title">
       <CardTitle id="for-sale-title" layer="homes">Homes for sale</CardTitle>
@@ -27,24 +28,34 @@ export default function ForSaleCard({ data }: { data: HomesForSale }) {
           `Zillow gives no count for the zip code of this address in ${nameOf(latest)}`
         )}
       </p>
-
-      <h3>
-        Every {nameOf(latest).split(" ")[0]}, {citywide[citywide.length - 1].year} to {latest.year}
-      </h3>
-      <div className="panels">
-        {zip && here !== null && (
-          <CountYears title={`Zip code ${zip.zip}`} months={zip.months} />
-        )}
-        <CountYears title="Citywide" months={citywide} />
-      </div>
-
-      <footer>
+      {here !== null && before && before.homes !== null && (
         <p>
-          Data provided by Zillow. Counts houses and condos listed there on at least one
+          {number(before.homes)} {before.homes === 1 ? "was" : "were"} listed in{" "}
+          {nameOf(before)}.
+        </p>
+      )}
+
+      <More card="for-sale-title" about="homes for sale">
+        <h3>
+          Every {nameOf(latest).split(" ")[0]}, {citywide[citywide.length - 1].year} to {latest.year}
+        </h3>
+        <div className="panels">
+          {zip && here !== null && (
+            <CountYears title={`Zip code ${zip.zip}`} months={zip.months} />
+          )}
+          <CountYears title="Citywide" months={citywide} />
+        </div>
+
+        <p>
+          Counts houses and condos listed there on at least one
           day of the month, so fewer are for sale on any one day. The count is for the whole zip code,
           whatever distance and period you choose, and some zip codes reach outside
           Seattle. Each chart has its own scale.
         </p>
+      </More>
+
+      <footer>
+        <p>Data provided by Zillow.</p>
         <SourceNote source={source} />
       </footer>
     </section>

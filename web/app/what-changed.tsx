@@ -58,6 +58,11 @@ export default function WhatChanged({
   days: number;
   periods: { days: number; label: string }[];
 }) {
+  // Said outside the list of sources, which is closed at first.
+  const outdated = data.layers.filter(({ source }) => source.last_attempt_failed);
+  // In view when calls dropped, because the change in records may be why.
+  const fire = data.layers.find(({ key }) => key === "fire_calls");
+  const fewerCalls = (fire?.periods.find((one) => one.days === days)?.change ?? 0) < 0;
   return (
     <section className="card what-changed" aria-labelledby="what-changed-title">
       <h2 id="what-changed-title">What changed near {address}</h2>
@@ -87,9 +92,9 @@ export default function WhatChanged({
         </p>
       )}
       <p className="meta">
-        Transit is not here, because schedules have no past to compare with.
+        Unusual does not mean good or bad. {REQUESTS_NOTE}
+        {fewerCalls && ` ${CALLS_CAVEAT}`}
       </p>
-
       <details>
         <summary>See all four periods at once</summary>
         <table>
@@ -121,20 +126,28 @@ export default function WhatChanged({
             ))}
           </tbody>
         </table>
+        {/* Another period can have fewer calls when the chosen one does not. */}
+        {fire && !fewerCalls && <p className="meta">{CALLS_CAVEAT}</p>}
       </details>
 
       <UnusualRule />
 
-      <footer>
+      <details>
+        <summary>Where these figures come from</summary>
         <p>
-          Unusual does not mean good or bad. {REQUESTS_NOTE}
-          {data.layers.some(({ key }) => key === "fire_calls") &&
-            ` ${CALLS_CAVEAT}`}
+          Transit is not here, because schedules have no past to compare with.
         </p>
         {data.layers.map(({ key, source }) => (
           <SourceNote key={key} source={source} />
         ))}
-      </footer>
+      </details>
+      {outdated.length > 0 && (
+        <p className="warning">
+          The latest update failed for{" "}
+          {outdated.map(({ key }) => LAYERS[key].title.toLowerCase()).join(", ")}, so
+          these are the last figures we could confirm.
+        </p>
+      )}
     </section>
   );
 }

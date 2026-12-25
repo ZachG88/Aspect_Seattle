@@ -1,4 +1,4 @@
-import { CardTitle } from "./card-parts";
+import { CardTitle, More } from "./card-parts";
 import {
   type AreaAttraction,
   type Attraction,
@@ -39,55 +39,56 @@ export default function AttractionsCard({ data }: { data: Attractions }) {
         </p>
       )}
 
-      <table>
-        <caption>How far is the closest?</caption>
-        <thead>
-          <tr>
-            <th scope="col">Kind</th>
-            <th scope="col">Nearby</th>
-            <th scope="col">Closest</th>
-            {compared && <th scope="col">Middle address</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {kinds.map((kind) => (
-            <tr key={kind.key}>
-              <th scope="row">{ATTRACTIONS[kind.key].many}</th>
-              <td>{kind.nearby}</td>
-              <td>
-                {placeMiles(kind.nearest.miles)}
-                <span className="meta">{kind.nearest.name}</span>
-                {kind.nearest.open && (
-                  <span className="meta">Open: {kind.nearest.open}</span>
-                )}
-              </td>
-              {compared && (
-                <td>
-                  {kind.citywide_nearest_miles === null
-                    ? "No data"
-                    : placeMiles(kind.citywide_nearest_miles)}
-                </td>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
       <NotLoaded kinds={missing} />
 
-      {places.length > 0 && (
-        <>
-          <h3>Nearby, closest first</h3>
-          <PlaceList places={places.slice(0, SHOWN)} />
-          {places.length > SHOWN && (
-            <details>
-              <summary>Show {places.length - SHOWN} more</summary>
-              <PlaceList places={places.slice(SHOWN)} />
-            </details>
-          )}
-        </>
-      )}
+      <More card="attractions-title" about="places to visit">
+        <table>
+          <caption>How far is the closest?</caption>
+          <thead>
+            <tr>
+              <th scope="col">Kind</th>
+              <th scope="col">Nearby</th>
+              <th scope="col">Closest</th>
+              {compared && <th scope="col">Middle address</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {kinds.map((kind) => (
+              <tr key={kind.key}>
+                <th scope="row">{ATTRACTIONS[kind.key].many}</th>
+                <td>{kind.nearby}</td>
+                <td>
+                  {placeMiles(kind.nearest.miles)}
+                  <span className="meta">{kind.nearest.name}</span>
+                  {kind.nearest.open && (
+                    <span className="meta">Open: {kind.nearest.open}</span>
+                  )}
+                </td>
+                {compared && (
+                  <td>
+                    {kind.citywide_nearest_miles === null
+                      ? "No data"
+                      : placeMiles(kind.citywide_nearest_miles)}
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
 
-      <footer>
+        {places.length > 0 && (
+          <>
+            <h3>Nearby, closest first</h3>
+            <PlaceList places={places.slice(0, SHOWN)} />
+            {places.length > SHOWN && (
+              <details>
+                <summary>Show {places.length - SHOWN} more</summary>
+                <PlaceList places={places.slice(SHOWN)} />
+              </details>
+            )}
+          </>
+        )}
+
         <p>
           These are places as they are now, so there are no past years to compare
           with. {PLACES_CAVEAT} Check a place&rsquo;s own site before you go, because hours change. Distance is
@@ -98,6 +99,9 @@ export default function AttractionsCard({ data }: { data: Attractions }) {
           while. Each place is one point, even a large park or a trail, so its
           nearest edge may be closer than shown.
         </p>
+      </More>
+
+      <footer>
         <PlaceSources kinds={kinds} />
         <p>Times are Seattle time.</p>
       </footer>

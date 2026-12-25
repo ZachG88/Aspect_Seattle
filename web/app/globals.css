@@ -1838,6 +1838,33 @@ main:has(.city) {
   border-radius: 999px;
 }
 
+/* Four columns are too wide for the smallest phones. */
+@media (max-width: 25rem) {
+  .card table {
+    font-size: 0.9rem;
+    hyphens: auto;
+  }
+
+  .card :is(th, td) {
+    padding-right: 0.35rem;
+  }
+}
+
+/* A card's tables and charts, closed at first. */
+.more > summary {
+  color: var(--link);
+  font-weight: 600;
+}
+
+.more[open] {
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.more + footer {
+  margin-top: 0;
+}
+
 .address-map {
   margin-top: 1rem;
 }
@@ -2772,6 +2799,19 @@ main:has(.play) {
 }
 
 @media (max-width: 40rem) {
+  /* One row to swipe, so the figures start sooner. The page's own margins are
+     given back, so a cut-off button shows that there are more. */
+  .jump {
+    flex-wrap: nowrap;
+    margin-inline: -1rem;
+    padding: 0.25rem 1rem;
+    overflow-x: auto;
+  }
+
+  .jump button {
+    flex: none;
+  }
+
   .page-head .hero h2 {
     font-size: 1.6rem;
   }

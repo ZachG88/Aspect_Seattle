@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type Address,
   type Changes,
@@ -15,7 +15,7 @@ import {
   type Reports,
 } from "./api";
 import AttractionsCard from "./attractions-card";
-import { SourceNote } from "./card-parts";
+import { OpenCards, SourceNote } from "./card-parts";
 import ChangeCard from "./change-card";
 import City, { openNeighborhood, openSurprise, useCityData, useHash } from "./city";
 import { findHash, wantsIn } from "./find";
@@ -107,6 +107,18 @@ export default function Explorer() {
   const [reports, setReports] = useState<Reports | null>(null);
   const [changes, setChanges] = useState<Loaded<Changes> | null>(null);
   const [shown, setShown] = useState<Shown>("streets");
+  /** Cards open to their charts and tables. The rest show their main figure. */
+  const [openCards, setOpenCards] = useState<ReadonlySet<string>>(new Set());
+  const onToggle = useCallback((card: string, open: boolean) => {
+    setOpenCards((cards) => {
+      if (cards.has(card) === open) return cards;
+      const next = new Set(cards);
+      if (open) next.add(card);
+      else next.delete(card);
+      return next;
+    });
+  }, []);
+  const cards = useMemo(() => ({ open: openCards, onToggle }), [openCards, onToggle]);
   const [error, setError] = useState<string | null>(null);
   /** Kept only in this page: a link to it would put addresses in a URL. */
   const [compared, setCompared] = useState<Place[]>([]);
@@ -193,9 +205,12 @@ export default function Explorer() {
 
   // Leaving a page also drops what was being searched for there. It follows what
   // is on screen, not the browser's event, which can come after a new search.
-  const left = useRef(hash);
+  const left = useRef<string | null>(null);
   useEffect(() => {
-    if (hash === left.current) return;
+    // The first render does not know the address bar yet. Learning it is not
+    // leaving a page, and must not clear what was typed while the page loaded.
+    left.current ??= window.location.hash.slice(1);
+    if (hash === left.current || (hash === "" && window.location.hash.length > 1)) return;
     if (hash !== ADDRESS || left.current === COMPARE) clearSearch();
     left.current = hash;
   }, [hash]);
@@ -238,6 +253,7 @@ export default function Explorer() {
     if (compared.length || started) setCleared(compared);
     setCompared([]);
     setDays(90);
+    setOpenCards(new Set());
     window.location.hash = HOME;
     setStarted(false);
     setRound((count) => count + 1);
@@ -559,11 +575,17 @@ export default function Explorer() {
     streets && ["street-title", "Street requests"],
     permits && ["change-title", "Permits"],
   ].filter((one) => Array.isArray(one));
+  /** The ones that open. "What changed" shows its figures already. */
+  const topics = sections.map(([id]) => id).filter((id) => id !== "what-changed-title");
+  const allOpen = topics.every((id) => openCards.has(id));
 
   /** Not a link, because the address bar says which page this is. */
   function jump(id: string) {
     const heading = document.getElementById(id);
     if (!heading) return;
+    // Before scrolling, so there is a page below to scroll to.
+    const more = heading.closest("section")?.querySelector<HTMLDetailsElement>(".more");
+    if (more) more.open = true;
     heading.tabIndex = -1;
     heading.focus({ preventScroll: true });
     heading.scrollIntoView();
@@ -768,6 +790,15 @@ export default function Explorer() {
                       ))}
                     </nav>
                   )}
+                  {topics.length > 1 && (
+                    <button
+                      type="button"
+                      className="plain"
+                      onClick={() => setOpenCards(new Set(allOpen ? [] : topics))}
+                    >
+                      {allOpen ? "Close every topic" : "Open every topic"}
+                    </button>
+                  )}
                 </>
               )}
             </div>
@@ -805,6 +836,7 @@ export default function Explorer() {
                 />
               </div>
             )}
+            <OpenCards value={cards}>
             {current && homes && <HomeCard data={homes} />}
             {current && forSale && <ForSaleCard data={forSale} />}
             {current && rents && <RentsCard data={rents} />}
@@ -815,6 +847,7 @@ export default function Explorer() {
             {current && fire && <FireCard data={fire} radiusMiles={RADIUS_MILES} />}
             {current && streets && <StreetCard data={streets} radiusMiles={RADIUS_MILES} />}
             {current && permits && <ChangeCard data={permits} radiusMiles={RADIUS_MILES} />}
+            </OpenCards>
             <footer>
               {stations && <SourceNote source={stations.source} />}
               The map background comes from OpenFreeMap, which can see your IP
