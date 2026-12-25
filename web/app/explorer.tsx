@@ -380,7 +380,7 @@ export default function Explorer() {
   else if (choosing) status = "More than one address matches. Choose yours.";
   else if (waiting) status = "Loading…";
   else if (forgotten)
-    status = "That address is no longer open, because we do not keep addresses. Search for it again.";
+    status = "This page forgets an address when it reloads or starts over. Search for it again.";
   else if (canUndo)
     status = `Your comparison of ${cleared.length} ${cleared.length === 1 ? "place" : "places"} was cleared.`;
   else if (comparing)

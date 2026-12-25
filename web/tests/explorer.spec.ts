@@ -5900,9 +5900,16 @@ test("keeps the chosen topic in sight above an address's map on a phone", async 
   await expect(onMap(page, "Street requests")).toBeChecked();
   expect((await row.boundingBox())!.height).toBeLessThan(60);
   await expect.poll(() => inSight("Street requests")).toBe(true);
-  expect(await page.evaluate(() => scrollY)).toBe(0);
+  // Opening an address moves the keyboard to its title, which can scroll a little.
+  await expect(
+    page.locator(".address-page").getByRole("heading", { name: "1 PINE ST" }).first(),
+  ).toBeFocused();
+  // Clicking scrolls to the row first, so that is not counted.
+  await onMap(page, "Shops").scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => scrollY);
   await onMap(page, "Shops").check();
   await expect.poll(() => inSight("Shops")).toBe(true);
+  expect(await page.evaluate(() => scrollY)).toBe(before);
 });
 
 test("says why an address is gone after a reload", async ({ page }) => {
@@ -5911,7 +5918,7 @@ test("says why an address is gone after a reload", async ({ page }) => {
   await expect(card(page)).toBeVisible();
   await page.reload();
   await expect(message(page)).toHaveText(
-    "That address is no longer open, because we do not keep addresses. Search for it again.",
+    "This page forgets an address when it reloads or starts over. Search for it again.",
   );
   await expect(page.locator(".found")).toBeInViewport();
   await search(page);
@@ -5948,7 +5955,7 @@ test("draws the ranges of calls each darker than the last, and none like water",
   // The quiet maps' water, "#dfe7e9".
   const water = [223, 231, 233];
   shades.forEach((shade, i) => {
-    expect(Math.hypot(...shade.map((value, j) => value - water[j]))).toBeGreaterThan(10);
+    expect(Math.hypot(...shade.map((value, j) => value - water[j]))).toBeGreaterThan(12);
     if (i) expect(shades[i - 1][0] - shade[0]).toBeGreaterThanOrEqual(8);
   });
 });
