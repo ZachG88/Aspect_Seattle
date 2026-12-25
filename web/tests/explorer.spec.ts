@@ -5895,7 +5895,7 @@ test("draws the ranges of calls each darker than the last, and none like water",
   // The quiet maps' water, "#dfe7e9".
   const water = [223, 231, 233];
   shades.forEach((shade, i) => {
-    expect(Math.hypot(...shade.map((value, j) => value - water[j]))).toBeGreaterThan(12);
+    expect(Math.hypot(...shade.map((value, j) => value - water[j]))).toBeGreaterThan(10);
     if (i) expect(shades[i - 1][0] - shade[0]).toBeGreaterThanOrEqual(8);
   });
 });

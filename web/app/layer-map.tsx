@@ -118,10 +118,10 @@ const LAND = "#f2f3f0";
 /** How dark each range is, by its lowest count. Pale, so streets still show. */
 const CALL_RANGES = [
   { atLeast: 20, label: "20 to 49", opacity: 0.08 },
-  { atLeast: 50, label: "50 to 99", opacity: 0.15 },
-  { atLeast: 100, label: "100 to 199", opacity: 0.22 },
-  { atLeast: 200, label: "200 to 499", opacity: 0.29 },
-  { atLeast: 500, label: "500 or more", opacity: 0.36 },
+  { atLeast: 50, label: "50 to 99", opacity: 0.16 },
+  { atLeast: 100, label: "100 to 199", opacity: 0.24 },
+  { atLeast: 200, label: "200 to 499", opacity: 0.32 },
+  { atLeast: 500, label: "500 or more", opacity: 0.4 },
 ];
 
 /** Corners of a square, as the map library wants them. */
@@ -734,7 +734,7 @@ export default function LayerMap(props: Props) {
                   className="swatch"
                   style={{
                     borderColor: CALL_COLOR,
-                    background: `color-mix(in srgb, ${CALL_COLOR} ${range.opacity * 100}%, white)`,
+                    background: `color-mix(in srgb, ${CALL_COLOR} ${range.opacity * 100}%, ${LAND})`,
                   }}
                   aria-hidden="true"
                 />
