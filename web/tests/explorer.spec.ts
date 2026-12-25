@@ -6088,3 +6088,21 @@ test("draws a range of calls in the same shade over water as over land", async (
   expect(red - green).toBeGreaterThan(5);
   expect(await shadeOver("#dfe7e9")).toBe(overLand);
 });
+
+test("leaves the keyboard in a search box in use while the page loads", async ({ page }) => {
+  // Runs in the moment between the first render and learning the address bar.
+  await page.addInitScript(() => {
+    const listen = window.addEventListener;
+    window.addEventListener = function (this: Window, ...args: unknown[]) {
+      if (args[0] === "hashchange")
+        document.querySelector<HTMLInputElement>("#address:not(:focus)")?.focus();
+      return Reflect.apply(listen, this, args);
+    } as typeof window.addEventListener;
+  });
+  await open(page, { path: "/#compare" });
+  await expect(comparison(page)).toContainText("Add two places");
+  await expect(page.locator("#address")).toBeFocused();
+  // Later pages still move it to their title.
+  await page.evaluate(() => (location.hash = "play"));
+  await expect(page.locator(".play").getByRole("heading", { level: 2 })).toBeFocused();
+});

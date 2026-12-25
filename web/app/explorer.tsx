@@ -361,13 +361,25 @@ export default function Explorer() {
   // After the first render, moving between pages moves the keyboard too.
   const page = view === "address" ? place : view;
   const before = useRef(page);
+  /** Someone is typing already, before the first render knows the address bar. */
+  const early = useRef(false);
+  useEffect(() => {
+    // With no address to open yet, that page moves nothing.
+    early.current =
+      !["", ADDRESS].includes(window.location.hash.slice(1)) &&
+      document.activeElement === input.current;
+  }, []);
   useEffect(() => {
     // An address has no title to go to until a search left behind is dropped.
     if (page === before.current || (view === "address" && !current)) return;
     // The first page is long, and the next one would open as far down.
     if (before.current === "home") scrollTo(0, 0);
     before.current = page;
-    if (page === "map") setMapFocus((count) => count + 1);
+    if (early.current) {
+      // The comparison has a search box of its own, so this may be another one.
+      input.current?.focus({ preventScroll: true });
+      early.current = false;
+    } else if (page === "map") setMapFocus((count) => count + 1);
     else title.current?.focus({ preventScroll: true });
   }, [page, current]);
 
