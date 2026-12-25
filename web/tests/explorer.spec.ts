@@ -5867,7 +5867,7 @@ test("keeps a search typed while the page is still loading", async ({ page }) =>
   await expect(page.locator("#address")).toHaveValue("1 Pine St");
 });
 
-test("draws the ranges of calls in the maps' quiet ink, each darker than the last", async ({
+test("draws the ranges of calls each darker than the last, and none like water", async ({
   page,
 }) => {
   await open(page, { fire: { map: CALL_MAP } });
@@ -5892,8 +5892,41 @@ test("draws the ranges of calls in the maps' quiet ink, each darker than the las
     }),
   );
   expect(shades).toHaveLength(5);
-  shades.forEach(([red, , blue], i) => {
-    expect(blue).toBeGreaterThan(red);
-    if (i) expect(shades[i - 1][0] - red).toBeGreaterThanOrEqual(8);
+  // The quiet maps' water, "#dfe7e9".
+  const water = [223, 231, 233];
+  shades.forEach((shade, i) => {
+    expect(Math.hypot(...shade.map((value, j) => value - water[j]))).toBeGreaterThan(12);
+    if (i) expect(shades[i - 1][0] - shade[0]).toBeGreaterThanOrEqual(8);
   });
+});
+
+test("draws a range of calls in the same shade over water as over land", async ({ page }) => {
+  const shadeOver = async (background: string) => {
+    await open(page, {
+      fire: { map: CALL_MAP },
+      map: (route) =>
+        route.fulfill({
+          json: {
+            version: 8,
+            sources: {},
+            layers: [
+              { id: "ground", type: "background", paint: { "background-color": background } },
+            ],
+          },
+        }),
+    });
+    await search(page);
+    await onMap(page, "Fire and medical").check();
+    // The square is drawn once it can be selected.
+    await clickNorth(page);
+    const popup = page.locator(".maplibregl-popup");
+    await popup.getByRole("button", { name: "Close popup" }).click();
+    await expect(popup).toHaveCount(0);
+    return colorAt(page, 0.3, 0.1);
+  };
+  const overLand = await shadeOver("#f2f3f0");
+  // Its plum shows: less green than red, unlike the land.
+  const [red, green] = overLand.split(",").map(Number);
+  expect(red - green).toBeGreaterThan(5);
+  expect(await shadeOver("#dfe7e9")).toBe(overLand);
 });

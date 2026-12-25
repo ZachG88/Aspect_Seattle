@@ -100,7 +100,7 @@ const LAYERS: Record<Shown, string[]> = {
   // Added when chosen.
   shops: [],
   streets: ["dots"],
-  fire: ["calls", "calls-blank", "calls-edge", ...STATION_LAYERS],
+  fire: ["calls-land", "calls", "calls-blank", "calls-edge", ...STATION_LAYERS],
   transit: [...ROUTE_LAYERS, "stops"],
   parks: ["parks", "parks-edge"],
   places: ["places"],
@@ -111,15 +111,17 @@ const SELECTABLE = ["shops", "dots", "calls", "stations", "routes", "stops", "pa
 
 // The map cannot read the page's color variables. This one is --ink.
 export const INK = "#12303a";
-/** The same quiet ink as the dots for street requests. */
-const CALL_COLOR = QUIET_INK;
+/** A quiet plum. Blue would make the water look like one of the ranges. */
+const CALL_COLOR = "#84475f";
+/** The street map's own land color. */
+const LAND = "#f2f3f0";
 /** How dark each range is, by its lowest count. Pale, so streets still show. */
 const CALL_RANGES = [
-  { atLeast: 20, label: "20 to 49", opacity: 0.05 },
-  { atLeast: 50, label: "50 to 99", opacity: 0.11 },
-  { atLeast: 100, label: "100 to 199", opacity: 0.17 },
-  { atLeast: 200, label: "200 to 499", opacity: 0.24 },
-  { atLeast: 500, label: "500 or more", opacity: 0.32 },
+  { atLeast: 20, label: "20 to 49", opacity: 0.08 },
+  { atLeast: 50, label: "50 to 99", opacity: 0.15 },
+  { atLeast: 100, label: "100 to 199", opacity: 0.22 },
+  { atLeast: 200, label: "200 to 499", opacity: 0.29 },
+  { atLeast: 500, label: "500 or more", opacity: 0.36 },
 ];
 
 /** Corners of a square, as the map library wants them. */
@@ -391,6 +393,21 @@ export default function LayerMap(props: Props) {
           })),
         },
       });
+      // Covers the water, which would tint a square like the next range up.
+      // Under the streets, so they still show.
+      map.addLayer(
+        {
+          id: "calls-land",
+          type: "fill",
+          source: "calls",
+          filter: [">", ["get", "atLeast"], 0],
+          paint: { "fill-color": LAND, "fill-antialias": false },
+        },
+        map.getStyle().layers.find(
+          (layer) =>
+            "source-layer" in layer && layer["source-layer"] === "transportation",
+        )?.id ?? "around",
+      );
       map.addLayer({
         id: "calls",
         type: "fill",
