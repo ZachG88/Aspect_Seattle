@@ -85,7 +85,7 @@ export default function Explorer() {
   const [areas, setAreas] = useState<Neighborhood[]>([]);
   /** A name that no neighborhood has. */
   const [unknown, setUnknown] = useState<string | null>(null);
-  /** A name was searched before the neighborhoods had loaded. */
+  /** A search made before the page or the neighborhoods had loaded. */
   const [held, setHeld] = useState(false);
   const [place, setPlace] = useState<Address | null>(null);
   const [days, setDays] = useState(90);
@@ -317,10 +317,13 @@ export default function Explorer() {
   }
 
   useEffect(() => {
-    if (!held || !city.outlines) return;
+    // The page must know where it is, to add to a comparison. A name also needs
+    // the list of neighborhoods.
+    if (!held || hash !== window.location.hash.slice(1)) return;
+    if (!city.outlines && !/\d/.test(text)) return;
     setHeld(false);
     submit();
-  }, [held, city.outlines]);
+  }, [held, hash, city.outlines]);
 
   function pick(found: Neighborhood) {
     if (!comparing) choosePlace(found);
@@ -376,13 +379,14 @@ export default function Explorer() {
   // After the first render, moving between pages moves the keyboard too.
   const page = view === "address" ? place : view;
   const before = useRef(page);
-  /** Someone is typing already, before the first render knows the address bar. */
-  const early = useRef(false);
+  /** The first render does not know the address bar yet. Learning it is not
+      moving to another page, and someone may be typing already. */
+  const loading = useRef(false);
+  const typing = useRef(false);
   useEffect(() => {
     // With no address to open yet, that page moves nothing.
-    early.current =
-      !["", ADDRESS].includes(window.location.hash.slice(1)) &&
-      document.activeElement === input.current;
+    loading.current = !["", ADDRESS].includes(window.location.hash.slice(1));
+    typing.current = loading.current && document.activeElement === input.current;
   }, []);
   useEffect(() => {
     // An address has no title to go to until a search left behind is dropped.
@@ -390,10 +394,10 @@ export default function Explorer() {
     // Pages are long, and the next one would open as far down.
     scrollTo(0, 0);
     before.current = page;
-    if (early.current) {
-      // The comparison has a search box of its own, so this may be another one.
-      input.current?.focus({ preventScroll: true });
-      early.current = false;
+    if (loading.current) {
+      loading.current = false;
+      // The comparison has a search box of its own, so the first one is gone.
+      if (typing.current) input.current?.focus({ preventScroll: true });
     } else if (page === "map") setMapFocus((count) => count + 1);
     else title.current?.focus({ preventScroll: true });
   }, [page, current]);
@@ -503,6 +507,10 @@ export default function Explorer() {
         neighborhoods={neighborhoods}
         onPick={pick}
         onSubmit={submit}
+        onEarlySubmit={(typed) => {
+          setText(typed);
+          setHeld(true);
+        }}
         input={input}
       />
       <div className={statusClass}>
