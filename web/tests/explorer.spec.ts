@@ -6125,3 +6125,45 @@ test("leaves the keyboard in a search box in use while the page loads", async ({
   await page.evaluate(() => (location.hash = "play"));
   await expect(page.locator(".play").getByRole("heading", { level: 2 })).toBeFocused();
 });
+
+test("keeps what the Tab key reaches out from under the header", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await open(page);
+  await search(page);
+  await expect(card(page)).toBeVisible();
+  const bar = (await page.locator(".top").boundingBox())!.height;
+  // From the end of the page back up, where each link comes in under the header.
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await page.locator(".address-page").locator("a, button, summary").last().focus();
+  let tops = 0;
+  for (let i = 0; i < 25; i++) {
+    await page.keyboard.press("Shift+Tab");
+    const top = await page.evaluate(() => {
+      const one = document.activeElement!;
+      // The map stays in place beside the cards.
+      return one.closest(".top, .address-map") ? null : one.getBoundingClientRect().top;
+    });
+    if (top === null) continue;
+    tops++;
+    expect(top).toBeGreaterThanOrEqual(bar);
+  }
+  expect(tops).toBeGreaterThan(10);
+});
+
+test("opens each page at its top", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await search(page);
+  await expect(card(page)).toBeVisible();
+  const down = async () => {
+    await page.evaluate(() => scrollTo(0, 1500));
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(200);
+  };
+  await down();
+  await page.evaluate(() => (location.hash = "play"));
+  await expect(page.locator(".play")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  await page.goBack();
+  await expect(card(page)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+});

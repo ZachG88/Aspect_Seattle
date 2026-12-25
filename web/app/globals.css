@@ -69,6 +69,11 @@ main {
   position: static;
 }
 
+/* Whatever is scrolled to, by a link or the Tab key, stops below the header. */
+:root {
+  scroll-padding-top: calc(var(--bar) + 0.5rem);
+}
+
 :root:has(.top .chosen) {
   --bar: 0px !important;
 }
@@ -1886,7 +1891,7 @@ main:has(.city) {
 }
 
 .address-page :is(h2, section) {
-  scroll-margin-top: calc(var(--bar) + 1rem);
+  scroll-margin-top: 0.5rem;
 }
 
 .jump {
@@ -2713,11 +2718,6 @@ main:has(.play) {
   margin: 0.75rem 0;
   font-size: 1.5rem;
   line-height: 1.25;
-}
-
-.round,
-.result {
-  scroll-margin-top: calc(var(--bar) + 0.5rem);
 }
 
 :is(.round, .result) h3:focus {
