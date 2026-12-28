@@ -96,6 +96,7 @@ import type { Things } from "./real-things";
 import Scene from "./scene";
 import Shape from "./shape";
 import { BUSINESS_KINDS, SHOP_COLORS } from "./shop-dots";
+import type { Sight } from "./sights";
 import { summarizeNeighborhood } from "./summary";
 import {
   CALLS_CAVEAT,
@@ -315,6 +316,7 @@ export default function City({
   back,
   days,
   focus,
+  sight,
   welcome,
   actions,
   period,
@@ -329,6 +331,8 @@ export default function City({
   days: number;
   /** Goes up each time the keyboard should move to the panel's title. */
   focus: number;
+  /** Found by name, to be shown once its neighborhood is open. */
+  sight: Sight | null;
   /** Above the figures for the whole city. */
   welcome: ReactNode;
   /** What can be done with the open neighborhood. */
@@ -517,6 +521,19 @@ export default function City({
     if (focus) title.current?.focus({ preventScroll: true });
   }, [focus]);
 
+  const spot = sight?.neighborhood === name ? sight : null;
+  const tabs = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!spot) return;
+    setMeasure("attractions");
+    setKind(null);
+    // On a phone the tabs are a row to swipe, and nobody pressed this one.
+    const row = tabs.current!;
+    const button = row.children[KEYS.indexOf("attractions")].getBoundingClientRect();
+    const { left, width } = row.getBoundingClientRect();
+    row.scrollLeft += button.left + button.width / 2 - (left + width / 2);
+  }, [spot]);
+
   function choose(next: Measure) {
     if (wants) {
       // The keyboard stays on the tab pressed.
@@ -571,6 +588,7 @@ export default function City({
             hot={hot}
             dots={dots}
             things={things}
+            spot={spot}
             shops={!wants && measure === "businesses"}
             prices={prices}
             routes={
@@ -594,7 +612,7 @@ export default function City({
             )}
           </div>
         )}
-        <div className="tabs" role="group" aria-label="Show on the map">
+        <div className="tabs" ref={tabs} role="group" aria-label="Show on the map">
           {KEYS.map((key) => (
             <button
               key={key}

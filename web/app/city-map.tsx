@@ -37,8 +37,17 @@ import {
   quietable,
   setDots,
 } from "./quiet-map";
-import { addThings, middleSpot, namesContent, setThings, type Things, thingsAt } from "./real-things";
+import {
+  addThings,
+  middleSpot,
+  namesContent,
+  placeContent,
+  setThings,
+  type Things,
+  thingsAt,
+} from "./real-things";
 import { setShops, shopContent, shopsAt, WHOLE_TILES } from "./shop-dots";
+import type { Sight } from "./sights";
 
 const NEUTRAL = "#e6e4dc";
 /** Grayer than the palest "fewer" blue, so a neighborhood never looks like a lake. */
@@ -57,6 +66,8 @@ type Props = {
   dots: Dot[] | null;
   /** The parks, places or permits in the open neighborhood. */
   things: Things | null;
+  /** One of those places, whose card should open without a click. */
+  spot: Sight | null;
   /** Whether to mark the shops in the open neighborhood. */
   shops: boolean;
   /** Written on each neighborhood in view, by name, while one is open. */
@@ -133,6 +144,7 @@ const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 export default function CityMap(props: Props) {
   const { neighborhoods, shades, selected, hot, dots, things, shops, prices, routes, stations } =
     props;
+  const { spot } = props;
   const container = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState<maplibregl.Map | null>(null);
   const [failed, setFailed] = useState(false);
@@ -314,6 +326,37 @@ export default function CityMap(props: Props) {
     popup.current?.remove();
     setThings(ready, things);
   }, [ready, things]);
+
+  // Once for each search, so it stays closed after someone closes it.
+  const spotted = useRef<Sight | null>(null);
+  useEffect(() => {
+    if (!ready || !spot || spotted.current === spot) return;
+    const { place } = spot;
+    if (things?.topic !== "attractions" || !things.places.includes(place)) return;
+    const open = () => {
+      spotted.current = spot;
+      popup.current?.remove();
+      // Opens by itself, so it must not take the keyboard from someone typing.
+      popup.current = new maplibregl.Popup({
+        maxWidth: "280px",
+        padding: CLEAR,
+        focusAfterOpen: false,
+      })
+        .setLngLat([place.longitude, place.latitude])
+        .setDOMContent(placeContent([place]))
+        .addTo(ready);
+      bringIntoView(ready, popup.current);
+    };
+    // The map may still have to move to its neighborhood, in an effect below.
+    const timer = setTimeout(() => {
+      if (ready.isMoving()) ready.once("moveend", open);
+      else open();
+    });
+    return () => {
+      clearTimeout(timer);
+      ready.off("moveend", open);
+    };
+  }, [ready, things, spot]);
 
   useEffect(() => {
     if (!ready) return;

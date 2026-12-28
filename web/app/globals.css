@@ -224,8 +224,10 @@ main :where(a, button, summary, input) {
 
 .suggest li {
   display: flex;
+  /* A long name keeps its line, with the rest under it. */
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0 1rem;
   padding: 0.6rem 0.75rem;
   border-radius: 8px;
   cursor: pointer;
