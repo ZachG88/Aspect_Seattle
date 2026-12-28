@@ -73,7 +73,7 @@ Address search, which every card needs, is ready in the API ([PR 10](https://git
 - Compare two places on your phone, using the steps in [PR 79](https://github.com/ZachG88/Aspect_Seattle/pull/79). Claude chose to keep three or more places stacked.
 - Move between pages and tab back up a long one, using the steps in [PR 80](https://github.com/ZachG88/Aspect_Seattle/pull/80). Claude chose that going back opens a page at its top.
 - Search "Park" and "Capital Hill", using the steps in [PR 81](https://github.com/ZachG88/Aspect_Seattle/pull/81). Claude chose the wording.
-- - Try searching "Space Needle" and "Kerry Park", using the steps in [PR 82](https://github.com/ZachG88/Aspect_Seattle/pull/82). Claude chose which places can be found and what opens.
+- Try searching "Space Needle" and "Kerry Park", using the steps in [PR 82](https://github.com/ZachG88/Aspect_Seattle/pull/82). Claude chose which places can be found and what opens.
 - Before launch, send Sound Transit a question about its data terms. A draft is in the transit thread.
 
 ### Up next
