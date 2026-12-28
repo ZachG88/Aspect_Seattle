@@ -1,19 +1,19 @@
 import { type FormEvent, type RefObject, useLayoutEffect, useState } from "react";
-import type { Neighborhood } from "./api";
-import { suggestNeighborhoods } from "./city-figures";
 import { SearchIcon } from "./icons";
 
+/** A name to pick, with what tells it apart from another of the same name. */
+export type Suggestion = { name: string; note: string; pick: () => void };
+
 /**
- * One box for an address or a neighborhood. Neighborhoods are suggested from
- * the list the page already has, so nothing typed is sent until it is submitted.
+ * One box for an address, a neighborhood or a sight. Names are suggested from
+ * the lists the page already has, so nothing typed is sent until it is submitted.
  */
 export default function SearchBox({
   label,
   button,
   text,
   onText,
-  neighborhoods,
-  onPick,
+  suggested,
   onSubmit,
   onEarlySubmit,
   input,
@@ -22,8 +22,8 @@ export default function SearchBox({
   button: string;
   text: string;
   onText: (text: string) => void;
-  neighborhoods: Neighborhood[];
-  onPick: (picked: Neighborhood) => void;
+  /** What the text so far could mean. */
+  suggested: Suggestion[];
   onSubmit: () => void;
   /** For a search sent before the page was ready to handle it. */
   onEarlySubmit: (text: string) => void;
@@ -36,12 +36,11 @@ export default function SearchBox({
     const typed = input.current?.value;
     if (typed && typed !== text) onText(typed);
   }, []);
-  const found = suggestNeighborhoods(neighborhoods, text);
-  const suggestions = open ? found : [];
+  const suggestions = open ? suggested : [];
 
-  function pick(picked: Neighborhood) {
+  function pick(picked: Suggestion) {
     setOpen(false);
-    onPick(picked);
+    picked.pick();
   }
 
   function submit(event: FormEvent) {
@@ -102,17 +101,17 @@ export default function SearchBox({
             event.preventDefault();
             setOpen(true);
             // One stop past either end is the text as it was typed.
-            const stops = found.length + 1;
+            const stops = suggested.length + 1;
             setActive(((active + 1 + step + stops) % stops) - 1);
           }}
         />
         <button type="submit">{button}</button>
       </div>
       <div className="suggest" hidden={!open}>
-        <ul id="suggestions" role="listbox" aria-label="Neighborhoods">
+        <ul id="suggestions" role="listbox" aria-label="Neighborhoods and sights">
           {suggestions.map((one, index) => (
             <li
-              key={one.name}
+              key={`${one.name}, ${one.note}`}
               id={`suggestion-${index}`}
               role="option"
               aria-selected={index === active}
@@ -121,12 +120,13 @@ export default function SearchBox({
               onClick={() => pick(one)}
             >
               {one.name}
-              <span className="meta">{one.district}</span>
+              <span className="meta">{one.note}</span>
             </li>
           ))}
         </ul>
         <p id="search-hint">
-          Try an address such as 600 4th Ave, or a neighborhood such as Ballard.
+          Try an address such as 600 4th Ave, a neighborhood such as Ballard, or a
+          sight such as the Space Needle.
           Addresses go only to our own server.
         </p>
       </div>

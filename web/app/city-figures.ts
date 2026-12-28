@@ -246,7 +246,7 @@ const NICKNAMES: Record<string, string> = {
 };
 
 /** What was typed, as a neighborhood would be spelled in the address bar. */
-function wantedName(text: string) {
+export function wantedName(text: string) {
   // "Downtown Seattle", but not "West Seattle", which is a name of its own.
   const city = text.trim().replace(/(\bseattle)[\s,]+(wa|washington)\W*$/i, "$1");
   const place = city.replace(/[\s,]+seattle$/i, "");
@@ -290,7 +290,7 @@ export function suggestNeighborhoods(all: Neighborhood[], text: string, most = 6
 }
 
 /** How many letters must change, go or be added to turn one word into another. */
-function lettersApart(a: string, b: string) {
+export function lettersApart(a: string, b: string) {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
     const next = [i];
@@ -301,11 +301,14 @@ function lettersApart(a: string, b: string) {
   return row[b.length];
 }
 
+/** In a short word, two letters make a different name. */
+export const lettersAllowed = (wanted: string) =>
+  wanted.length < 5 ? 0 : wanted.length < 8 ? 1 : 2;
+
 /** Names one or two letters away, such as Fremont for "Freemont". Only offered. */
 export function similarNeighborhoods(all: Neighborhood[], text: string) {
   const wanted = wantedName(text);
-  // In a short word, two letters make a different name.
-  const most = wanted.length < 5 ? 0 : wanted.length < 8 ? 1 : 2;
+  const most = lettersAllowed(wanted);
   const close = (name: string) => lettersApart(slug(name), wanted) <= most;
   const named = all.filter(({ name, other_names }) =>
     [...name.split("/"), ...other_names].some(close),

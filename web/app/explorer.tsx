@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   type Address,
+  ATTRACTIONS,
   type Changes,
   findAddress,
   getChanges,
@@ -24,7 +25,6 @@ import {
   neighborhoodAt,
   similarNeighborhoods,
   slug,
-  suggestNeighborhoods,
 } from "./city-figures";
 import Comparison, { MAX_PLACES, PlaceList } from "./comparison";
 import { Loading, Waterline } from "./ferry";
@@ -38,6 +38,14 @@ import type { Shown } from "./layer-map";
 import { linesNear } from "./map-extras";
 import ParksCard from "./parks-card";
 import Scene from "./scene";
+import {
+  findSights,
+  matchPart,
+  type Sight,
+  sightsOf,
+  similarSights,
+  suggest,
+} from "./sights";
 import SearchBox from "./search-box";
 import Shape from "./shape";
 import StreetCard from "./street-card";
@@ -83,7 +91,12 @@ export default function Explorer() {
   const [search, setSearch] = useState<{ address: string; add: boolean } | null>(null);
   const [matches, setMatches] = useState<Address[]>([]);
   const [areas, setAreas] = useState<Neighborhood[]>([]);
-  /** A name that no neighborhood has. */
+  const [sights, setSights] = useState<Sight[]>([]);
+  /** Found, and shown on the map while its neighborhood is open. */
+  const [sight, setSight] = useState<Sight | null>(null);
+  /** Picked while comparing, which compares neighborhoods and addresses. */
+  const [within, setWithin] = useState<Sight | null>(null);
+  /** A name that nothing here has. */
   const [unknown, setUnknown] = useState<string | null>(null);
   /** A search made before the page or the neighborhoods had loaded. */
   const [held, setHeld] = useState(false);
@@ -150,6 +163,14 @@ export default function Explorer() {
     return () => observer.disconnect();
   }, []);
 
+  const allSights = useMemo(
+    () =>
+      // Each is shown in its neighborhood, so without those there is nowhere to go.
+      neighborhoods.length && city.attractions && "data" in city.attractions
+        ? sightsOf(city.attractions.data)
+        : [],
+    [neighborhoods, city.attractions],
+  );
   const neighborhood = neighborhoods.find(({ name }) => slug(name) === mapHash) ?? null;
   // Reloading the page forgets the address, so there may be none to show.
   const view =
@@ -222,6 +243,7 @@ export default function Explorer() {
     left.current ??= window.location.hash.slice(1);
     if (hash === left.current || (hash === "" && window.location.hash.length > 1)) return;
     if (hash !== ADDRESS || left.current === COMPARE) clearSearch();
+    if (sight && hash !== slug(sight.neighborhood)) setSight(null);
     left.current = hash;
   }, [hash]);
 
@@ -230,6 +252,8 @@ export default function Explorer() {
     setSearch(null);
     setMatches([]);
     setAreas([]);
+    setSights([]);
+    setWithin(null);
     setUnknown(null);
     setHeld(false);
     setAdded(null);
@@ -285,51 +309,84 @@ export default function Explorer() {
       setError(`You can compare up to ${MAX_PLACES} places. Remove one first.`);
       return;
     }
-    let found = findNeighborhoods(neighborhoods, text);
     // An address starts with its number, so without one it can only be a name.
     const isName = !/\d/.test(text);
-    if (isName && !city.outlines) {
-      setError(null);
-      setHeld(true);
-      return;
-    }
-    if (!found.length && neighborhoods.length && isName) {
-      found = suggestNeighborhoods(neighborhoods, text, Infinity);
-      if (!found.length) {
-        const typed = text.trim();
-        clearSearch();
-        // Left in the box, to be corrected there.
-        setText(typed);
-        setUnknown(typed);
-        setAreas(similarNeighborhoods(neighborhoods, text));
-        return;
-      }
-    }
-    if (!found.length) {
+    if (isName && !city.outlines) return hold();
+    const named = findNeighborhoods(neighborhoods, text);
+    if (named.length) return offer(named, []);
+    // The sights load last, and could be what is meant.
+    if (isName && !city.attractions) return hold();
+    const exact = findSights(allSights, text);
+    if (exact.length) return offer([], exact);
+    if (!isName || !neighborhoods.length) {
       setAreas([]);
+      setSights([]);
+      setWithin(null);
       setUnknown(null);
       setSearch({ address: text.trim(), add: comparing });
       return;
     }
+    const part = matchPart(neighborhoods, allSights, text);
+    if (part.areas.length || part.sights.length) return offer(part.areas, part.sights);
+    const typed = text.trim();
+    const similar = similarNeighborhoods(neighborhoods, typed);
     clearSearch();
-    if (found.length > 1) setAreas(found);
-    else pick(found[0]);
+    // Left in the box, to be corrected there.
+    setText(typed);
+    setUnknown(typed);
+    setAreas(similar);
+    if (!similar.length) setSights(similarSights(allSights, typed));
+  }
+
+  /** Until the names have loaded. */
+  function hold() {
+    setError(null);
+    setHeld(true);
+  }
+
+  /** Opens the only match, or lists them all. */
+  function offer(areas: Neighborhood[], sights: Sight[]) {
+    clearSearch();
+    if (areas.length + sights.length > 1) {
+      setAreas(areas);
+      setSights(sights);
+    } else if (areas.length) pick(areas[0]);
+    else pickSight(sights[0]);
   }
 
   useEffect(() => {
     // The page must know where it is, to add to a comparison. A name also needs
-    // the list of neighborhoods.
+    // the lists of neighborhoods and sights.
     if (!held || hash !== window.location.hash.slice(1)) return;
     if (!city.outlines && !/\d/.test(text)) return;
     setHeld(false);
+    // This holds it again if it turns out to need the sights as well.
     submit();
-  }, [held, hash, city.outlines]);
+  }, [held, hash, city.outlines, city.attractions]);
 
   function pick(found: Neighborhood) {
     if (!comparing) choosePlace(found);
     else if (compared.length >= MAX_PLACES)
       setError(`You can compare up to ${MAX_PLACES} places. Remove one first.`);
     else addFound(found);
+  }
+
+  /** Opens the neighborhood it is in, with its card on the map. */
+  function pickSight(found: Sight) {
+    if (comparing && compared.length >= MAX_PLACES) {
+      setError(`You can compare up to ${MAX_PLACES} places. Remove one first.`);
+      return;
+    }
+    clearSearch();
+    if (comparing) {
+      setWithin(found);
+      setAreas(neighborhoods.filter(({ name }) => name === found.neighborhood));
+      return;
+    }
+    // A copy, so that the same one can be found twice.
+    setSight({ ...found });
+    if (neighborhood?.name === found.neighborhood) setMapFocus((count) => count + 1);
+    openNeighborhood(found.neighborhood);
   }
 
   /** One already there is replaced, which loads its figures again if they failed. */
@@ -424,7 +481,11 @@ export default function Explorer() {
   const rents = reports && "data" in reports.rents ? reports.rents.data : null;
   const homes = reports && "data" in reports.homes ? reports.homes.data : null;
 
-  const choosing = areas.length > 0 || unknown !== null || (matches.length > 1 && !matches.includes(place!));
+  const choosing =
+    areas.length > 0 ||
+    sights.length > 0 ||
+    unknown !== null ||
+    (matches.length > 1 && !matches.includes(place!));
   /** The page forgets the address on a reload, and when it starts over. */
   const forgotten = hash === ADDRESS && !place && !waiting && !error && !choosing;
   const canUndo =
@@ -440,7 +501,12 @@ export default function Explorer() {
   else if (unknown !== null)
     status = areas.length
       ? `No neighborhood is called “${unknown}”. Did you mean ${areas.length === 1 ? "this one" : `one of these${sharedArea}`}?`
-      : `No neighborhood is called “${unknown}”. Check the spelling, or search for a street address with its number.`;
+      : sights.length
+        ? `No neighborhood or sight is called “${unknown}”. Did you mean ${sights.length === 1 ? "this one" : "one of these"}?`
+        : `No neighborhood is called “${unknown}”. Check the spelling, or search for a street address with its number.`;
+  else if (within)
+    status = `${within.place.name} is in ${within.neighborhood}. Compare that neighborhood?`;
+  else if (sights.length) status = "More than one name matches. Choose yours.";
   else if (areas.length) status = `More than one neighborhood matches${sharedArea}. Choose yours.`;
   else if (choosing) status = "More than one address matches. Choose yours.";
   else if (waiting) status = "Loading…";
@@ -473,6 +539,8 @@ export default function Explorer() {
       .filter(Boolean)
       .join(" ");
   else if (current) status = "Loading…";
+  else if (sight && neighborhood?.name === sight.neighborhood)
+    status = `${sight.place.name} is in ${sight.neighborhood}. The map shows where.`;
 
   const failed =
     current && [...Object.values(reports ?? {}), changes].some((one) => one && "error" in one);
@@ -504,8 +572,15 @@ export default function Explorer() {
           setText(typed);
           setHeld(false);
         }}
-        neighborhoods={neighborhoods}
-        onPick={pick}
+        suggested={suggest(neighborhoods, allSights, text).map((one) =>
+          "place" in one
+            ? {
+                name: one.place.name,
+                note: `${ATTRACTIONS[one.place.kind].one} in ${one.neighborhood}`,
+                pick: () => pickSight(one),
+              }
+            : { name: one.name, note: one.district, pick: () => pick(one) },
+        )}
         onSubmit={submit}
         onEarlySubmit={(typed) => {
           setText(typed);
@@ -529,6 +604,23 @@ export default function Explorer() {
                   onClick={() => (comparing ? addChoice(area) : choosePlace(area))}
                 >
                   {area.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {sights.length > 0 && (
+          <ul className="matches" aria-label="Matching sights">
+            {sights.map((one) => (
+              <li key={`${one.place.name}, ${one.neighborhood}`}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    pickSight(one);
+                    if (comparing) input.current?.focus();
+                  }}
+                >
+                  {one.place.name} in {one.neighborhood}
                 </button>
               </li>
             ))}
@@ -736,6 +828,7 @@ export default function Explorer() {
             back={picks}
             days={days}
             focus={mapFocus}
+            sight={sight}
             welcome={
               <>
                 {welcome}

@@ -6313,3 +6313,119 @@ test("keeps the text of a search sent before the comparison was ready", async ({
   await page.keyboard.press("Enter");
   await expect(message(page)).toHaveText("1 PINE ST is in the comparison.");
 });
+
+const popupOf = (page: Page) => page.locator(".maplibregl-popup");
+const hoodTitle = (page: Page, name: string) =>
+  panel(page).getByRole("heading", { name, level: 2 });
+
+test("finds a sight by name and shows it on the map", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const sent: string[] = [];
+  await open(page, {
+    path: "/",
+    address: (route) => {
+      sent.push(route.request().postData()!);
+      return route.fulfill({ json: { matches: [PINE] } });
+    },
+  });
+  const box = page.getByRole("combobox", { name: "Seattle address or neighborhood" });
+  await box.pressSequentially("ship");
+  const options = page.getByRole("listbox", { name: "sights" }).getByRole("option");
+  await expect(options).toHaveText(["Ship MuseumMuseum or sight in Ballard"]);
+  await options.click();
+  await expect(page).toHaveURL(/#ballard$/);
+  await expect(popupOf(page)).toContainText("Ship Museum");
+  await expect(message(page)).toHaveText("Ship Museum is in Ballard. The map shows where.");
+  // The keyboard stays with the page, not in the card.
+  await expect(hoodTitle(page, "Ballard")).toBeFocused();
+  await expect(tab(page, "Places")).toHaveAttribute("aria-pressed", "true");
+  await expect(tab(page, "Places")).toBeInViewport({ ratio: 1 });
+
+  // The same one again, after its card was closed and the topic changed.
+  await popupOf(page).getByRole("button", { name: "Close" }).click();
+  await tab(page, "Parks").click();
+  await expect(popupOf(page)).toHaveCount(0);
+  await search(page, "Ship Museum");
+  await expect(popupOf(page)).toContainText("Ship Museum");
+
+  // One in another neighborhood, by part of its name.
+  await search(page, "hill lib");
+  await expect(page).toHaveURL(/#broadway$/);
+  await expect(popupOf(page)).toHaveCount(1);
+  await expect(popupOf(page)).toContainText("Hill Library");
+
+  // It is forgotten with its neighborhood.
+  await page.goto("/#ballard");
+  await expect(hoodTitle(page, "Ballard")).toBeVisible();
+  await expect(message(page)).toHaveText("");
+  await expect(popupOf(page)).toHaveCount(0);
+  await page.goto("/#broadway");
+  await expect(hoodTitle(page, "Broadway")).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(popupOf(page)).toHaveCount(0);
+  expect(sent).toEqual([]);
+});
+
+test("offers every sight a name could mean", async ({ page }) => {
+  await open(page);
+  const list = page.getByRole("list", { name: "Matching sights" }).getByRole("button");
+  await search(page, "view");
+  await expect(message(page)).toHaveText("More than one name matches. Choose yours.");
+  await expect(list).toHaveText(["First View in Ballard", "Second View in Ballard"]);
+  await search(page, "Ship Musuem");
+  await expect(message(page)).toHaveText(
+    "No neighborhood or sight is called “Ship Musuem”. Did you mean this one?",
+  );
+  await expect(list).toHaveText(["Ship Museum in Ballard"]);
+  await list.click();
+  await expect(popupOf(page)).toContainText("Ship Museum");
+  await expect(list).toHaveCount(0);
+});
+
+test("offers a sight's neighborhood to a comparison", async ({ page }) => {
+  await open(page, { path: "/#compare" });
+  const box = page.getByLabel("Add a Seattle address or neighborhood");
+  await box.fill("Ship Museum");
+  await box.press("Enter");
+  await expect(message(page)).toHaveText(
+    "Ship Museum is in Ballard. Compare that neighborhood?",
+  );
+  await page
+    .getByRole("list", { name: "Matching neighborhoods" })
+    .getByRole("button", { name: "Ballard" })
+    .click();
+  await expect(message(page)).toHaveText("Ballard is in the comparison.");
+  await expect(box).toBeFocused();
+  await expect(page).toHaveURL(/#compare$/);
+});
+
+test("a sight searched for early waits for the list of sights", async ({ page }) => {
+  let answer = () => {};
+  const wait = new Promise<void>((done) => (answer = done));
+  await open(page, {
+    hoodAttractions: async (route) => {
+      await wait;
+      await route.fulfill({ json: HOOD_ATTRACTIONS });
+    },
+  });
+  await expect(panel(page)).toContainText("All neighborhoods");
+  await search(page, "Ship Museum");
+  await expect(message(page)).toHaveText("Loading…");
+  // A neighborhood does not have to wait.
+  await search(page, "Broadway");
+  await expect(hoodTitle(page, "Broadway")).toBeVisible();
+  await search(page, "Ship Museum");
+  await expect(message(page)).toHaveText("Loading…");
+  answer();
+  await expect(popupOf(page)).toContainText("Ship Museum");
+  await expect(page).toHaveURL(/#ballard$/);
+});
+
+test("finds neighborhoods without the list of sights", async ({ page }) => {
+  await open(page, { hoodAttractions: (route) => route.fulfill({ status: 500 }) });
+  await expect(panel(page)).toContainText("All neighborhoods");
+  await search(page, "Ship Museum");
+  await expect(message(page)).toContainText("No neighborhood is called “Ship Museum”.");
+  await search(page, "ballar");
+  await expect(hoodTitle(page, "Ballard")).toBeVisible();
+});
