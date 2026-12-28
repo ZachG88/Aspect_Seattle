@@ -234,6 +234,18 @@ export default function Explorer() {
     return () => controller.abort();
   }, [place]);
 
+  // Must stay above the effect that drops a search on leaving its page. Both can
+  // run at once, and this one may hold the search again.
+  useEffect(() => {
+    // The page must know where it is, to add to a comparison. A name also needs
+    // the lists of neighborhoods and sights.
+    if (!held || hash !== window.location.hash.slice(1)) return;
+    if (!city.outlines && !/\d/.test(text)) return;
+    setHeld(false);
+    // This holds it again if it turns out to need the sights as well.
+    submit();
+  }, [held, hash, city.outlines, city.attractions]);
+
   // Leaving a page also drops what was being searched for there. It follows what
   // is on screen, not the browser's event, which can come after a new search.
   const left = useRef<string | null>(null);
@@ -353,16 +365,6 @@ export default function Explorer() {
     } else if (areas.length) pick(areas[0]);
     else pickSight(sights[0]);
   }
-
-  useEffect(() => {
-    // The page must know where it is, to add to a comparison. A name also needs
-    // the lists of neighborhoods and sights.
-    if (!held || hash !== window.location.hash.slice(1)) return;
-    if (!city.outlines && !/\d/.test(text)) return;
-    setHeld(false);
-    // This holds it again if it turns out to need the sights as well.
-    submit();
-  }, [held, hash, city.outlines, city.attractions]);
 
   function pick(found: Neighborhood) {
     if (!comparing) choosePlace(found);
@@ -540,7 +542,7 @@ export default function Explorer() {
       .join(" ");
   else if (current) status = "Loading…";
   else if (sight && neighborhood?.name === sight.neighborhood)
-    status = `${sight.place.name} is in ${sight.neighborhood}. The map shows where.`;
+    status = `${sight.place.name} is in ${sight.neighborhood}.`;
 
   const failed =
     current && [...Object.values(reports ?? {}), changes].some((one) => one && "error" in one);

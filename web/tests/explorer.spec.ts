@@ -6335,7 +6335,7 @@ test("finds a sight by name and shows it on the map", async ({ page }) => {
   await options.click();
   await expect(page).toHaveURL(/#ballard$/);
   await expect(popupOf(page)).toContainText("Ship Museum");
-  await expect(message(page)).toHaveText("Ship Museum is in Ballard. The map shows where.");
+  await expect(message(page)).toHaveText("Ship Museum is in Ballard.");
   // The keyboard stays with the page, not in the card.
   await expect(hoodTitle(page, "Ballard")).toBeFocused();
   await expect(tab(page, "Places")).toHaveAttribute("aria-pressed", "true");
@@ -6420,6 +6420,35 @@ test("a sight searched for early waits for the list of sights", async ({ page })
   await expect(popupOf(page)).toContainText("Ship Museum");
   await expect(page).toHaveURL(/#ballard$/);
 });
+
+for (const [from, to] of [
+  ["#ballard", "#map"],
+  ["#map", "#compare"],
+  ["", "#play"],
+])
+  test(`leaving ${from || "the first page"} for ${to} drops a sight still waited for`, async ({
+    page,
+  }) => {
+    let answer = () => {};
+    const wait = new Promise<void>((done) => (answer = done));
+    await open(page, {
+      path: `/${from}`,
+      hoodAttractions: async (route) => {
+        await wait;
+        await route.fulfill({ json: HOOD_ATTRACTIONS });
+      },
+    });
+    await search(page, "Ship Museum");
+    await expect(message(page)).toHaveText("Loading…");
+    await page.goto(`/${to}`);
+    await expect(message(page)).toHaveText("");
+    const answered = page.waitForResponse("**/v1/neighborhoods/attractions");
+    answer();
+    await answered;
+    await page.waitForTimeout(300);
+    await expect(message(page)).toHaveText("");
+    await expect(page).toHaveURL(new RegExp(`${to}$`));
+  });
 
 test("finds neighborhoods without the list of sights", async ({ page }) => {
   await open(page, { hoodAttractions: (route) => route.fulfill({ status: 500 }) });
